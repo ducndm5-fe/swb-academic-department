@@ -1,0 +1,6 @@
+{
+  "name": "SWB Academic Apps",
+  "description": "Internal web applications for academic staff · Swinburne Vietnam (Da Nang)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
