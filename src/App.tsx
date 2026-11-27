@@ -14,6 +14,7 @@ import {
   Table2,
   UserCheck,
   Users,
+  Video,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -218,6 +219,14 @@ const ANALYTICS_AND_RESOURCES: RepositoryItem[] = [
   },
 ];
 
+const WEEKLY_BRIEFING = {
+  category: 'Weekly Briefing · Monday Morning | 10:00 AM',
+  title: 'Progress Meeting with Dr. David Hoang',
+  schedule: 'Every Monday morning · Google Meet',
+  roomCode: 'knk-tnou-aba',
+  href: 'https://meet.google.com/meet/knk-tnou-aba',
+};
+
 const LOGO_SRC = '/logo-sut.png';
 
 export default function App() {
@@ -267,7 +276,52 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-10 lg:py-12 space-y-12">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-10 lg:py-12 space-y-10">
+        <section aria-labelledby="section-weekly-briefing">
+          <div className="bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-red-border hover:shadow-card-hover focus-within:border-brand-red-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-4">
+              <div
+                className="w-11 h-11 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <Video className="w-5 h-5" strokeWidth={2} />
+              </div>
+
+              <div>
+                <p className="text-caption font-semibold uppercase tracking-wider text-ink-secondary">
+                  {WEEKLY_BRIEFING.category}
+                </p>
+                <h2
+                  id="section-weekly-briefing"
+                  className="mt-0.5 text-card-title font-semibold text-brand-navy [text-wrap:balance]"
+                >
+                  {WEEKLY_BRIEFING.title}
+                </h2>
+                <p className="mt-1 text-body text-ink-secondary">
+                  {WEEKLY_BRIEFING.schedule}{' '}
+                  <span aria-hidden="true">·</span>{' '}
+                  <span className="font-mono text-ink-primary">
+                    {WEEKLY_BRIEFING.roomCode}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0">
+              <a
+                href={WEEKLY_BRIEFING.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Join Monday Academic Briefing with Mr. Ha on Google Meet in a new tab"
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              >
+                <span>Join Google Meet</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="section-internal-apps">
           <div className="pb-4 mb-6 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
             <div>
