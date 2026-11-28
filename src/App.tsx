@@ -10,8 +10,10 @@ import {
   ClipboardList,
   Clock,
   Download,
+  FileSpreadsheet,
   FileText,
   FolderOpen,
+  Handshake,
   IdCard,
   Presentation,
   Route,
@@ -265,6 +267,13 @@ const WEEKLY_BRIEFING = {
   href: 'https://meet.google.com/meet/knk-tnou-aba',
 };
 
+const STUDENT_QUANTITY_REPORT = {
+  category: 'Monthly Report · Google Sheets',
+  title: 'Student Quantity Monthly Report',
+  description: 'Monthly student headcount and enrolment quantity tracking sheet.',
+  href: 'https://docs.google.com/spreadsheets/d/106OcTQTqNmME46f9SblZuFIAHYn74xjpib8K5u31Kn8/edit?gid=1317422955#gid=1317422955',
+};
+
 const HANDBOOKS: HandbookDocument[] = [
   {
     id: 'qea-handbook-2026',
@@ -298,6 +307,28 @@ const HANDBOOKS: HandbookDocument[] = [
     downloadName: 'SVAP_Student_Handbook_Jan_2026.pdf',
     meta: 'PDF · 64 pages',
     icon: FileText,
+  },
+  {
+    id: 'academic-manual-ver2',
+    category: 'Academic Operations · 07-QT/FIA',
+    title: 'Academic Operations Manual (Ver 2)',
+    description:
+      'Quality guidelines (07-QT/FIA/HDCV/FE) for semester planning, scheduling, student services, and KPIs.',
+    href: '/assets/aistudio/Ver2_Academic_Manual_462435c4.pdf',
+    downloadName: 'Ver2_Academic_Manual.pdf',
+    meta: 'PDF · 27 pages',
+    icon: ClipboardCheck,
+  },
+  {
+    id: 'partner-relations-quality-process',
+    category: 'Partner Relations · 10-QT/DH',
+    title: 'Partner Relations Quality Process',
+    description:
+      'Quality procedure (10-QT/ĐH/HDCV/FE) for corporate partnerships (iCASE), OJT internships, and alumni.',
+    href: '/assets/aistudio/Quy_tr_nh_ch_t_l__ng_Ho_t___ng_quan_h__c_c___i_t_c_783d5dc6.pdf',
+    downloadName: 'Partner_Relations_Quality_Process_10-QT.pdf',
+    meta: 'PDF · 11 pages',
+    icon: Handshake,
   },
 ];
 
@@ -512,48 +543,89 @@ export default function App() {
       </header>
 
       <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-8 sm:py-10 lg:py-12 space-y-10">
-        <section aria-labelledby="section-weekly-briefing">
-          <div className="bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-red-border hover:shadow-card-hover focus-within:border-brand-red-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-4">
-              <div
-                className="w-11 h-11 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <Video className="w-5 h-5" strokeWidth={2} />
-              </div>
-
-              <div>
-                <p className="text-caption font-semibold uppercase tracking-wider text-ink-secondary">
-                  {WEEKLY_BRIEFING.category}
-                </p>
-                <h2
-                  id="section-weekly-briefing"
-                  className="mt-0.5 text-card-title font-semibold text-brand-navy [text-wrap:balance]"
+        <section aria-label="Quick access briefing and monthly report">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 xl:gap-6">
+            <article className="bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-red-border hover:shadow-card-hover focus-within:border-brand-red-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-4">
+                <div
+                  className="w-11 h-11 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                  aria-hidden="true"
                 >
-                  {WEEKLY_BRIEFING.title}
-                </h2>
-                <p className="mt-1 text-body text-ink-secondary">
-                  {WEEKLY_BRIEFING.schedule}{' '}
-                  <span aria-hidden="true">·</span>{' '}
-                  <span className="font-mono text-ink-primary">
-                    {WEEKLY_BRIEFING.roomCode}
-                  </span>
-                </p>
-              </div>
-            </div>
+                  <Video className="w-5 h-5" strokeWidth={2} />
+                </div>
 
-            <div className="shrink-0">
-              <a
-                href={WEEKLY_BRIEFING.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Join Monday Academic Briefing with Mr. Ha on Google Meet in a new tab"
-                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-              >
-                <span>Join Google Meet</span>
-                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </a>
-            </div>
+                <div>
+                  <p className="text-caption font-semibold uppercase tracking-wider text-ink-secondary">
+                    {WEEKLY_BRIEFING.category}
+                  </p>
+                  <h2
+                    id="section-weekly-briefing"
+                    className="mt-0.5 text-card-title font-semibold text-brand-navy [text-wrap:balance]"
+                  >
+                    {WEEKLY_BRIEFING.title}
+                  </h2>
+                  <p className="mt-1 text-body text-ink-secondary">
+                    {WEEKLY_BRIEFING.schedule}{' '}
+                    <span aria-hidden="true">·</span>{' '}
+                    <span className="font-mono text-ink-primary">
+                      {WEEKLY_BRIEFING.roomCode}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <a
+                  href={WEEKLY_BRIEFING.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Join Progress Meeting with Dr. David Hoang on Google Meet in a new tab"
+                  className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                >
+                  <span>Join Google Meet</span>
+                  <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+
+            <article className="bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-red-border hover:shadow-card-hover focus-within:border-brand-red-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-4">
+                <div
+                  className="w-11 h-11 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <FileSpreadsheet className="w-5 h-5" strokeWidth={2} />
+                </div>
+
+                <div>
+                  <p className="text-caption font-semibold uppercase tracking-wider text-ink-secondary">
+                    {STUDENT_QUANTITY_REPORT.category}
+                  </p>
+                  <h2
+                    id="section-student-quantity-report"
+                    className="mt-0.5 text-card-title font-semibold text-brand-navy [text-wrap:balance]"
+                  >
+                    {STUDENT_QUANTITY_REPORT.title}
+                  </h2>
+                  <p className="mt-1 text-body text-ink-secondary">
+                    {STUDENT_QUANTITY_REPORT.description}
+                  </p>
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <a
+                  href={STUDENT_QUANTITY_REPORT.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open Student Quantity Monthly Report Google Sheet in a new tab"
+                  className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                >
+                  <span>Open Google Sheet</span>
+                  <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+            </article>
           </div>
         </section>
 
@@ -822,15 +894,15 @@ export default function App() {
                 Handbooks & Guidelines
               </h2>
               <p className="mt-1 text-body text-ink-secondary">
-                Official 2026 academic handbooks for quality assurance, academic integrity, and student regulations.
+                Official academic handbooks, operational manuals, and quality assurance guidelines.
               </p>
             </div>
             <span className="text-caption font-mono text-ink-secondary">
-              03 PDF documents
+              05 PDF documents
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 xl:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 xl:gap-6">
             {HANDBOOKS.map((doc) => {
               const IconComponent = doc.icon;
               return (
