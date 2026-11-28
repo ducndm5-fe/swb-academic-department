@@ -2,15 +2,21 @@ import { useState } from 'react';
 import {
   ArrowUpRight,
   BarChart3,
+  BookOpen,
   Building2,
+  Calendar,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  Clock,
+  Download,
+  FileText,
   FolderOpen,
   IdCard,
   Presentation,
   Route,
   ShieldAlert,
+  ShieldCheck,
   Table2,
   UserCheck,
   Users,
@@ -57,6 +63,38 @@ interface RepositoryItem {
   buttonLabel: string;
   href: string;
   icon: LucideIcon;
+}
+
+interface HandbookDocument {
+  id: string;
+  category: string;
+  title: string;
+  description: string;
+  href: string;
+  downloadName: string;
+  meta: string;
+  icon: LucideIcon;
+}
+
+interface KeyDateRow {
+  milestone: string;
+  semJan: string;
+  semMay: string;
+  semSep: string;
+}
+
+type DutyOfficer = 'Duc' | 'Ha';
+
+interface DutyDayCell {
+  date?: string;
+  officer?: DutyOfficer;
+  isSunday?: boolean;
+}
+
+interface DutyRegulation {
+  id: number;
+  title: string;
+  description: string;
 }
 
 const APPS: AcademicApp[] = [
@@ -227,6 +265,203 @@ const WEEKLY_BRIEFING = {
   href: 'https://meet.google.com/meet/knk-tnou-aba',
 };
 
+const HANDBOOKS: HandbookDocument[] = [
+  {
+    id: 'qea-handbook-2026',
+    category: 'Quality Assurance',
+    title: 'QEA Handbook 2026',
+    description:
+      'TNE Partnerships QEA levels, Smartsheet workflows, timelines, and capstone rules.',
+    href: '/assets/aistudio/QEA_Handbook_2026_8279d2bc.pdf',
+    downloadName: 'QEA_Handbook_2026.pdf',
+    meta: 'PDF · 26 pages',
+    icon: BookOpen,
+  },
+  {
+    id: 'academic-integrity-handbook-2026',
+    category: 'Integrity & Misconduct',
+    title: 'Academic Integrity Handbook 2026',
+    description:
+      'Misconduct tiers, intervention matrix, Smartsheet tracker, and outcome procedures.',
+    href: '/assets/aistudio/Academic_Integrity_Handbook_2026_d5a0ed22.pdf',
+    downloadName: 'Academic_Integrity_Handbook_2026.pdf',
+    meta: 'PDF · 33 pages',
+    icon: ShieldAlert,
+  },
+  {
+    id: 'svap-student-handbook-2026',
+    category: 'Student Regulations',
+    title: 'SVAP Student Handbook 2026',
+    description:
+      'Course plans, academic policies, key contacts, and the 2026 calendar across locations.',
+    href: '/assets/aistudio/SVAP_Student_Handbook_Jan_2026_-_Final_All_Locations_13bd319c.pdf',
+    downloadName: 'SVAP_Student_Handbook_Jan_2026.pdf',
+    meta: 'PDF · 64 pages',
+    icon: FileText,
+  },
+];
+
+const ACADEMIC_CALENDAR_2027 = {
+  title: 'Higher Education Academic Calendar 2027',
+  imageSrc: '/assets/aistudio/image_c41055ca.png',
+  downloadName: 'Swinburne_Academic_Calendar_2027.png',
+  alt: 'Swinburne Vietnam Higher Education Academic Calendar 2027',
+};
+
+const KEY_DATES_2027: KeyDateRow[] = [
+  {
+    milestone: 'Orientation',
+    semJan: '15 - 16 Jan 2027',
+    semMay: '20 - 21 May 2027',
+    semSep: '16 - 17 Sep 2027',
+  },
+  {
+    milestone: 'Study period start',
+    semJan: '18-Jan-2027',
+    semMay: '24-May-2027',
+    semSep: '20-Sep-2027',
+  },
+  {
+    milestone: 'Last day to enrol',
+    semJan: '29-Jan-2027',
+    semMay: '04-Jun-2027',
+    semSep: '01-Oct-2027',
+  },
+  {
+    milestone: 'Census date',
+    semJan: '23-Feb-2027',
+    semMay: '22-Jun-2027',
+    semSep: '19-Oct-2027',
+  },
+  {
+    milestone: 'Last withdrawal without fail',
+    semJan: '09-Mar-2027',
+    semMay: '13-Jul-2027',
+    semSep: '02-Nov-2027',
+  },
+  {
+    milestone: 'Study period end',
+    semJan: '25-Apr-2027',
+    semMay: '22-Aug-2027',
+    semSep: '12-Dec-2027',
+  },
+  {
+    milestone: 'Final assessment start',
+    semJan: '26-Apr-2027',
+    semMay: '23-Aug-2027',
+    semSep: '13-Dec-2027',
+  },
+  {
+    milestone: 'Final assessment end',
+    semJan: '28-Apr-2027',
+    semMay: '25-Aug-2027',
+    semSep: '15-Dec-2027',
+  },
+  {
+    milestone: 'Publication of results',
+    semJan: '18-May-2027',
+    semMay: '14-Sep-2027',
+    semSep: '18-Jan-2028',
+  },
+  {
+    milestone: 'Special final assessment start',
+    semJan: '20-May-2027',
+    semMay: '16-Sep-2027',
+    semSep: '20-Jan-2028',
+  },
+  {
+    milestone: 'Special final assessment end',
+    semJan: '21-May-2027',
+    semMay: '17-Sep-2027',
+    semSep: '21-Jan-2028',
+  },
+];
+
+const HQ_DUTY_DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+const HQ_DUTY_WEEKS: DutyDayCell[][] = [
+  [
+    {},
+    { date: '01-Dec' },
+    { date: '02-Dec', officer: 'Duc' },
+    { date: '03-Dec' },
+    { date: '04-Dec', officer: 'Duc' },
+    { date: '05-Dec' },
+    { date: '06-Dec', isSunday: true },
+  ],
+  [
+    { date: '07-Dec' },
+    { date: '08-Dec', officer: 'Duc' },
+    { date: '09-Dec' },
+    { date: '10-Dec', officer: 'Duc' },
+    { date: '11-Dec' },
+    { date: '12-Dec' },
+    { date: '13-Dec', isSunday: true },
+  ],
+  [
+    { date: '14-Dec', officer: 'Duc' },
+    { date: '15-Dec' },
+    { date: '16-Dec', officer: 'Duc' },
+    { date: '17-Dec', officer: 'Ha' },
+    { date: '18-Dec', officer: 'Duc' },
+    { date: '19-Dec', officer: 'Ha' },
+    { date: '20-Dec', isSunday: true },
+  ],
+  [
+    { date: '21-Dec', officer: 'Ha' },
+    { date: '22-Dec', officer: 'Duc' },
+    { date: '23-Dec', officer: 'Ha' },
+    { date: '24-Dec', officer: 'Duc' },
+    { date: '25-Dec', officer: 'Ha' },
+    { date: '26-Dec', officer: 'Duc' },
+    { date: '27-Dec', isSunday: true },
+  ],
+  [
+    { date: '28-Dec', officer: 'Duc' },
+    { date: '29-Dec', officer: 'Ha' },
+    { date: '30-Dec', officer: 'Duc' },
+    { date: '31-Dec', officer: 'Ha' },
+    {},
+    {},
+    { isSunday: true },
+  ],
+];
+
+const DUTY_REGULATIONS: DutyRegulation[] = [
+  {
+    id: 1,
+    title: 'Duty Schedule Rotation',
+    description:
+      'Academic Officers shall rotate duty schedules between Monday–Wednesday–Friday (Mon/Wed/Fri) and Tuesday–Thursday–Saturday (Tue/Thu/Sat), alternating between the two schedules each week.',
+  },
+  {
+    id: 2,
+    title: 'Duty Attendance Time',
+    description:
+      'The Academic Officer assigned to the duty shift at the Headquarters (HQ) office must be present by 8:00 AM and 2:00 PM.',
+  },
+  {
+    id: 3,
+    title: 'Classroom Monitoring and Attendance Follow-up',
+    description:
+      'During the assigned duty shift, Academic Officers are required to visit classrooms at the beginning of each class session to monitor and record the attendance and punctuality of lecturers and students, and follow up on any cases of absence or lateness.',
+  },
+  {
+    id: 4,
+    title: 'Approval for Absence, Lateness, and Campus Departure',
+    description:
+      'All requests for absence, late arrival, or leaving campus during working hours must receive prior approval from the Head of Academic department before being carried out.',
+  },
+];
+
 const LOGO_SRC = '/logo-sut.png';
 
 export default function App() {
@@ -266,7 +501,7 @@ export default function App() {
 
             <div>
               <h1 className="text-page-title lg:text-4xl font-bold tracking-tight text-brand-navy [text-wrap:balance]">
-                SWB Academic Apps
+                Academic Department
               </h1>
               <p className="mt-1 text-body text-ink-secondary">
                 Internal web applications for Academic Staff · Swinburne Vietnam (Danang)
@@ -574,6 +809,389 @@ export default function App() {
                 </article>
               );
             })}
+          </div>
+        </section>
+
+        <section aria-labelledby="section-handbooks">
+          <div className="pb-4 mb-6 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
+            <div>
+              <h2
+                id="section-handbooks"
+                className="text-section-title font-bold text-brand-navy"
+              >
+                Handbooks & Guidelines
+              </h2>
+              <p className="mt-1 text-body text-ink-secondary">
+                Official 2026 academic handbooks for quality assurance, academic integrity, and student regulations.
+              </p>
+            </div>
+            <span className="text-caption font-mono text-ink-secondary">
+              03 PDF documents
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 xl:gap-6">
+            {HANDBOOKS.map((doc) => {
+              const IconComponent = doc.icon;
+              return (
+                <article
+                  key={doc.id}
+                  className="flex flex-col justify-between bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-red-border hover:shadow-card-hover focus-within:border-brand-red-border focus-within:shadow-card-hover"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3 mb-5">
+                      <div
+                        className="w-11 h-11 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                        aria-hidden="true"
+                      >
+                        <IconComponent className="w-5 h-5" strokeWidth={2} />
+                      </div>
+
+                      <div className="text-right">
+                        <span className="block text-caption font-semibold uppercase tracking-wider text-ink-secondary">
+                          {doc.category}
+                        </span>
+                        <span className="block text-caption font-mono text-ink-muted">
+                          {doc.meta}
+                        </span>
+                      </div>
+                    </div>
+
+                    <h3 className="text-card-title font-semibold text-brand-navy [text-wrap:balance]">
+                      {doc.title}
+                    </h3>
+
+                    <p className="mt-2.5 text-body text-ink-secondary">
+                      {doc.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-7 pt-2 flex flex-wrap gap-2.5">
+                    <a
+                      href={doc.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open ${doc.title} PDF in a new tab`}
+                      className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                    >
+                      <span>Open PDF</span>
+                      <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </a>
+
+                    <a
+                      href={doc.href}
+                      download={doc.downloadName}
+                      aria-label={`Download ${doc.title} PDF`}
+                      className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-btn bg-surface border border-brand-red-border text-brand-red-hover text-body font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-brand-red-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                    >
+                      <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Download</span>
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-labelledby="section-academic-calendar">
+          <div className="pb-4 mb-6 border-b border-border-hairline flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2
+                id="section-academic-calendar"
+                className="text-section-title font-bold text-brand-navy"
+              >
+                Academic Calendar 2027
+              </h2>
+              <p className="mt-1 text-body text-ink-secondary">
+                Swinburne Vietnam Higher Education Academic Calendar and key semester dates for 2027.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <a
+                href={ACADEMIC_CALENDAR_2027.imageSrc}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open full 2027 Academic Calendar image in a new tab"
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              >
+                <span>Open full image</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+
+              <a
+                href={ACADEMIC_CALENDAR_2027.imageSrc}
+                download={ACADEMIC_CALENDAR_2027.downloadName}
+                aria-label="Download 2027 Academic Calendar image"
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-btn bg-surface border border-brand-red-border text-brand-red-hover text-body font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-brand-red-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Download</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-8 items-start">
+              <div className="xl:col-span-5">
+                <a
+                  href={ACADEMIC_CALENDAR_2027.imageSrc}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="View Swinburne Vietnam Higher Education Academic Calendar 2027 at full resolution in a new tab"
+                  className="group block rounded-btn border border-border-hairline bg-canvas/40 overflow-hidden transition-colors duration-150 ease-out hover:border-brand-red-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                >
+                  <img
+                    src={ACADEMIC_CALENDAR_2027.imageSrc}
+                    alt={ACADEMIC_CALENDAR_2027.alt}
+                    loading="lazy"
+                    className="w-full h-auto block"
+                  />
+                </a>
+                <p className="mt-2.5 text-caption text-ink-muted">
+                  Click the calendar image to open full resolution in a new tab.
+                </p>
+              </div>
+
+              <div className="xl:col-span-7">
+                <div className="flex items-center gap-3 mb-4">
+                  <div
+                    className="w-10 h-10 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <Calendar className="w-5 h-5" strokeWidth={2} />
+                  </div>
+                  <div>
+                    <h3 className="text-card-title font-semibold text-brand-navy">
+                      Key Dates 2027
+                    </h3>
+                    <p className="text-caption text-ink-secondary">
+                      Semester January, Semester May, and Semester September milestones
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-btn border border-border-hairline">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-canvas border-b border-border-hairline">
+                        <th
+                          scope="col"
+                          className="py-3 px-4 text-caption font-semibold uppercase tracking-wider text-brand-navy"
+                        >
+                          Key Date
+                        </th>
+                        <th
+                          scope="col"
+                          className="py-3 px-4 text-caption font-semibold uppercase tracking-wider text-brand-navy whitespace-nowrap"
+                        >
+                          Semester January
+                        </th>
+                        <th
+                          scope="col"
+                          className="py-3 px-4 text-caption font-semibold uppercase tracking-wider text-brand-navy whitespace-nowrap"
+                        >
+                          Semester May
+                        </th>
+                        <th
+                          scope="col"
+                          className="py-3 px-4 text-caption font-semibold uppercase tracking-wider text-brand-navy whitespace-nowrap"
+                        >
+                          Semester September
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-hairline text-body">
+                      {KEY_DATES_2027.map((row) => (
+                        <tr
+                          key={row.milestone}
+                          className="transition-colors duration-150 hover:bg-canvas/60"
+                        >
+                          <th
+                            scope="row"
+                            className="py-2.5 px-4 font-medium text-ink-primary whitespace-nowrap"
+                          >
+                            {row.milestone}
+                          </th>
+                          <td className="py-2.5 px-4 font-mono tabular-nums text-ink-secondary whitespace-nowrap">
+                            {row.semJan}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono tabular-nums text-ink-secondary whitespace-nowrap">
+                            {row.semMay}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono tabular-nums text-ink-secondary whitespace-nowrap">
+                            {row.semSep}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="section-hq-duty-schedule">
+          <div className="pb-4 mb-6 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
+            <div>
+              <h2
+                id="section-hq-duty-schedule"
+                className="text-section-title font-bold text-brand-navy"
+              >
+                HQ Duty Schedule · December
+              </h2>
+              <p className="mt-1 text-body text-ink-secondary">
+                Headquarters duty roster and operational regulations for Academic Officers.
+              </p>
+            </div>
+            <span className="text-caption font-mono text-ink-secondary">
+              Dec 01 – 31
+            </span>
+          </div>
+
+          <div className="bg-surface rounded-card border border-border-hairline p-5 xl:p-6 shadow-card">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-8 items-start">
+              <div className="xl:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-10 h-10 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <Clock className="w-5 h-5" strokeWidth={2} />
+                    </div>
+                    <div>
+                      <h3 className="text-card-title font-semibold text-brand-navy">
+                        December 2026 Duty Roster
+                      </h3>
+                      <p className="text-caption text-ink-secondary">
+                        HQ shift coverage by date (check-in at 8:00 AM and 2:00 PM)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 text-caption text-ink-secondary">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="w-3 h-3 rounded-sm bg-brand-navy-soft border border-border-strong inline-block"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium text-brand-navy">Duty shift (Duc / Ha)</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="w-3 h-3 rounded-sm bg-slate-200 border border-border-strong inline-block"
+                        aria-hidden="true"
+                      />
+                      <span>Sunday (Off)</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-btn border border-border-hairline">
+                  <table className="w-full min-w-xl table-fixed text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border-hairline">
+                        {HQ_DUTY_DAYS.map((day) => (
+                          <th
+                            key={day}
+                            scope="col"
+                            className={
+                              day === 'Sunday'
+                                ? 'py-3 px-2.5 text-caption font-semibold uppercase tracking-wider text-ink-secondary bg-slate-200/80 border-l border-border-hairline text-center'
+                                : 'py-3 px-2.5 text-caption font-semibold uppercase tracking-wider text-brand-navy bg-canvas border-l first:border-l-0 border-border-hairline text-center'
+                            }
+                          >
+                            {day}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-hairline">
+                      {HQ_DUTY_WEEKS.map((week, weekIndex) => (
+                        <tr key={weekIndex}>
+                          {week.map((cell, dayIndex) => {
+                            const isEmptyOutsideMonth = !cell.date;
+                            const cellBgClass = cell.isSunday
+                              ? 'bg-slate-200/75'
+                              : isEmptyOutsideMonth
+                                ? 'bg-canvas/60'
+                                : 'bg-surface';
+
+                            return (
+                              <td
+                                key={`${weekIndex}-${dayIndex}`}
+                                className={`align-top h-20 p-2 border-l first:border-l-0 border-border-hairline ${cellBgClass}`}
+                              >
+                                {cell.date ? (
+                                  <div className="h-full flex flex-col justify-between gap-1.5">
+                                    <span
+                                      className={
+                                        cell.isSunday
+                                          ? 'text-caption font-mono tabular-nums text-ink-secondary'
+                                          : 'text-caption font-mono tabular-nums font-medium text-ink-muted'
+                                      }
+                                    >
+                                      {cell.date}
+                                    </span>
+
+                                    {cell.officer ? (
+                                      <div className="rounded-md bg-brand-navy-soft border border-border-strong/70 px-2 py-1 text-center text-body font-semibold text-brand-navy">
+                                        {cell.officer}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="xl:col-span-5">
+                <div className="flex items-center gap-3 mb-4">
+                  <div
+                    className="w-10 h-10 rounded-icon bg-brand-red-soft text-brand-red flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <ShieldCheck className="w-5 h-5" strokeWidth={2} />
+                  </div>
+                  <div>
+                    <h3 className="text-card-title font-semibold text-brand-navy">
+                      Duty Regulations
+                    </h3>
+                    <p className="text-caption text-ink-secondary">
+                      Standard guidelines for HQ duty shifts
+                    </p>
+                  </div>
+                </div>
+
+                <ol className="space-y-3">
+                  {DUTY_REGULATIONS.map((reg) => (
+                    <li
+                      key={reg.id}
+                      className="rounded-btn border border-border-hairline bg-canvas/50 p-4 flex items-start gap-3"
+                    >
+                      <span className="font-mono tabular-nums text-caption font-semibold text-brand-red-hover bg-brand-red-soft border border-brand-red-border/60 rounded-md w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">
+                        {reg.id}
+                      </span>
+                      <p className="text-body text-ink-secondary">
+                        <strong className="font-semibold text-brand-navy">
+                          {reg.title}:
+                        </strong>{' '}
+                        {reg.description}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
           </div>
         </section>
       </main>
