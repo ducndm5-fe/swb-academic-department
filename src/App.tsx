@@ -493,6 +493,11 @@ const DUTY_REGULATIONS: DutyRegulation[] = [
   },
 ];
 
+const STAFF_WORKLOAD_CALENDAR = {
+  label: 'Academic Staff Workload (Minh Duc)',
+  href: 'https://calendar.google.com/calendar/u/0?cid=ZHVjbmRtNUBmcHQuZWR1LnZu',
+};
+
 const LOGO_SRC = '/logo-sut.png';
 
 export default function App() {
@@ -509,34 +514,50 @@ export default function App() {
         </div>
 
         <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7">
-            <div className="shrink-0">
-              {logoError ? (
-                <span className="inline-block text-card-title font-bold tracking-wider text-brand-navy uppercase">
-                  SWINBURNE VIETNAM
-                </span>
-              ) : (
-                <img
-                  src={LOGO_SRC}
-                  alt="Swinburne Vietnam"
-                  className="h-16 sm:h-20 md:h-24 w-auto object-contain block"
-                  onError={() => setLogoError(true)}
-                />
-              )}
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7">
+              <div className="shrink-0">
+                {logoError ? (
+                  <span className="inline-block text-card-title font-bold tracking-wider text-brand-navy uppercase">
+                    SWINBURNE VIETNAM
+                  </span>
+                ) : (
+                  <img
+                    src={LOGO_SRC}
+                    alt="Swinburne Vietnam"
+                    className="h-16 sm:h-20 md:h-24 w-auto object-contain block"
+                    onError={() => setLogoError(true)}
+                  />
+                )}
+              </div>
+
+              <div
+                className="hidden sm:block w-px self-stretch bg-border-hairline"
+                aria-hidden="true"
+              />
+
+              <div>
+                <h1 className="text-page-title lg:text-4xl font-bold tracking-tight text-brand-navy [text-wrap:balance]">
+                  Academic Department
+                </h1>
+                <p className="mt-1 text-body text-ink-secondary">
+                  Internal web applications for Academic Staff · Swinburne Vietnam (Danang)
+                </p>
+              </div>
             </div>
 
-            <div
-              className="hidden sm:block w-px self-stretch bg-border-hairline"
-              aria-hidden="true"
-            />
-
-            <div>
-              <h1 className="text-page-title lg:text-4xl font-bold tracking-tight text-brand-navy [text-wrap:balance]">
-                Academic Department
-              </h1>
-              <p className="mt-1 text-body text-ink-secondary">
-                Internal web applications for Academic Staff · Swinburne Vietnam (Danang)
-              </p>
+            <div className="shrink-0">
+              <a
+                href={STAFF_WORKLOAD_CALENDAR.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open Academic Staff Workload (Minh Duc) Google Calendar in a new tab"
+                className="inline-flex items-center justify-center gap-2.5 min-h-11 px-4 py-2.5 rounded-btn bg-brand-red text-white text-body font-medium whitespace-nowrap transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              >
+                <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{STAFF_WORKLOAD_CALENDAR.label}</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
             </div>
           </div>
         </div>
