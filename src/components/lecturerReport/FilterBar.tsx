@@ -1,0 +1,823 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  Calendar,
+  Layers,
+  Users,
+  Check,
+  Search,
+  Plus,
+  RefreshCw,
+  UserCheck,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  ArrowRight,
+  RotateCcw,
+  AlertTriangle,
+  Database,
+} from 'lucide-react';
+import {
+  FilterSettings,
+  LecturerRecord,
+  ScheduleRecord,
+  FacultyHeadSigner,
+  TeachingSession,
+} from '../../types/lecturerReport';
+import { FACULTY_HEAD_OPTIONS } from '../../utils/lecturerReport/constants';
+import { getCrossFilterOptions } from '../../utils/lecturerReport/calculator';
+import { formatDisplayDateVN } from '../../utils/lecturerReport/dateUtils';
+
+interface FilterBarProps {
+  filter: FilterSettings;
+  setFilter: React.Dispatch<React.SetStateAction<FilterSettings>>;
+  schedules: ScheduleRecord[];
+  manualSessions?: TeachingSession[];
+  lecturers: LecturerRecord[];
+  isLoadingData: boolean;
+  dataSourceLabel?: string;
+  onRefreshData: () => void;
+  onOpenAddSession: () => void;
+  onRequestDateRangeChange?: (nextFromDate: string, nextToDate: string) => void;
+  isReportGenerated?: boolean;
+  onGenerateReport?: () => void;
+  onResetReport?: () => void;
+}
+
+export const FilterBar: React.FC<FilterBarProps> = ({
+  filter,
+  setFilter,
+  schedules,
+  manualSessions = [],
+  lecturers,
+  isLoadingData,
+  dataSourceLabel,
+  onRefreshData,
+  onOpenAddSession,
+  onRequestDateRangeChange,
+  isReportGenerated = false,
+  onGenerateReport,
+  onResetReport,
+}) => {
+  const [classSearch, setClassSearch] = useState('');
+  const [lecturerSearch, setLecturerSearch] = useState('');
+  const [showSigners, setShowSigners] = useState(true);
+  const [facultyDropdownOpen, setFacultyDropdownOpen] = useState(false);
+  const facultyDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (facultyDropdownRef.current && !facultyDropdownRef.current.contains(event.target as Node)) {
+        setFacultyDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const currentFacultyHeads: FacultyHeadSigner[] = useMemo(() => {
+    if (filter.facultyHeads && Array.isArray(filter.facultyHeads)) {
+      return filter.facultyHeads;
+    }
+    if (filter.facultyHead) {
+      return [{ name: filter.facultyHead, showSignature: filter.showFacultyHead ?? false }];
+    }
+    return [];
+  }, [filter.facultyHeads, filter.facultyHead, filter.showFacultyHead]);
+
+  const handleToggleFacultyHead = (name: string, checked: boolean) => {
+    setFilter((prev) => {
+      let heads = prev.facultyHeads ? [...prev.facultyHeads] : [];
+      if (!prev.facultyHeads && prev.facultyHead) {
+        heads = [{ name: prev.facultyHead, showSignature: prev.showFacultyHead ?? false }];
+      }
+      if (checked) {
+        if (!heads.some((h) => h.name === name)) {
+          heads.push({ name, showSignature: true });
+        }
+      } else {
+        heads = heads.filter((h) => h.name !== name);
+      }
+      return {
+        ...prev,
+        facultyHeads: heads,
+        facultyHead: heads[0]?.name || '',
+        showFacultyHead: heads[0]?.showSignature ?? false,
+      };
+    });
+  };
+
+  const handleToggleFacultyHeadSignature = (name: string, showSignature: boolean) => {
+    setFilter((prev) => {
+      let heads = prev.facultyHeads ? [...prev.facultyHeads] : [];
+      if (!prev.facultyHeads && prev.facultyHead) {
+        heads = [{ name: prev.facultyHead, showSignature: prev.showFacultyHead ?? false }];
+      }
+      heads = heads.map((h) => (h.name === name ? { ...h, showSignature } : h));
+      return {
+        ...prev,
+        facultyHeads: heads,
+        showFacultyHead: heads[0]?.showSignature ?? false,
+      };
+    });
+  };
+
+  const cross = useMemo(() => {
+    return getCrossFilterOptions(
+      schedules,
+      lecturers,
+      filter.selectedClasses || [],
+      filter.selectedLecturers || [],
+      manualSessions
+    );
+  }, [schedules, lecturers, filter.selectedClasses, filter.selectedLecturers, manualSessions]);
+
+  const handleFieldChange = (field: keyof FilterSettings, val: any) => {
+    setFilter((prev) => ({
+      ...prev,
+      [field]: val,
+    }));
+  };
+
+  const handleDateRangeUpdate = (nextFrom: string, nextTo: string) => {
+    if (onRequestDateRangeChange) {
+      onRequestDateRangeChange(nextFrom, nextTo);
+    } else {
+      setFilter((prev) => ({
+        ...prev,
+        fromDate: nextFrom,
+        toDate: nextTo,
+      }));
+    }
+  };
+
+  const handleToggleLecturer = (user: string) => {
+    const cleanUser = user.toLowerCase().trim().split('@')[0];
+    setFilter((prev) => {
+      const current = prev.selectedLecturers || [];
+      const exists = current.some((u) => u.toLowerCase().trim().split('@')[0] === cleanUser);
+      return {
+        ...prev,
+        selectedLecturers: exists
+          ? current.filter((u) => u.toLowerCase().trim().split('@')[0] !== cleanUser)
+          : [...current, cleanUser],
+      };
+    });
+  };
+
+  const handleSelectAllLecturers = () => {
+    setFilter((prev) => ({
+      ...prev,
+      selectedLecturers: cross.availableLecturers.map((l) => l.localUser),
+    }));
+  };
+
+  const handleDeselectAllLecturers = () => {
+    setFilter((prev) => ({
+      ...prev,
+      selectedLecturers: [],
+    }));
+  };
+
+  const handleToggleClass = (cls: string) => {
+    setFilter((prev) => {
+      const exists = prev.selectedClasses.includes(cls);
+      return {
+        ...prev,
+        selectedClasses: exists
+          ? prev.selectedClasses.filter((c) => c !== cls)
+          : [...prev.selectedClasses, cls],
+      };
+    });
+  };
+
+  const handleSelectAllClasses = () => {
+    setFilter((prev) => ({
+      ...prev,
+      selectedClasses: [...cross.availableClasses],
+    }));
+  };
+
+  const handleDeselectAllClasses = () => {
+    setFilter((prev) => ({
+      ...prev,
+      selectedClasses: [],
+    }));
+  };
+
+  const filteredLecturerList = cross.availableLecturers.filter((l) => {
+    const q = lecturerSearch.toLowerCase().trim();
+    if (!q) return true;
+    return (
+      l.fullName.toLowerCase().includes(q) ||
+      l.localUser.toLowerCase().includes(q)
+    );
+  });
+
+  const filteredClassList = cross.availableClasses.filter((c) =>
+    c.toLowerCase().includes(classSearch.toLowerCase().trim())
+  );
+
+  const selectedLecturerCount = (filter.selectedLecturers || []).length;
+  const selectedClassCount = (filter.selectedClasses || []).length;
+
+  if (isReportGenerated) {
+    return (
+      <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-5 no-print flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+        <div className="space-y-1.5 flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+              <Check className="w-3 h-3 text-emerald-600" />
+              <span>Đang xem biên bản</span>
+            </span>
+            <h2 className="text-sm font-bold text-slate-900 truncate" title={filter.reportName}>
+              {filter.reportName}
+            </h2>
+          </div>
+
+          <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex items-center gap-1 font-medium text-slate-800">
+              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <span>{formatDisplayDateVN(filter.fromDate)} – {formatDisplayDateVN(filter.toDate)}</span>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 text-slate-700">
+              <Users className="w-3.5 h-3.5 text-blue-700" />
+              <span>{selectedLecturerCount === 0 ? 'Tất cả giảng viên' : `${selectedLecturerCount} giảng viên`}</span>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="flex items-center gap-1 font-mono text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200" title="Nguồn dữ liệu">
+              <Database className="w-3 h-3 text-emerald-600" />
+              <span>{dataSourceLabel || 'Supabase'}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center flex-wrap gap-2 justify-end shrink-0">
+          <button
+            type="button"
+            onClick={onResetReport}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-300 flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+            title="Quay lại biểu mẫu thiết lập bộ lọc ban đầu"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
+            <span>Đổi bộ lọc</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isLoadingData}
+            onClick={onRefreshData}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            title="Đồng bộ lại từ Supabase"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${isLoadingData ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Tải lại data</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAddSession}
+            className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-[#002D72] text-xs font-bold rounded-lg transition-colors border border-blue-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+            title="Thêm session tăng tiết không có trong thời khóa biểu"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add COD</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-5 no-print space-y-4 w-full">
+      <div className="pb-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full inline-block mb-1">
+            Bước 1: Thiết lập thông số biên bản
+          </span>
+          <h2 className="text-sm sm:text-base font-bold text-slate-900">
+            Khởi tạo Biên bản Tính giờ dạy Giảng viên
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Nhập tên biên bản, chọn khoảng thời gian, giảng viên và thông tin người ký. Nhấn nút &quot;Tạo báo cáo&quot; màu đỏ bên dưới để nạp dữ liệu.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={isLoadingData}
+            onClick={onRefreshData}
+            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            title="Đồng bộ lại từ Supabase"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${isLoadingData ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Tải lại data</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border text-xs bg-slate-50 border-slate-200">
+        <div className="flex items-center gap-2 min-w-0">
+          {isLoadingData ? (
+            <div className="w-3.5 h-3.5 border-2 border-red-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+          ) : schedules.length > 0 ? (
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 animate-pulse"></span>
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+          )}
+
+          <div className="truncate">
+            <span className="font-semibold text-slate-700">Nguồn dữ liệu: </span>
+            <strong className={schedules.length === 0 && !isLoadingData ? 'text-amber-800 font-bold' : 'text-slate-900 font-bold'}>
+              {isLoadingData ? 'Đang tải dữ liệu từ Supabase...' : (dataSourceLabel || 'Đang kết nối...')}
+            </strong>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[10px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200 font-medium">
+            {schedules.length.toLocaleString('vi-VN')} ca TKB
+            {manualSessions.length > 0 ? ` + ${manualSessions.length} ca thủ công` : ''}
+          </span>
+          <button
+            type="button"
+            disabled={isLoadingData}
+            onClick={onRefreshData}
+            className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded border border-blue-200 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1 whitespace-nowrap shrink-0"
+            title="Nạp lại từ Supabase"
+          >
+            <RefreshCw className={`w-3 h-3 ${isLoadingData ? 'animate-spin' : ''}`} />
+            <span>Nạp lại</span>
+          </button>
+        </div>
+      </div>
+
+      {!isLoadingData && schedules.length === 0 && manualSessions.length === 0 && (
+        <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-2.5 text-xs text-amber-950">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-bold text-amber-900">
+              Không có lịch học trong khoảng ngày đã chọn ({formatDisplayDateVN(filter.fromDate)} – {formatDisplayDateVN(filter.toDate)})
+            </div>
+            <div className="text-[11.5px] text-amber-800">
+              Hệ thống đã kiểm tra bảng thời khóa biểu <code>sched_list</code> trên Supabase nhưng không tìm thấy ca dạy nào trong khoảng thời gian này. Vui lòng chọn khoảng thời gian khác.
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pb-3 border-b border-slate-100 items-end">
+        <div className="lg:col-span-6">
+          <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1">
+            Tên biên bản báo cáo chấm công <span className="text-red-500">*</span>:
+          </label>
+          <input
+            type="text"
+            value={filter.reportName}
+            onChange={(e) => handleFieldChange('reportName', e.target.value)}
+            placeholder="Ví dụ: GC_LecturesHoursReport_16/09/26-15/10/26 hoặc Báo cáo tháng 09/2026..."
+            className="w-full px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none bg-slate-50/50"
+          />
+        </div>
+
+        <div className="lg:col-span-3">
+          <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>Từ ngày <span className="text-red-500">*</span>:</span>
+          </label>
+          <input
+            type="date"
+            value={filter.fromDate}
+            onChange={(e) => handleDateRangeUpdate(e.target.value, filter.toDate)}
+            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-1 focus:ring-[#C8102E] outline-none text-xs"
+          />
+        </div>
+
+        <div className="lg:col-span-3">
+          <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>Đến ngày <span className="text-red-500">*</span>:</span>
+          </label>
+          <input
+            type="date"
+            value={filter.toDate}
+            onChange={(e) => handleDateRangeUpdate(filter.fromDate, e.target.value)}
+            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-1 focus:ring-[#C8102E] outline-none text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center flex-wrap gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+        <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mr-1 flex items-center gap-1">
+          <Calendar className="w-3 h-3 text-[#C8102E]" />
+          <span>Gợi ý khoảng ngày:</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => handleDateRangeUpdate('2026-01-01', '2026-10-01')}
+          className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#002D72] border border-blue-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          01/01 – 01/10/2026
+        </button>
+        <button
+          type="button"
+          onClick={() => handleDateRangeUpdate('2026-09-16', '2026-10-15')}
+          className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-[#C8102E] border border-red-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          16/09 – 15/10/2026
+        </button>
+        <button
+          type="button"
+          onClick={() => handleDateRangeUpdate('2026-09-01', '2026-09-30')}
+          className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Tháng 09/2026
+        </button>
+        <button
+          type="button"
+          onClick={() => handleDateRangeUpdate('2026-10-01', '2026-10-31')}
+          className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Tháng 10/2026
+        </button>
+        <button
+          type="button"
+          onClick={() => handleDateRangeUpdate('2026-01-01', '2026-12-31')}
+          className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Cả năm 2026
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+            <UserCheck className="w-3.5 h-3.5 text-[#002D72]" />
+            <span>Thông tin người ký biên bản (Tick chọn để hiện chữ ký khi in/PDF):</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowSigners(!showSigners)}
+            className="text-[11px] text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>{showSigners ? 'Thu gọn' : 'Mở rộng'}</span>
+            {showSigners ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+        </div>
+
+        {showSigners && (
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs items-start">
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filter.showAcademicOfficer}
+                  onChange={(e) => handleFieldChange('showAcademicOfficer', e.target.checked)}
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#C8102E] focus:ring-[#C8102E] cursor-pointer"
+                />
+                <span className="text-[11px] font-semibold text-slate-700">
+                  Cán bộ TC&amp;QLĐT:
+                </span>
+                {filter.showAcademicOfficer ? (
+                  <span className="text-[9.5px] text-emerald-600 font-medium">(Hiện)</span>
+                ) : (
+                  <span className="text-[9.5px] text-slate-400">(Ẩn)</span>
+                )}
+              </label>
+              <input
+                type="text"
+                value={filter.academicOfficer}
+                onChange={(e) => handleFieldChange('academicOfficer', e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white font-medium text-xs focus:ring-1 focus:ring-[#002D72] outline-none"
+              />
+            </div>
+
+            <div className="space-y-1 relative" ref={facultyDropdownRef}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-700">
+                  Chủ nhiệm bộ môn:
+                </span>
+                <span className="text-[9.5px] text-blue-700 font-semibold">
+                  {currentFacultyHeads.length === 0
+                    ? '(Chưa chọn)'
+                    : `(${currentFacultyHeads.length} CNBM · ${currentFacultyHeads.filter((h) => h.showSignature).length} ký)`}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setFacultyDropdownOpen(!facultyDropdownOpen)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white font-medium text-xs text-left flex items-center justify-between focus:ring-1 focus:ring-[#002D72] outline-none cursor-pointer hover:border-slate-400"
+              >
+                <span className="truncate text-slate-800">
+                  {currentFacultyHeads.length === 0
+                    ? 'Chọn Chủ nhiệm bộ môn...'
+                    : currentFacultyHeads.map((h) => h.name).join(', ')}
+                </span>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-500 shrink-0 ml-1 transition-transform ${facultyDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {facultyDropdownOpen && (
+                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-xl z-50 p-2.5 space-y-1.5 min-w-[280px]">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider px-1 pb-1.5 border-b border-slate-100 flex items-center justify-between">
+                    <span>Chọn CNBM</span>
+                    <span>Hiện chữ ký khi in</span>
+                  </div>
+                  {FACULTY_HEAD_OPTIONS.map((name) => {
+                    const item = currentFacultyHeads.find((h) => h.name === name);
+                    const isSelected = !!item;
+                    const showSig = item?.showSignature ?? true;
+
+                    return (
+                      <div
+                        key={name}
+                        className={`flex items-center justify-between p-1.5 rounded text-xs gap-2 transition-colors ${
+                          isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800 flex-1 truncate select-none">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => handleToggleFacultyHead(name, e.target.checked)}
+                            className="w-3.5 h-3.5 rounded border-slate-300 text-[#002D72] focus:ring-[#002D72] cursor-pointer"
+                          />
+                          <span className="truncate text-[11.5px]" title={name}>
+                            {name}
+                          </span>
+                        </label>
+
+                        {isSelected && (
+                          <label className="flex items-center gap-1 cursor-pointer shrink-0 text-[10px] text-emerald-800 font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300 select-none shadow-2xs">
+                            <input
+                              type="checkbox"
+                              checked={showSig}
+                              onChange={(e) =>
+                                handleToggleFacultyHeadSignature(name, e.target.checked)
+                              }
+                              className="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                            />
+                            <span>Hiện ký</span>
+                          </label>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {currentFacultyHeads.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-1 max-h-20 overflow-y-auto">
+                  {currentFacultyHeads.map((h) => (
+                    <span
+                      key={h.name}
+                      className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${
+                        h.showSignature
+                          ? 'bg-emerald-50 text-emerald-900 border-emerald-300 font-medium'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      <span className="truncate max-w-[130px]" title={h.name}>
+                        {h.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFacultyHeadSignature(h.name, !h.showSignature)}
+                        className={`text-[9px] font-bold px-1 py-0.2 rounded cursor-pointer ${
+                          h.showSignature
+                            ? 'bg-emerald-200 text-emerald-900'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                        title={h.showSignature ? 'Đang hiện chữ ký - bấm để ẩn' : 'Đang ẩn chữ ký - bấm để hiện'}
+                      >
+                        {h.showSignature ? 'Hiện ký' : 'Ẩn'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFacultyHead(h.name, false)}
+                        className="text-slate-400 hover:text-red-600 ml-0.5 font-bold cursor-pointer"
+                        title="Bỏ chọn"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filter.showHeadOfAcademic}
+                  onChange={(e) => handleFieldChange('showHeadOfAcademic', e.target.checked)}
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#C8102E] focus:ring-[#C8102E] cursor-pointer"
+                />
+                <span className="text-[11px] font-semibold text-slate-700">
+                  Trưởng ban Đào tạo:
+                </span>
+                {filter.showHeadOfAcademic ? (
+                  <span className="text-[9.5px] text-emerald-600 font-medium">(Hiện)</span>
+                ) : (
+                  <span className="text-[9.5px] text-slate-400">(Ẩn)</span>
+                )}
+              </label>
+              <input
+                type="text"
+                value={filter.headOfAcademic}
+                onChange={(e) => handleFieldChange('headOfAcademic', e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white font-medium text-xs focus:ring-1 focus:ring-[#002D72] outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-semibold text-slate-700">
+                Ngày lập chứng từ:
+              </label>
+              <input
+                type="date"
+                value={filter.documentDate}
+                onChange={(e) => handleFieldChange('documentDate', e.target.value)}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white font-medium text-xs focus:ring-1 focus:ring-[#002D72] outline-none"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-[#002D72]" />
+              <span className="font-bold text-slate-800 uppercase tracking-wide">
+                Giảng viên:
+              </span>
+              <span className="text-[11px] text-blue-800 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                {selectedLecturerCount === 0 ? 'Tất cả GV' : `${selectedLecturerCount} GV`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Tìm giảng viên..."
+                  value={lecturerSearch}
+                  onChange={(e) => setLecturerSearch(e.target.value)}
+                  className="pl-6 pr-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:ring-1 focus:ring-[#002D72] outline-none w-36 sm:w-44"
+                />
+                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-2 pointer-events-none" />
+              </div>
+              <button
+                type="button"
+                onClick={handleSelectAllLecturers}
+                className="text-[11px] font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Tất cả
+              </button>
+              <button
+                type="button"
+                onClick={handleDeselectAllLecturers}
+                className="text-[11px] font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Bỏ chọn
+              </button>
+            </div>
+          </div>
+
+          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl max-h-44 overflow-y-auto">
+            {filteredLecturerList.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 text-xs">
+                {filteredLecturerList.map((lec) => {
+                  const isSelected = (filter.selectedLecturers || []).some(
+                    (u) => u.toLowerCase().trim().split('@')[0] === lec.localUser
+                  );
+                  return (
+                    <button
+                      key={lec.localUser}
+                      type="button"
+                      onClick={() => handleToggleLecturer(lec.localUser)}
+                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer border truncate ${
+                        isSelected
+                          ? 'bg-[#002D72] text-white border-[#002D72] font-semibold shadow-2xs'
+                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      <div className="truncate mr-1 text-[11.5px]">
+                        <span>{lec.fullName}</span>{' '}
+                        <span className={`text-[10px] font-mono ${isSelected ? 'text-blue-200' : 'text-slate-400'}`}>
+                          ({lec.localUser})
+                        </span>
+                      </div>
+                      {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-3 text-xs text-slate-400 italic">
+                Không tìm thấy giảng viên nào.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-[#C8102E]" />
+              <span className="font-bold text-slate-800 uppercase tracking-wide">
+                Lớp học:
+              </span>
+              <span className="text-[11px] text-[#C8102E] font-bold bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                {selectedClassCount === 0 ? 'Tất cả lớp' : `${selectedClassCount} lớp`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Tìm lớp..."
+                  value={classSearch}
+                  onChange={(e) => setClassSearch(e.target.value)}
+                  className="pl-6 pr-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:ring-1 focus:ring-[#C8102E] outline-none w-32 sm:w-40"
+                />
+                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-2 pointer-events-none" />
+              </div>
+              <button
+                type="button"
+                onClick={handleSelectAllClasses}
+                className="text-[11px] font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Tất cả
+              </button>
+              <button
+                type="button"
+                onClick={handleDeselectAllClasses}
+                className="text-[11px] font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Bỏ chọn
+              </button>
+            </div>
+          </div>
+
+          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl max-h-44 overflow-y-auto">
+            {filteredClassList.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 text-xs">
+                {filteredClassList.map((cls) => {
+                  const isSelected = filter.selectedClasses.includes(cls);
+                  return (
+                    <button
+                      key={cls}
+                      type="button"
+                      onClick={() => handleToggleClass(cls)}
+                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer border truncate ${
+                        isSelected
+                          ? 'bg-[#C8102E] text-white border-[#C8102E] font-semibold shadow-2xs'
+                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      <span className="truncate mr-1 text-[11.5px]">{cls}</span>
+                      {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-3 text-xs text-slate-400 italic">
+                Không tìm thấy lớp học nào.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="text-xs text-slate-500 italic">
+          * Nếu không chọn giảng viên nào, hệ thống sẽ tự động tổng hợp toàn bộ giảng viên có lịch trong khoảng thời gian đã chọn.
+        </div>
+
+        <button
+          type="button"
+          disabled={isLoadingData}
+          onClick={onGenerateReport}
+          className="w-full sm:w-auto px-7 py-2.5 bg-[#C8102E] hover:bg-[#b00d27] text-white text-xs sm:text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+        >
+          <FileText className="w-4 h-4" />
+          <span>Tạo báo cáo</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};

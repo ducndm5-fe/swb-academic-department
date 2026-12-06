@@ -1,0 +1,333 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Brand */
+  --color-brand-red: #DC241F;
+  --color-brand-red-hover: #C51D1A;
+  --color-brand-red-light: #FDF1F2;
+  --color-brand-navy: #002D72;
+  --color-brand-navy-hover: #002154;
+
+  /* Surfaces & Borders */
+  --color-app-bg: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f4f8;
+  --color-border-hairline: #e5e9f0;
+
+  /* Ink Hierarchy */
+  --color-ink-primary: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+
+  /* Semantic Status Palette */
+  --color-status-completed: #047857;
+  --color-status-completed-bg: #ecfdf5;
+  --color-status-completed-border: #a7f3d0;
+
+  --color-status-studying: #0369a1;
+  --color-status-studying-bg: #f0f9ff;
+  --color-status-studying-border: #bae6fd;
+
+  --color-status-failed: #be123c;
+  --color-status-failed-bg: #fff1f2;
+  --color-status-failed-border: #fecdd3;
+
+  --color-status-warning: #b45309;
+  --color-status-warning-bg: #fffbeb;
+  --color-status-warning-border: #fde68a;
+
+  --color-status-elective: #6d28d9;
+  --color-status-elective-bg: #f5f3ff;
+  --color-status-elective-border: #ddd6fe;
+
+  --color-status-ne: #4338ca;
+  --color-status-ne-bg: #eef2ff;
+  --color-status-ne-border: #c7d2fe;
+
+  --color-status-exempt: #0f766e;
+  --color-status-exempt-bg: #f0fdfa;
+  --color-status-exempt-border: #99f6e4;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  /* Elevation (3 levels) */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-elevated: 0 4px 12px -2px rgb(15 23 42 / 0.07), 0 1px 3px 0 rgb(15 23 42 / 0.04);
+  --shadow-overlay: 0 20px 38px -10px rgb(15 23 42 / 0.16), 0 4px 12px -2px rgb(15 23 42 / 0.06);
+}
+
+:root {
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-drawer: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink-primary);
+    background-color: var(--color-app-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.font-mono, code, kbd, samp, pre {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly while keeping scrollability */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle UI animations for modals, drawers & feedback alerts */
+@keyframes uiFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes uiScaleUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uiSlideLeft {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: uiFadeIn var(--transition-fast) forwards;
+}
+
+.animate-scaleUp {
+  animation: uiScaleUp var(--transition-base) forwards;
+}
+
+.animate-slideLeft {
+  animation: uiSlideLeft var(--transition-base) forwards;
+}
+
+/* Custom scrollbar for data tables and matrices */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-surface-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm 10mm 12mm;
+  }
+
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #root,
+  #root > div,
+  #root > div > div,
+  main,
+  #generated-documents-section,
+  #print-document-container,
+  .lecturer-report-workspace,
+  .doc-pages-container {
+    display: block !important;
+    position: static !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    float: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  header,
+  aside,
+  footer {
+    display: none !important;
+  }
+
+  .lecturer-report-workspace .overflow-x-auto {
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  #print-document-container input[type="number"],
+  #print-document-container input[type="text"],
+  #print-document-container textarea {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    -moz-appearance: textfield !important;
+  }
+
+  #print-document-container input[type="number"]::-webkit-outer-spin-button,
+  #print-document-container input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+  }
+
+  .doc-page-wrapper {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    float: none !important;
+    clear: both !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .doc-page-wrapper:not(:first-child) {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .doc-container {
+    display: block !important;
+    position: static !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+    page-break-before: auto !important;
+    break-before: auto !important;
+  }
+
+  body.printing-single .print-target {
+    display: block !important;
+    page-break-before: auto !important;
+    break-before: auto !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  body.printing-single .doc-page-wrapper:not(.print-target-wrapper) {
+    display: none !important;
+  }
+
+  body.printing-single .doc-container:not(.print-target) {
+    display: none !important;
+  }
+
+  .doc-container table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  .doc-container th,
+  .doc-container td {
+    border-color: #000000 !important;
+  }
+
+  .doc-container thead {
+    display: table-header-group;
+  }
+
+  .doc-container tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .break-after-avoid {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .print-break-before {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+}
+
+.word-break-break-word {
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+}

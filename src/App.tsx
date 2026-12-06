@@ -1,0 +1,641 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { AuthGate, useAuth } from './components/AuthGate';
+import { Sidebar } from './components/Sidebar';
+import { LandingView } from './components/LandingView';
+import { StudentSearch } from './components/StudentSearch';
+import { StudentProfileCard } from './components/StudentProfileCard';
+import { TranscriptSummary } from './components/TranscriptSummary';
+import { TranscriptTable } from './components/TranscriptTable';
+import { PathwayMatrix } from './components/PathwayMatrix';
+import { StudentListView } from './components/StudentListView';
+import { CourseCatalogView } from './components/CourseCatalogView';
+import { FailedStudentsView } from './components/FailedStudentsView';
+import { CoursePlanningView } from './components/CoursePlanningView';
+import { NEPlanView } from './components/NEPlanView';
+import { RescheduleView } from './components/reschedule/RescheduleView';
+import { ClassArrangementView } from './components/classArrangement/ClassArrangementView';
+import { ExamDocumentsView } from './components/examDocuments/ExamDocumentsView';
+import { LecturerReportView } from './components/lecturerReport/LecturerReportView';
+import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
+import { CourseDetailDrawer } from './components/CourseDetailDrawer';
+import { FileUploadSection } from './components/FileUploadSection';
+import { SupabaseDataHub } from './components/SupabaseDataHub';
+import {
+  Student,
+  DatasetState,
+  ActiveTab,
+  StudentTranscriptProfile,
+  SheetMapping,
+  CourseInfo,
+} from './types';
+import {
+  invalidateAvailableTermsCache,
+  loadDatasetFromSupabase,
+  TermKey,
+} from './utils/supabaseLoader';
+import { invalidateRescheduleCache } from './utils/reschedule/scheduleLoader';
+import { buildStudentTranscriptProfile } from './utils/studentProfile';
+import {
+  mapMajorToSheet,
+  resolveDefaultIntakeCode,
+  isTargetStatus,
+  getStatusLabel,
+} from './utils/mappingRules';
+import { parseSemToOrder } from './utils/failedCourses';
+import { ModalShell, EmptyState, Button } from './components/ui';
+import {
+  AlertCircle,
+  Database,
+  GraduationCap,
+} from 'lucide-react';
+
+function AcademicAppContent() {
+  const auth = useAuth();
+
+  // App dataset state
+  const [dataset, setDataset] = useState<DatasetState>({
+    isLoaded: false,
+    isLoading: true,
+    isDefaultLoaded: false,
+    errorMessages: [],
+    loadedSheets: [],
+    studentCount: 0,
+    transcriptCount: 0,
+    courseCount: 0,
+    students: [],
+    studentMap: new Map(),
+    studentLoginMap: new Map(),
+    transcriptsByStudent: new Map(),
+    courseCatalog: new Map(),
+    sequenceSheets: new Map(),
+    allTranscripts: [],
+    openCourses: new Set<string>(),
+    preTermFails: [],
+    exemptions: [],
+    exemptionsByStudent: new Map(),
+  });
+
+  // Active navigation view (default to landing portal on entry)
+  const [activeView, setActiveView] = useState<ActiveTab>('landing');
+  const [hasVisitedReschedule, setHasVisitedReschedule] = useState<boolean>(false);
+  const [hasVisitedClassArrangement, setHasVisitedClassArrangement] = useState<boolean>(false);
+  const [hasVisitedExamDocuments, setHasVisitedExamDocuments] = useState<boolean>(false);
+  const [hasVisitedLecturerReport, setHasVisitedLecturerReport] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (activeView === 'reschedule') {
+      setHasVisitedReschedule(true);
+    } else if (activeView === 'class_arrangement') {
+      setHasVisitedClassArrangement(true);
+    } else if (activeView === 'exam_documents') {
+      setHasVisitedExamDocuments(true);
+    } else if (activeView === 'lecturer_report') {
+      setHasVisitedLecturerReport(true);
+    }
+  }, [activeView]);
+
+  // Selected student
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+
+  // Intake code override for pathway
+  const [selectedIntakeCode, setSelectedIntakeCode] = useState<string | null>(null);
+
+  // OJT toggle state
+  const [isOjtEnabled, setIsOjtEnabled] = useState<boolean>(true);
+
+  // Selected course for detail drawer
+  const [selectedCourseCode, setSelectedCourseCode] = useState<string | null>(null);
+  const [selectedSlotSemester, setSelectedSlotSemester] = useState<string | undefined>(undefined);
+  const [isElectiveSlot, setIsElectiveSlot] = useState<boolean>(false);
+
+  // Modals state
+  const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
+  const [isUploadOpen, setIsUploadOpen] = useState<boolean>(false);
+  const [isSupabaseHubOpen, setIsSupabaseHubOpen] = useState<boolean>(false);
+
+  // Initial load from Supabase / sample dataset
+  const fetchAcademicData = async (targetTerm?: TermKey) => {
+    setDataset((prev) => ({ ...prev, isLoading: true }));
+    invalidateAvailableTermsCache();
+    invalidateRescheduleCache();
+    try {
+      const data = await loadDatasetFromSupabase(targetTerm);
+      setDataset(data);
+
+      // Auto-select first student if available and none selected
+      if (data.students.length > 0) {
+        setSelectedStudent((current) => {
+          if (current) {
+            const reMatched = data.studentMap.get(current.student_code.toUpperCase());
+            return reMatched || data.students[0];
+          }
+          return data.students[0];
+        });
+      }
+    } catch (err: any) {
+      console.error('Data loading error:', err);
+      setDataset((prev) => ({
+        ...prev,
+        isLoading: false,
+        errorMessages: [err.message || 'Supabase connection error'],
+      }));
+    }
+  };
+
+  useEffect(() => {
+    fetchAcademicData();
+  }, []);
+
+  // Compute student transcript profile for the selected student
+  const studentProfile: StudentTranscriptProfile | null = useMemo(() => {
+    if (!selectedStudent) return null;
+    const codeKey = selectedStudent.student_code.toUpperCase();
+    const loginKey = (selectedStudent.student_login || '').toLowerCase();
+    const stdTranscripts = dataset.transcriptsByStudent.get(codeKey) ||
+      (loginKey ? dataset.transcriptsByStudent.get(loginKey) : undefined) ||
+      [];
+    const stdExemptions = dataset.exemptionsByStudent.get(codeKey) ||
+      (loginKey ? dataset.exemptionsByStudent.get(loginKey) : undefined) ||
+      [];
+    return buildStudentTranscriptProfile(
+      selectedStudent,
+      stdTranscripts,
+      stdExemptions,
+      dataset.courseCatalog
+    );
+  }, [selectedStudent, dataset.transcriptsByStudent, dataset.exemptionsByStudent, dataset.courseCatalog]);
+
+  // Compute sheet mapping for student (only for target group)
+  const sheetResult = useMemo(() => {
+    if (!selectedStudent) return { sheetCode: null, ruleMatched: '', isFallback: false };
+    if (!isTargetStatus(selectedStudent.status)) {
+      return { sheetCode: null, ruleMatched: 'Non-target group - Degree sequence sheet not applicable', isFallback: false };
+    }
+    return mapMajorToSheet(
+      selectedStudent.course_intake,
+      selectedStudent.major_intake,
+      selectedStudent.curriculum
+    );
+  }, [selectedStudent]);
+
+  const activeSheetMapping: SheetMapping | null = useMemo(() => {
+    if (!sheetResult.sheetCode) return null;
+    return dataset.sequenceSheets.get(sheetResult.sheetCode) || null;
+  }, [sheetResult.sheetCode, dataset.sequenceSheets]);
+
+  // Track previous student code to auto-select matching intake when student changes
+  const prevStudentCodeRef = useRef<string | null>(null);
+
+  // Auto-sync selectedIntakeCode when a student is selected or activeSheetMapping resolves
+  useEffect(() => {
+    if (!selectedStudent) {
+      prevStudentCodeRef.current = null;
+      setSelectedIntakeCode(null);
+      return;
+    }
+
+    if (!isTargetStatus(selectedStudent.status)) {
+      prevStudentCodeRef.current = selectedStudent.student_code;
+      setSelectedIntakeCode(null);
+      return;
+    }
+
+    const isStudentChanged = prevStudentCodeRef.current !== selectedStudent.student_code;
+    if (isStudentChanged || selectedIntakeCode === null) {
+      prevStudentCodeRef.current = selectedStudent.student_code;
+      const defaultIntake = resolveDefaultIntakeCode(selectedStudent, activeSheetMapping);
+      setSelectedIntakeCode(defaultIntake);
+    }
+  }, [selectedStudent, activeSheetMapping]);
+
+  // Handler when selecting/changing student: resolves intake code immediately
+  const handleSelectStudent = (student: Student | null) => {
+    setSelectedStudent(student);
+    if (!student) {
+      setSelectedIntakeCode(null);
+      return;
+    }
+    if (!isTargetStatus(student.status)) {
+      setSelectedIntakeCode(null);
+      prevStudentCodeRef.current = student.student_code;
+      return;
+    }
+    const sheetRes = mapMajorToSheet(student.course_intake, student.major_intake, student.curriculum);
+    const sheet = sheetRes.sheetCode ? dataset.sequenceSheets.get(sheetRes.sheetCode) || null : null;
+    const defaultIntake = resolveDefaultIntakeCode(student, sheet);
+    setSelectedIntakeCode(defaultIntake);
+    prevStudentCodeRef.current = student.student_code;
+  };
+
+  // Pending fail count for header badge
+  const pendingFailCount = useMemo(() => {
+    let count = 0;
+    for (const [code, transcripts] of dataset.transcriptsByStudent.entries()) {
+      const failed = transcripts.filter((t) => (t.status || '').toLowerCase() === 'fail');
+      const passed = new Set(
+        transcripts
+          .filter((t) => (t.status || '').toLowerCase() === 'pass' || (t.status || '').toLowerCase() === 'transfer')
+          .map((t) => t.unit_code.toUpperCase())
+      );
+      for (const f of failed) {
+        if (!passed.has(f.unit_code.toUpperCase())) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }, [dataset.transcriptsByStudent]);
+
+  // Handler for course selection
+  const handleSelectCourse = (courseCode: string, slotSemester?: string, isElective = false) => {
+    setSelectedCourseCode(courseCode);
+    setSelectedSlotSemester(slotSemester);
+    setIsElectiveSlot(isElective);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row bg-app-bg text-ink-primary font-sans">
+      {/* Light Slide Sidebar Navigation */}
+      <Sidebar
+        studentCount={dataset.studentCount}
+        transcriptCount={dataset.transcriptCount}
+        isLoaded={dataset.isLoaded}
+        activeView={activeView}
+        setActiveView={setActiveView}
+        pendingFailCount={pendingFailCount}
+        onOpenUpload={() => setIsUploadOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
+        onOpenSupabaseHub={() => setIsSupabaseHubOpen(true)}
+      />
+
+      {/* Right Workspace Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Main Content Area */}
+        <main className="flex-1 max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+        {activeView === 'landing' && <LandingView />}
+        {(hasVisitedLecturerReport || activeView === 'lecturer_report') && (
+          <div
+            className={activeView === 'lecturer_report' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'lecturer_report'}
+          >
+            <LecturerReportView />
+          </div>
+        )}
+        {activeView !== 'landing' && activeView !== 'lecturer_report' && dataset.isLoading ? (
+          <div className="space-y-5" aria-busy="true" aria-label="Loading academic dataset">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-surface border border-border-hairline rounded-[var(--radius-md)] shadow-(--shadow-card)">
+              <div className="flex items-center gap-2.5 text-xs font-medium text-ink-secondary">
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-border-hairline border-t-brand-red animate-spin" />
+                <span>Synchronizing academic data from Supabase…</span>
+              </div>
+              <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">
+                std_stt · aca_trans · sequence_mapping · course_list
+              </span>
+            </div>
+
+            {/* Skeleton Search & Profile */}
+            <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] p-4 shadow-(--shadow-card) space-y-3">
+              <div className="h-9 bg-surface-subtle rounded-[var(--radius-md)] w-full animate-pulse" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                <div className="h-14 bg-surface-subtle rounded-[var(--radius-md)] animate-pulse" />
+                <div className="h-14 bg-surface-subtle rounded-[var(--radius-md)] animate-pulse" />
+                <div className="h-14 bg-surface-subtle rounded-[var(--radius-md)] animate-pulse" />
+              </div>
+            </div>
+
+            {/* Skeleton 4 KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] p-4 h-22 shadow-(--shadow-card) space-y-2.5"
+                >
+                  <div className="h-3 bg-surface-subtle rounded w-24 animate-pulse" />
+                  <div className="h-6 bg-surface-subtle rounded w-16 animate-pulse" />
+                </div>
+              ))}
+            </div>
+
+            {/* Skeleton 9-Term Matrix Preview */}
+            <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] p-4 shadow-(--shadow-card)">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                {[0, 1, 2, 3, 4, 5].map((col) => (
+                  <div key={col} className="space-y-2.5">
+                    <div className="h-8 bg-surface-subtle rounded-[var(--radius-sm)] animate-pulse" />
+                    <div className="h-20 bg-surface-subtle/70 rounded-[var(--radius-md)] animate-pulse" />
+                    <div className="h-20 bg-surface-subtle/70 rounded-[var(--radius-md)] animate-pulse" />
+                    <div className="h-20 bg-surface-subtle/70 rounded-[var(--radius-md)] animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : !dataset.isLoading ? (
+          <div className={activeView === 'landing' || activeView === 'lecturer_report' ? 'hidden' : 'space-y-6'}>
+            {/* TAB 1: 9-Term Pathway Matrix */}
+            {activeView === 'pathway' && (
+              <div className="space-y-5">
+                {/* Search & Student Profile Card */}
+                <div className="space-y-4">
+                  <StudentSearch
+                    students={dataset.students}
+                    selectedStudent={selectedStudent}
+                    onSelectStudent={handleSelectStudent}
+                  />
+
+                  {selectedStudent && studentProfile && (
+                    <>
+                      <StudentProfileCard
+                        student={selectedStudent}
+                        profile={studentProfile}
+                        sheetCode={sheetResult.sheetCode}
+                        intakeCode={selectedIntakeCode || selectedStudent.intake_course}
+                        ruleMatched={sheetResult.ruleMatched}
+                      />
+
+                      {/* 4-Box Academic Metrics Summary */}
+                      <TranscriptSummary profile={studentProfile} />
+                    </>
+                  )}
+                </div>
+
+                {/* 9-Term Pathway Matrix (Only for Target Group) */}
+                {selectedStudent && studentProfile ? (
+                  isTargetStatus(selectedStudent.status) ? (
+                    <PathwayMatrix
+                      profile={studentProfile}
+                      sheetMapping={activeSheetMapping}
+                      sheetCode={sheetResult.sheetCode}
+                      selectedIntakeCode={selectedIntakeCode}
+                      courseCatalog={dataset.courseCatalog}
+                      onSelectCourse={handleSelectCourse}
+                      onIntakeChange={(newIntake) => setSelectedIntakeCode(newIntake)}
+                      isOjtEnabled={isOjtEnabled}
+                      onToggleOjt={(val) => setIsOjtEnabled(val !== undefined ? val : !isOjtEnabled)}
+                      sequenceSheets={dataset.sequenceSheets}
+                      currentTermInfo={dataset.currentTermInfo}
+                      dataset={dataset}
+                      allTranscripts={dataset.allTranscripts}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={<AlertCircle className="w-5 h-5 text-status-warning" />}
+                      title={`Student outside Target Group (${getStatusLabel(selectedStudent.status)})`}
+                      description="This student does not belong to the standard operating cohort (INTAKE COURSE, DEFER, Waiting for B2, Waiting for conditions). The 9-term pathway matrix is not applied. You can view their academic transcript and basic records."
+                      action={
+                        <Button variant="primary" size="md" onClick={() => setActiveView('transcript')}>
+                          View Academic Transcript
+                        </Button>
+                      }
+                    />
+                  )
+                ) : (
+                  <EmptyState
+                    icon={<GraduationCap className="w-6 h-6 text-ink-muted" />}
+                    title="No student selected"
+                    description="Please search by student name or student ID in the search bar above to display the 9-term pathway matrix."
+                  />
+                )}
+              </div>
+            )}
+
+            {/* TAB: Student list (Target group) */}
+            {activeView === 'student_list' && (
+              <StudentListView
+                dataset={dataset}
+                onSelectCourse={handleSelectCourse}
+                onSelectStudent={handleSelectStudent}
+                initialSelectedStudent={selectedStudent}
+              />
+            )}
+
+            {/* TAB: NE Plan (New Enrolment / Credit Transfer Pathway Planner) */}
+            {activeView === 'ne_plan' && (
+              <NEPlanView
+                dataset={dataset}
+                onSelectCourse={handleSelectCourse}
+              />
+            )}
+
+            {/* TAB 2: Academic transcript */}
+            {activeView === 'transcript' && (
+              <div className="space-y-5">
+                <StudentSearch
+                  students={dataset.students}
+                  selectedStudent={selectedStudent}
+                  onSelectStudent={handleSelectStudent}
+                />
+
+                {selectedStudent && studentProfile ? (
+                  <div className="space-y-4">
+                    <StudentProfileCard
+                      student={selectedStudent}
+                      profile={studentProfile}
+                      sheetCode={sheetResult.sheetCode}
+                      intakeCode={selectedIntakeCode || selectedStudent.intake_course}
+                      ruleMatched={sheetResult.ruleMatched}
+                    />
+
+                    <TranscriptSummary profile={studentProfile} />
+
+                    <TranscriptTable
+                      transcripts={studentProfile.transcripts}
+                      exemptions={studentProfile.exemptions}
+                      onSelectCourse={handleSelectCourse}
+                    />
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={<GraduationCap className="w-6 h-6 text-ink-muted" />}
+                    title="Select a student to view transcript"
+                    description="Type student ID or name into the search bar above."
+                  />
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: Course Catalog & Prerequisites */}
+            {activeView === 'catalog' && (
+              <CourseCatalogView
+                courseCatalog={dataset.courseCatalog}
+                onSelectCourse={handleSelectCourse}
+                selectedStudent={selectedStudent}
+                studentProfile={studentProfile}
+                currentSheetMapping={activeSheetMapping}
+                currentIntakeCode={selectedIntakeCode || selectedStudent?.intake_course}
+                isOjtEnabled={isOjtEnabled}
+                students={dataset.students}
+                transcriptsByStudent={dataset.transcriptsByStudent}
+                exemptionsByStudent={dataset.exemptionsByStudent}
+                sequenceSheets={dataset.sequenceSheets}
+                currentTermInfo={dataset.currentTermInfo}
+                onSelectStudent={(student: Student) => {
+                  handleSelectStudent(student);
+                  setActiveView('pathway');
+                }}
+              />
+            )}
+
+            {/* TAB 4: Failed Students */}
+            {activeView === 'failed' && (
+              <FailedStudentsView
+                dataset={dataset}
+                onSelectStudent={(student: Student) => {
+                  handleSelectStudent(student);
+                  setActiveView('pathway');
+                }}
+                onSelectCourse={handleSelectCourse}
+                onSwitchToPathway={() => setActiveView('pathway')}
+              />
+            )}
+
+            {/* TAB 5: Course Planning */}
+            {activeView === 'planning' && (
+              <CoursePlanningView
+                dataset={dataset}
+                onSelectStudent={(student: Student) => {
+                  handleSelectStudent(student);
+                  setActiveView('pathway');
+                }}
+                onSelectCourse={handleSelectCourse}
+                onUpdateCourseCatalog={(updatedCatalog) => {
+                  setDataset((prev) => ({
+                    ...prev,
+                    courseCatalog: updatedCatalog,
+                    courseCount: updatedCatalog.size,
+                  }));
+                }}
+              />
+            )}
+            {/* TAB 6: Smart Reschedule (lazy-mounted on first visit, then kept alive across tab switches) */}
+            {(hasVisitedReschedule || activeView === 'reschedule') && (
+              <div
+                className={activeView === 'reschedule' ? 'block' : 'hidden'}
+                aria-hidden={activeView !== 'reschedule'}
+              >
+                <RescheduleView
+                  dataset={dataset}
+                />
+              </div>
+            )}
+
+            {/* TAB 7: Class Arrangement (Next-term class & timetable arrangement) */}
+            {(hasVisitedClassArrangement || activeView === 'class_arrangement') && (
+              <div
+                className={activeView === 'class_arrangement' ? 'block' : 'hidden'}
+                aria-hidden={activeView !== 'class_arrangement'}
+              >
+                <ClassArrangementView dataset={dataset} />
+              </div>
+            )}
+
+            {/* TAB 8: Exam Documents (Official A4 exam document kit using shared Supabase data) */}
+            {(hasVisitedExamDocuments || activeView === 'exam_documents') && (
+              <div
+                className={activeView === 'exam_documents' ? 'block' : 'hidden'}
+                aria-hidden={activeView !== 'exam_documents'}
+              >
+                <ExamDocumentsView
+                  dataset={dataset}
+                  onOpenSupabaseHub={() => setIsSupabaseHubOpen(true)}
+                />
+              </div>
+            )}
+          </div>
+        ) : null}
+      </main>
+
+      {/* Course Detail Drawer */}
+      {selectedCourseCode && studentProfile && (
+        <CourseDetailDrawer
+          courseCode={selectedCourseCode}
+          slotSemester={selectedSlotSemester}
+          isElectiveSlot={isElectiveSlot}
+          profile={studentProfile}
+          courseCatalog={dataset.courseCatalog}
+          sequenceSheets={dataset.sequenceSheets}
+          students={dataset.students}
+          sheetCode={sheetResult.sheetCode}
+          isOjtEnabled={isOjtEnabled}
+          onToggleOjt={(val) => setIsOjtEnabled(val !== undefined ? val : !isOjtEnabled)}
+          onClose={() => {
+            setSelectedCourseCode(null);
+            setSelectedSlotSemester(undefined);
+            setIsElectiveSlot(false);
+          }}
+          onNavigateToCourse={(newCode) => setSelectedCourseCode(newCode)}
+        />
+      )}
+
+      {/* Academic Rules Help Modal */}
+      <AcademicRulesHelpModal
+        isOpen={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+      />
+
+      {/* Supabase Live Diagnostic & Data Hub */}
+      <SupabaseDataHub
+        isOpen={isSupabaseHubOpen}
+        onClose={() => setIsSupabaseHubOpen(false)}
+        onReloadDataset={() => fetchAcademicData()}
+      />
+
+      {/* File Upload / Data Source Modal */}
+      <ModalShell
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        title="Data Source & Backup Upload"
+        subtitle="Manage Supabase term sync or load an Excel workbook"
+        icon={<Database className="w-4 h-4" />}
+        maxWidthClass="max-w-3xl"
+      >
+        <FileUploadSection
+          dataset={dataset}
+          onDatasetLoaded={(newDataset) => {
+            setDataset(newDataset);
+            setIsUploadOpen(false);
+          }}
+          isExpanded={true}
+          setIsExpanded={() => {}}
+          onReloadFromSupabase={async (term) => {
+            await fetchAcademicData(term);
+            setIsUploadOpen(false);
+          }}
+        />
+      </ModalShell>
+
+      {/* Footer */}
+      <footer className="border-t border-border-hairline bg-surface py-3 px-4 text-xs text-ink-muted no-print">
+        <div className="max-w-[1720px] w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-ink-primary">Swinburne Vietnam (Da Nang)</span>
+            <span aria-hidden="true">·</span>
+            <span>Academic Department</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <span className="hidden sm:inline">Developed by Nguyen Dang Minh Duc (MBA)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsUploadOpen(true)}
+              title="Manage data sources and backup file upload"
+            >
+              <Database className="w-3.5 h-3.5 text-ink-secondary" />
+              <span>Data Source {dataset.studentCount > 0 ? `(${dataset.studentCount} Students)` : ''}</span>
+            </Button>
+          </div>
+        </div>
+      </footer>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthGate>
+      <AcademicAppContent />
+    </AuthGate>
+  );
+}
