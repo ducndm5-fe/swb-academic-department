@@ -30,7 +30,7 @@ export const DocExamDelivery: React.FC<DocExamDeliveryProps> = ({ formData }) =>
       <div className="text-[12px] space-y-1.5 my-3 leading-relaxed">
         <div>
           Hôm nay/ Today, vào ngày/ on <strong className="text-blue-900 underline underline-offset-2">{formatDateVN(formData.examDate)}</strong>, Tại /At:{' '}
-          <strong className="text-blue-900">Swinburne Vietnam - Da Nang</strong>
+          <strong className="text-blue-900">Swinburne Vietnam (Danang)</strong>
         </div>
         <div>
           {signer.roleVi} / {signer.roleEn}:{' '}

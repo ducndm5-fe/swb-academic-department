@@ -22,7 +22,7 @@ export const AcademicRulesHelpModal: React.FC<AcademicRulesHelpModalProps> = ({
         </span>
       }
       title="Quy tắc học vụ & Hướng dẫn tra cứu lộ trình"
-      subtitle="Swinburne Vietnam (Cơ sở Đà Nẵng) · Dành cho Academic Staff"
+      subtitle="Swinburne Vietnam (Danang) · Dành cho Academic Staff"
       bodyClassName="p-6 max-h-[75vh] overflow-y-auto space-y-5 text-xs text-ink-secondary leading-relaxed"
       footer={
         <Button variant="secondary" onClick={onClose}>

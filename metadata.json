@@ -1,6 +1,6 @@
 {
-  "name": "Academic Department – Swinburne Vietnam (Da Nang)",
-  "description": "Academic Department operations hub, student pathway matrix, course planning, class arrangement, rescheduling, exam documents, and lecturer reports for Swinburne Vietnam (Da Nang).",
+  "name": "Academic Department – Swinburne Vietnam (Danang)",
+  "description": "Academic Department operations hub, student pathway matrix, course planning, class arrangement, rescheduling, exam documents, and lecturer reports for Swinburne Vietnam (Danang).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

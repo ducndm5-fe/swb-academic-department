@@ -608,7 +608,7 @@ function AcademicAppContent() {
       <footer className="border-t border-border-hairline bg-surface py-3 px-4 text-xs text-ink-muted no-print">
         <div className="max-w-[1720px] w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-ink-primary">Swinburne Vietnam (Da Nang)</span>
+            <span className="font-semibold text-ink-primary">Swinburne Vietnam (Danang)</span>
             <span aria-hidden="true">·</span>
             <span>Academic Department</span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>

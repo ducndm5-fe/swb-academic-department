@@ -10,8 +10,8 @@ export const DocMetaGrid: React.FC<DocMetaGridProps> = ({ formData }) => {
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[12px] mb-3 leading-relaxed border-b border-gray-300 pb-2.5">
       <div>
-        <span className="font-bold text-black">Tên cơ sở/ Location:</span>{' '}
-        <span className="text-blue-900 font-semibold">{formData.location || 'Swinburne Vietnam – Da Nang'}</span>
+        <span className="font-bold text-black">Tên cơ sở / Campus:</span>{' '}
+        <span className="text-blue-900 font-semibold">{formData.location || 'Swinburne Vietnam (Danang)'}</span>
       </div>
       <div>
         <span className="font-bold text-black">Phòng thi/ Exam room:</span>{' '}

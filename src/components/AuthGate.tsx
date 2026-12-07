@@ -38,6 +38,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [password, setPassword] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isConfigured) {
@@ -148,15 +149,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     return (
       <div className="min-h-screen bg-app-bg flex flex-col items-center justify-center p-4">
         <div className="bg-surface border border-border-hairline rounded-[var(--radius-xl)] shadow-(--shadow-card) px-8 py-7 flex flex-col items-center text-center max-w-sm w-full">
-          <div className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red text-white flex items-center justify-center font-bold text-sm tracking-tight mb-4">
-            SWN
-          </div>
+          {logoError ? (
+            <div className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red text-white flex items-center justify-center font-bold text-sm tracking-tight mb-4">
+              SWN
+            </div>
+          ) : (
+            <img
+              src="/logo-sut.png"
+              alt="Swinburne Vietnam (Danang)"
+              referrerPolicy="no-referrer"
+              onError={() => setLogoError(true)}
+              className="h-12 w-auto object-contain mb-4 block"
+            />
+          )}
           <div className="flex items-center gap-2 text-xs font-semibold text-ink-primary">
             <span className="w-3.5 h-3.5 rounded-full border-2 border-border-hairline border-t-brand-red animate-spin" />
             <span>Đang kiểm tra phiên đăng nhập… / Checking session…</span>
           </div>
           <p className="text-[11px] text-ink-muted mt-1.5">
-            Swinburne Vietnam (Đà Nẵng) · Academic Department
+            Swinburne Vietnam (Danang) · Academic Department
           </p>
         </div>
       </div>
@@ -177,14 +188,24 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     <AuthContext.Provider value={contextValue}>
       <div className="min-h-screen bg-app-bg flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-          <div className="inline-flex w-13 h-13 rounded-[var(--radius-lg)] bg-brand-red text-white items-center justify-center font-extrabold text-lg tracking-tight shadow-(--shadow-elevated)">
-            SWN
-          </div>
+          {logoError ? (
+            <div className="inline-flex w-13 h-13 rounded-[var(--radius-lg)] bg-brand-red text-white items-center justify-center font-extrabold text-lg tracking-tight shadow-(--shadow-elevated)">
+              SWN
+            </div>
+          ) : (
+            <img
+              src="/logo-sut.png"
+              alt="Swinburne Vietnam (Danang)"
+              referrerPolicy="no-referrer"
+              onError={() => setLogoError(true)}
+              className="h-14 w-auto object-contain mx-auto block"
+            />
+          )}
           <h1 className="mt-4 text-xl font-bold tracking-tight text-ink-primary">
-            Swinburne Vietnam (Da Nang)
+            Swinburne Vietnam (Danang)
           </h1>
           <p className="mt-1 text-xs text-ink-secondary font-medium">
-            Cổng cán bộ học vụ · Academic Staff Portal
+            Academic Staff Portal
           </p>
           <p className="text-[11px] text-ink-muted mt-0.5">
             Academic Department
@@ -210,7 +231,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                   htmlFor="staff-email"
                   className="block text-xs font-semibold text-ink-primary mb-1.5"
                 >
-                  Email cán bộ học vụ / Academic Staff Email
+                  Academic Officer Email
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
@@ -223,7 +244,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="email@swinburne.edu.vn"
+                    placeholder="email@fpt.edu.vn"
                     className="block w-full pl-9 pr-3 py-2.5 text-sm border border-border-hairline rounded-[var(--radius-md)] focus:outline-none focus:ring-2 focus:ring-brand-red/30 focus:border-brand-red text-ink-primary bg-surface placeholder:text-ink-muted/70 transition-colors"
                   />
                 </div>
@@ -234,7 +255,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                   htmlFor="staff-password"
                   className="block text-xs font-semibold text-ink-primary mb-1.5"
                 >
-                  Mật khẩu / Password
+                  Password
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-muted">
@@ -262,8 +283,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                   <LogIn className="w-4 h-4" />
                   <span>
                     {isSubmitting
-                      ? 'Đang xác thực… / Authenticating…'
-                      : 'Đăng nhập hệ thống / Sign in'}
+                      ? 'Authenticating…'
+                      : 'Sign in'}
                   </span>
                 </button>
               </div>
@@ -272,7 +293,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
             <div className="mt-5 pt-4 border-t border-border-hairline flex items-start gap-2 text-[11px] text-ink-muted leading-relaxed">
               <GraduationCap className="w-3.5 h-3.5 shrink-0 mt-0.5 text-ink-muted" />
               <span>
-                Sử dụng tài khoản nội bộ được cấp bởi phòng Đào tạo. / Internal access for Swinburne Da Nang academic staff only.
+                Internal access for Swinburne Vietnam (Danang) academic officer only.
               </span>
             </div>
           </div>

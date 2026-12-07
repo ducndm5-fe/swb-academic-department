@@ -80,7 +80,7 @@ export const INITIAL_FORM_DATA: ExamFormData = {
   examSlot: 'Slot 1 - Slot 2 (08:00 - 10:00)',
   examRoom: 'CANBERRA',
   courseName: 'COS10009 - Introduction to Programming',
-  location: 'Swinburne Vietnam – Da Nang',
+  location: 'Swinburne Vietnam (Danang)',
   proctor1Name: 'Trần Văn An',
   proctor1Font: 'Dancing Script',
   proctor2Name: '',

@@ -222,7 +222,7 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                   Swinburne Vietnam
                 </div>
                 <div className="text-[11px] text-gray-700 font-medium tracking-tight mt-0.5">
-                  Da Nang Campus · Academic Department
+                  Danang Campus · Academic Department
                 </div>
               </div>
             </div>

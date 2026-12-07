@@ -1,6 +1,6 @@
 /**
  * Core domain types for Academic Department
- * Swinburne Vietnam (Da Nang)
+ * Swinburne Vietnam (Danang)
  */
 
 export interface Student {

@@ -41,7 +41,7 @@ export const HeaderDoc: React.FC<HeaderDocProps> = ({
             </div>
             {showLocationSubtitle && (
               <div className="text-[11px] text-gray-700 font-medium tracking-tight">
-                Da Nang Campus · Academic Department
+                Danang Campus · Academic Department
               </div>
             )}
           </div>
