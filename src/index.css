@@ -89,6 +89,20 @@
   }
 }
 
+@media screen {
+  html {
+    zoom: 0.75;
+  }
+
+  .min-h-screen {
+    min-height: calc(100vh / 0.75);
+  }
+
+  .h-screen {
+    height: calc(100vh / 0.75);
+  }
+}
+
 .font-mono, code, kbd, samp, pre {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -182,6 +196,7 @@
 
   html,
   body {
+    zoom: 1 !important;
     background-color: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;

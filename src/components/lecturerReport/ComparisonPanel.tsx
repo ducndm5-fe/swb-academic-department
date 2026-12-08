@@ -24,18 +24,18 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
 
   if (!comparison.hasDatabase) {
     return (
-      <div className="bg-amber-50 border-2 border-amber-300 rounded-xl p-4 md:p-5 no-print shadow-sm relative">
+      <div className="bg-status-warning-bg border border-status-warning-border rounded-[var(--radius-lg)] p-4 md:p-5 no-print shadow-(--shadow-card) relative">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 text-amber-700 hover:text-amber-900 p-1 rounded-md hover:bg-amber-100 transition-colors cursor-pointer"
-          title="Đóng thông báo"
+          className="absolute top-3 right-3 text-status-warning hover:bg-amber-100 p-1.5 rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+          title="Close"
         >
           <X className="w-4 h-4" />
         </button>
 
         <div className="flex items-start gap-3.5 pr-8">
-          <div className="p-2 bg-amber-200 text-amber-900 rounded-lg shrink-0 mt-0.5">
+          <div className="p-2 bg-amber-100 text-status-warning rounded-[var(--radius-md)] shrink-0 mt-0.5">
             <AlertTriangle className="w-5 h-5" />
           </div>
 
@@ -47,18 +47,18 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
               </span>
             </h3>
 
-            <p className="text-xs text-amber-900 font-semibold leading-relaxed">
+            <p className="text-xs text-amber-950 font-semibold leading-relaxed">
               Không có database thời khóa biểu. Người dùng tự chịu trách nhiệm với số liệu biên bản báo cáo giờ dạy của giảng viên.
             </p>
 
-            <p className="text-[11px] text-amber-800/90 italic leading-relaxed">
+            <p className="text-[11px] text-amber-900 italic leading-relaxed">
               No schedule database loaded. The user is solely responsible for the accuracy of this teaching hours report.
             </p>
 
-            <div className="pt-1 text-xs text-amber-900">
+            <div className="pt-1 text-xs text-amber-950">
               Tổng giờ chính thức trong file báo cáo:{' '}
-              <strong className="text-amber-950 font-bold">{comparison.totalReportOfficial} giờ</strong>
-              {' '}• Bạn vẫn có thể xem, tinh chỉnh COD hours, ghi chú và in biên bản bình thường.
+              <strong className="font-mono tabular-nums font-bold">{comparison.totalReportOfficial}h</strong>
+              {' '}· Bạn vẫn có thể xem, tinh chỉnh COD hours, ghi chú và in biên bản bình thường.
             </div>
           </div>
         </div>
@@ -69,14 +69,14 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
   const { rows, isAllMatch, totalReportOfficial, totalDbOfficial, totalDiff } = comparison;
 
   return (
-    <div className="bg-white border-2 border-slate-300 rounded-xl p-4 md:p-6 no-print shadow-md relative space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] p-4 md:p-5 no-print shadow-(--shadow-card) relative space-y-4">
+      <div className="flex items-center justify-between pb-3 border-b border-border-hairline">
         <div className="flex items-center gap-3">
           <div
-            className={`p-2 rounded-lg ${
+            className={`p-2 rounded-[var(--radius-md)] border ${
               isAllMatch
-                ? 'bg-emerald-100 text-emerald-800'
-                : 'bg-rose-100 text-rose-800'
+                ? 'bg-status-completed-bg text-status-completed border-status-completed-border'
+                : 'bg-status-failed-bg text-status-failed border-status-failed-border'
             }`}
           >
             {isAllMatch ? (
@@ -88,27 +88,24 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
 
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                Bảng so sánh Báo cáo &amp; Database (Official Hours Comparison)
+              <h3 className="text-sm font-bold text-ink-primary uppercase tracking-wide">
+                Official Hours Comparison
               </h3>
               {isAllMatch ? (
-                <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full border border-emerald-300 flex items-center gap-1">
+                <span className="text-[11px] bg-status-completed-bg text-status-completed font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border border-status-completed-border inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  Official hours match database
+                  Matched
                 </span>
               ) : (
-                <span className="text-xs bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded-full border border-rose-300 flex items-center gap-1">
+                <span className="text-[11px] bg-status-failed-bg text-status-failed font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] border border-status-failed-border inline-flex items-center gap-1">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Phát hiện chênh lệch (Mismatch)
+                  Mismatch
                 </span>
               )}
             </div>
 
-            <p className="text-xs text-slate-500 mt-0.5">
-              Hệ thống tự động so khớp <strong>Giờ dạy chính thức (Official Hours)</strong> giữa file báo cáo và Database thời khóa biểu theo cùng bộ lọc.
-              <span className="italic text-slate-400 ml-1">
-                (Cột COD hours được người dùng quyết định linh hoạt nên không so sánh).
-              </span>
+            <p className="text-xs text-ink-muted mt-0.5">
+              So khớp <strong>Official Hours</strong> giữa file báo cáo và Database thời khóa biểu theo cùng bộ lọc.
             </p>
           </div>
         </div>
@@ -116,28 +113,28 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-          title="Đóng bảng so sánh"
+          className="text-ink-muted hover:text-ink-primary p-1.5 rounded-[var(--radius-md)] hover:bg-surface-subtle transition-colors cursor-pointer"
+          title="Close"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="overflow-x-auto border border-slate-200 rounded-lg">
+      <div className="overflow-x-auto border border-border-hairline rounded-[var(--radius-md)]">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
-              <th className="py-2 px-3 text-center w-12">STT</th>
-              <th className="py-2 px-3 text-left">Giảng viên / Lecturer</th>
-              <th className="py-2 px-3 text-center w-28">Mã GV / ID</th>
-              <th className="py-2 px-3 text-center w-32 bg-blue-50/60 text-blue-900 border-x border-slate-200">
-                Báo cáo (Report)
+            <tr className="bg-surface-subtle text-ink-secondary font-bold border-b border-border-hairline text-[11px] uppercase tracking-wider">
+              <th className="py-2.5 px-3 text-center w-12">#</th>
+              <th className="py-2.5 px-3 text-left">Lecturer</th>
+              <th className="py-2.5 px-3 text-center w-28">ID</th>
+              <th className="py-2.5 px-3 text-center w-32 bg-status-studying-bg text-brand-navy border-x border-border-hairline">
+                Report
               </th>
-              <th className="py-2 px-3 text-center w-32 bg-purple-50/60 text-purple-900 border-r border-slate-200">
-                Database (TKB)
+              <th className="py-2.5 px-3 text-center w-32 bg-status-elective-bg text-status-elective border-r border-border-hairline">
+                Database
               </th>
-              <th className="py-2 px-3 text-center w-28">Chênh lệch</th>
-              <th className="py-2 px-3 text-center w-32">Trạng thái</th>
+              <th className="py-2.5 px-3 text-center w-28">Diff</th>
+              <th className="py-2.5 px-3 text-center w-32">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -146,46 +143,46 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
               return (
                 <tr
                   key={row.localUser}
-                  className={`border-b border-slate-200 transition-colors ${
+                  className={`border-b border-border-hairline transition-colors ${
                     isMatch
-                      ? 'hover:bg-slate-50'
-                      : 'bg-rose-50/70 hover:bg-rose-100/60 font-semibold'
+                      ? 'hover:bg-surface-subtle/60'
+                      : 'bg-status-failed-bg/60 hover:bg-rose-100/50 font-semibold'
                   }`}
                 >
-                  <td className="py-2 px-3 text-center text-slate-600">{idx + 1}</td>
-                  <td className="py-2 px-3 font-semibold text-slate-900">
+                  <td className="py-2 px-3 text-center text-ink-muted font-mono tabular-nums">{idx + 1}</td>
+                  <td className="py-2 px-3 font-semibold text-ink-primary">
                     {row.fullName}
                   </td>
-                  <td className="py-2 px-3 text-center font-mono text-slate-700">
+                  <td className="py-2 px-3 text-center font-mono text-ink-secondary">
                     {row.localUser}
                   </td>
-                  <td className="py-2 px-3 text-center font-bold text-blue-900 bg-blue-50/30 border-x border-slate-200">
+                  <td className="py-2 px-3 text-center font-bold font-mono tabular-nums text-brand-navy bg-status-studying-bg/40 border-x border-border-hairline">
                     {row.reportOfficial}h
                   </td>
-                  <td className="py-2 px-3 text-center font-bold text-purple-900 bg-purple-50/30 border-r border-slate-200">
+                  <td className="py-2 px-3 text-center font-bold font-mono tabular-nums text-status-elective bg-status-elective-bg/40 border-r border-border-hairline">
                     {row.dbOfficial}h
                   </td>
                   <td
-                    className={`py-2 px-3 text-center font-bold font-mono ${
+                    className={`py-2 px-3 text-center font-bold font-mono tabular-nums ${
                       row.diff === 0
-                        ? 'text-slate-400'
+                        ? 'text-ink-muted'
                         : row.diff > 0
-                        ? 'text-rose-600'
-                        : 'text-amber-600'
+                        ? 'text-status-failed'
+                        : 'text-status-warning'
                     }`}
                   >
                     {row.diff === 0 ? '0' : row.diff > 0 ? `+${row.diff}h` : `${row.diff}h`}
                   </td>
                   <td className="py-2 px-3 text-center">
                     {isMatch ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-status-completed bg-status-completed-bg px-2 py-0.5 rounded-[var(--radius-sm)] border border-status-completed-border">
                         <CheckCircle2 className="w-3 h-3" />
-                        Khớp
+                        Match
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-status-failed bg-status-failed-bg px-2 py-0.5 rounded-[var(--radius-sm)] border border-status-failed-border font-mono tabular-nums">
                         <AlertTriangle className="w-3 h-3" />
-                        Lệch {Math.abs(row.diff)}h
+                        {Math.abs(row.diff)}h diff
                       </span>
                     )}
                   </td>
@@ -193,32 +190,32 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
               );
             })}
 
-            <tr className="bg-slate-100 font-bold border-t-2 border-slate-300 text-slate-900">
-              <td colSpan={3} className="py-2.5 px-3 text-center uppercase">
-                TỔNG CỘNG CHÍNH THỨC / TOTAL OFFICIAL
+            <tr className="bg-surface-subtle font-bold border-t border-border-hairline text-ink-primary">
+              <td colSpan={3} className="py-2.5 px-3 text-center uppercase text-[11px] tracking-wider">
+                Total Official
               </td>
-              <td className="py-2.5 px-3 text-center text-blue-950 font-bold text-xs bg-blue-100/40 border-x border-slate-200">
+              <td className="py-2.5 px-3 text-center text-brand-navy font-bold font-mono tabular-nums text-xs bg-status-studying-bg/60 border-x border-border-hairline">
                 {totalReportOfficial}h
               </td>
-              <td className="py-2.5 px-3 text-center text-purple-950 font-bold text-xs bg-purple-100/40 border-r border-slate-200">
+              <td className="py-2.5 px-3 text-center text-status-elective font-bold font-mono tabular-nums text-xs bg-status-elective-bg/60 border-r border-border-hairline">
                 {totalDbOfficial}h
               </td>
               <td
-                className={`py-2.5 px-3 text-center font-bold font-mono ${
+                className={`py-2.5 px-3 text-center font-bold font-mono tabular-nums ${
                   totalDiff === 0
-                    ? 'text-slate-500'
+                    ? 'text-ink-muted'
                     : totalDiff > 0
-                    ? 'text-rose-700'
-                    : 'text-amber-700'
+                    ? 'text-status-failed'
+                    : 'text-status-warning'
                 }`}
               >
                 {totalDiff === 0 ? '0' : totalDiff > 0 ? `+${totalDiff}h` : `${totalDiff}h`}
               </td>
               <td className="py-2.5 px-3 text-center">
                 {isAllMatch ? (
-                  <span className="text-xs font-bold text-emerald-700">Khớp 100%</span>
+                  <span className="text-xs font-bold text-status-completed">100% Match</span>
                 ) : (
-                  <span className="text-xs font-bold text-rose-700">Lệch tổng {Math.abs(totalDiff)}h</span>
+                  <span className="text-xs font-bold font-mono tabular-nums text-status-failed">{Math.abs(totalDiff)}h diff</span>
                 )}
               </td>
             </tr>

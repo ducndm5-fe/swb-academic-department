@@ -227,31 +227,31 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
   if (isReportGenerated) {
     return (
-      <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-5 no-print flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+      <div className="bg-surface rounded-[var(--radius-lg)] shadow-(--shadow-card) border border-border-hairline p-4 sm:p-5 no-print flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
         <div className="space-y-1.5 flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-              <Check className="w-3 h-3 text-emerald-600" />
-              <span>Đang xem biên bản</span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-status-completed-bg text-status-completed border border-status-completed-border px-2 py-0.5 rounded-[var(--radius-sm)] inline-flex items-center gap-1 shrink-0">
+              <Check className="w-3 h-3" />
+              <span>Active</span>
             </span>
-            <h2 className="text-sm font-bold text-slate-900 truncate" title={filter.reportName}>
+            <h2 className="text-sm font-bold text-ink-primary truncate" title={filter.reportName}>
               {filter.reportName}
             </h2>
           </div>
 
-          <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="flex items-center gap-1 font-medium text-slate-800">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+          <div className="text-xs text-ink-secondary flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink-primary font-mono tabular-nums">
+              <Calendar className="w-3.5 h-3.5 text-ink-muted" />
               <span>{formatDisplayDateVN(filter.fromDate)} – {formatDisplayDateVN(filter.toDate)}</span>
             </span>
-            <span className="text-slate-300">•</span>
-            <span className="flex items-center gap-1 text-slate-700">
-              <Users className="w-3.5 h-3.5 text-blue-700" />
+            <span className="text-slate-300">·</span>
+            <span className="inline-flex items-center gap-1.5 text-ink-secondary">
+              <Users className="w-3.5 h-3.5 text-brand-navy" />
               <span>{selectedLecturerCount === 0 ? 'Tất cả giảng viên' : `${selectedLecturerCount} giảng viên`}</span>
             </span>
-            <span className="text-slate-300">•</span>
-            <span className="flex items-center gap-1 font-mono text-[11px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200" title="Nguồn dữ liệu">
-              <Database className="w-3 h-3 text-emerald-600" />
+            <span className="text-slate-300">·</span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-status-completed bg-status-completed-bg px-2 py-0.5 rounded-[var(--radius-sm)] border border-status-completed-border" title="Nguồn dữ liệu">
+              <Database className="w-3 h-3" />
               <span>{dataSourceLabel || 'Supabase'}</span>
             </span>
           </div>
@@ -261,28 +261,28 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <button
             type="button"
             onClick={onResetReport}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-300 flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
+            className="px-3 py-2 bg-surface hover:bg-surface-subtle text-ink-primary text-xs font-semibold rounded-[var(--radius-md)] transition-colors border border-border-hairline flex items-center gap-1.5 cursor-pointer shadow-(--shadow-card) whitespace-nowrap shrink-0"
             title="Quay lại biểu mẫu thiết lập bộ lọc ban đầu"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
-            <span>Đổi bộ lọc</span>
+            <RotateCcw className="w-3.5 h-3.5 text-ink-secondary" />
+            <span>Edit Filters</span>
           </button>
 
           <button
             type="button"
             disabled={isLoadingData}
             onClick={onRefreshData}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="px-3 py-2 bg-surface hover:bg-surface-subtle text-ink-primary text-xs font-semibold rounded-[var(--radius-md)] transition-colors border border-border-hairline flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-(--shadow-card) whitespace-nowrap shrink-0"
             title="Đồng bộ lại từ Supabase"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${isLoadingData ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Tải lại data</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-ink-secondary ${isLoadingData ? 'animate-spin' : ''}`} />
+            <span>Reload</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenAddSession}
-            className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-[#002D72] text-xs font-bold rounded-lg transition-colors border border-blue-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+            className="px-3.5 py-2 bg-brand-navy hover:bg-brand-navy-hover text-white text-xs font-semibold rounded-[var(--radius-md)] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-(--shadow-card)"
             title="Thêm session tăng tiết không có trong thời khóa biểu"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -294,17 +294,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-4 sm:p-5 no-print space-y-4 w-full">
-      <div className="pb-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div className="bg-surface rounded-[var(--radius-lg)] shadow-(--shadow-card) border border-border-hairline p-4 sm:p-5 no-print space-y-4 w-full">
+      <div className="pb-3.5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full inline-block mb-1">
-            Bước 1: Thiết lập thông số biên bản
-          </span>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-brand-red mb-0.5">
+            Step 1 · Report Setup
+          </div>
+          <h2 className="text-sm sm:text-base font-bold text-ink-primary">
             Khởi tạo Biên bản Tính giờ dạy Giảng viên
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Nhập tên biên bản, chọn khoảng thời gian, giảng viên và thông tin người ký. Nhấn nút &quot;Tạo báo cáo&quot; màu đỏ bên dưới để nạp dữ liệu.
+          <p className="text-xs text-ink-muted mt-0.5">
+            Nhập tên biên bản, chọn khoảng thời gian, giảng viên và thông tin người ký rồi nhấn &quot;Generate&quot;.
           </p>
         </div>
 
@@ -313,47 +313,47 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             type="button"
             disabled={isLoadingData}
             onClick={onRefreshData}
-            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="px-3 py-2 bg-surface hover:bg-surface-subtle text-ink-primary text-xs font-semibold rounded-[var(--radius-md)] transition-colors border border-border-hairline flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-(--shadow-card) whitespace-nowrap shrink-0"
             title="Đồng bộ lại từ Supabase"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-600 ${isLoadingData ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Tải lại data</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-ink-secondary ${isLoadingData ? 'animate-spin' : ''}`} />
+            <span>Reload</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border text-xs bg-slate-50 border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-[var(--radius-md)] border text-xs bg-surface-subtle/70 border-border-hairline">
         <div className="flex items-center gap-2 min-w-0">
           {isLoadingData ? (
-            <div className="w-3.5 h-3.5 border-2 border-red-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <div className="w-3.5 h-3.5 border-2 border-brand-red border-t-transparent rounded-full animate-spin shrink-0"></div>
           ) : schedules.length > 0 ? (
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 animate-pulse"></span>
+            <span className="w-2 h-2 rounded-full bg-status-completed shrink-0"></span>
           ) : (
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-status-warning shrink-0" />
           )}
 
           <div className="truncate">
-            <span className="font-semibold text-slate-700">Nguồn dữ liệu: </span>
-            <strong className={schedules.length === 0 && !isLoadingData ? 'text-amber-800 font-bold' : 'text-slate-900 font-bold'}>
+            <span className="font-medium text-ink-secondary">Nguồn dữ liệu: </span>
+            <strong className={schedules.length === 0 && !isLoadingData ? 'text-status-warning font-bold' : 'text-ink-primary font-semibold'}>
               {isLoadingData ? 'Đang tải dữ liệu từ Supabase...' : (dataSourceLabel || 'Đang kết nối...')}
             </strong>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[10px] text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200 font-medium">
+          <span className="text-[11px] text-ink-secondary bg-surface px-2.5 py-1 rounded-[var(--radius-sm)] border border-border-hairline font-mono tabular-nums font-medium">
             {schedules.length.toLocaleString('vi-VN')} ca TKB
-            {manualSessions.length > 0 ? ` + ${manualSessions.length} ca thủ công` : ''}
+            {manualSessions.length > 0 ? ` + ${manualSessions.length} thủ công` : ''}
           </span>
           <button
             type="button"
             disabled={isLoadingData}
             onClick={onRefreshData}
-            className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded border border-blue-200 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="text-xs font-semibold text-brand-navy hover:bg-sky-50 bg-surface px-2.5 py-1 rounded-[var(--radius-sm)] border border-border-hairline transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             title="Nạp lại từ Supabase"
           >
             <RefreshCw className={`w-3 h-3 ${isLoadingData ? 'animate-spin' : ''}`} />
-            <span>Nạp lại</span>
+            <span>Refresh</span>
           </button>
         </div>
       </div>
@@ -372,102 +372,122 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pb-3 border-b border-slate-100 items-end">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pb-3.5 border-b border-border-hairline items-end">
         <div className="lg:col-span-6">
-          <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1">
-            Tên biên bản báo cáo chấm công <span className="text-red-500">*</span>:
+          <label className="block text-[11px] font-semibold text-ink-secondary uppercase tracking-wider mb-1">
+            Tên biên bản báo cáo chấm công <span className="text-brand-red">*</span>
           </label>
           <input
             type="text"
             value={filter.reportName}
             onChange={(e) => handleFieldChange('reportName', e.target.value)}
             placeholder="Ví dụ: GC_LecturesHoursReport_16/09/26-15/10/26 hoặc Báo cáo tháng 09/2026..."
-            className="w-full px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none bg-slate-50/50"
+            className="w-full px-3 py-2 text-xs sm:text-sm font-semibold text-ink-primary border border-border-hairline rounded-[var(--radius-md)] focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none bg-surface-subtle/50 focus:bg-surface transition-colors"
           />
         </div>
 
         <div className="lg:col-span-3">
-          <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>Từ ngày <span className="text-red-500">*</span>:</span>
+          <label className="block text-[11px] font-semibold text-ink-secondary mb-1 flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 text-ink-muted" />
+            <span>Từ ngày <span className="text-brand-red">*</span></span>
           </label>
           <input
             type="date"
             value={filter.fromDate}
             onChange={(e) => handleDateRangeUpdate(e.target.value, filter.toDate)}
-            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-1 focus:ring-[#C8102E] outline-none text-xs"
+            className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-mono tabular-nums font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none text-xs"
           />
         </div>
 
         <div className="lg:col-span-3">
-          <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>Đến ngày <span className="text-red-500">*</span>:</span>
+          <label className="block text-[11px] font-semibold text-ink-secondary mb-1 flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 text-ink-muted" />
+            <span>Đến ngày <span className="text-brand-red">*</span></span>
           </label>
           <input
             type="date"
             value={filter.toDate}
             onChange={(e) => handleDateRangeUpdate(filter.fromDate, e.target.value)}
-            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-1 focus:ring-[#C8102E] outline-none text-xs"
+            className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-mono tabular-nums font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none text-xs"
           />
         </div>
       </div>
 
-      <div className="flex items-center flex-wrap gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
-        <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mr-1 flex items-center gap-1">
-          <Calendar className="w-3 h-3 text-[#C8102E]" />
-          <span>Gợi ý khoảng ngày:</span>
+      <div className="flex items-center flex-wrap gap-1.5 px-3 py-2 bg-surface-subtle/70 border border-border-hairline rounded-[var(--radius-md)] text-xs">
+        <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider mr-1 flex items-center gap-1">
+          <Calendar className="w-3 h-3 text-brand-red" />
+          <span>Presets:</span>
         </span>
         <button
           type="button"
           onClick={() => handleDateRangeUpdate('2026-01-01', '2026-10-01')}
-          className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#002D72] border border-blue-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className={`text-[11px] font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums ${
+            filter.fromDate === '2026-01-01' && filter.toDate === '2026-10-01'
+              ? 'bg-brand-navy text-white border-brand-navy'
+              : 'bg-surface hover:bg-surface-subtle text-brand-navy border-border-hairline'
+          }`}
         >
-          01/01 – 01/10/2026
+          01/01–01/10
         </button>
         <button
           type="button"
           onClick={() => handleDateRangeUpdate('2026-09-16', '2026-10-15')}
-          className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-[#C8102E] border border-red-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className={`text-[11px] font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums ${
+            filter.fromDate === '2026-09-16' && filter.toDate === '2026-10-15'
+              ? 'bg-brand-red text-white border-brand-red'
+              : 'bg-brand-red-light hover:bg-rose-100 text-brand-red border-rose-200'
+          }`}
         >
-          16/09 – 15/10/2026
+          16/09–15/10
         </button>
         <button
           type="button"
           onClick={() => handleDateRangeUpdate('2026-09-01', '2026-09-30')}
-          className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className={`text-[11px] font-medium px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            filter.fromDate === '2026-09-01' && filter.toDate === '2026-09-30'
+              ? 'bg-ink-primary text-white border-ink-primary'
+              : 'bg-surface hover:bg-surface-subtle text-ink-secondary border-border-hairline'
+          }`}
         >
-          Tháng 09/2026
+          Sep 2026
         </button>
         <button
           type="button"
           onClick={() => handleDateRangeUpdate('2026-10-01', '2026-10-31')}
-          className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className={`text-[11px] font-medium px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            filter.fromDate === '2026-10-01' && filter.toDate === '2026-10-31'
+              ? 'bg-ink-primary text-white border-ink-primary'
+              : 'bg-surface hover:bg-surface-subtle text-ink-secondary border-border-hairline'
+          }`}
         >
-          Tháng 10/2026
+          Oct 2026
         </button>
         <button
           type="button"
           onClick={() => handleDateRangeUpdate('2026-01-01', '2026-12-31')}
-          className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className={`text-[11px] font-medium px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            filter.fromDate === '2026-01-01' && filter.toDate === '2026-12-31'
+              ? 'bg-ink-primary text-white border-ink-primary'
+              : 'bg-surface hover:bg-surface-subtle text-ink-secondary border-border-hairline'
+          }`}
         >
-          Cả năm 2026
+          Full 2026
         </button>
       </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
-            <UserCheck className="w-3.5 h-3.5 text-[#002D72]" />
-            <span>Thông tin người ký biên bản (Tick chọn để hiện chữ ký khi in/PDF):</span>
+          <div className="text-[11px] font-bold text-ink-secondary uppercase tracking-wider flex items-center gap-1.5">
+            <UserCheck className="w-3.5 h-3.5 text-brand-navy" />
+            <span>Thông tin người ký biên bản (Tick chọn để hiện chữ ký khi in/PDF)</span>
           </div>
 
           <button
             type="button"
             onClick={() => setShowSigners(!showSigners)}
-            className="text-[11px] text-slate-500 hover:text-slate-900 font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+            className="text-[11px] text-ink-secondary hover:text-ink-primary font-semibold flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] hover:bg-surface-subtle transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>{showSigners ? 'Thu gọn' : 'Mở rộng'}</span>
+            <span>{showSigners ? 'Collapse' : 'Expand'}</span>
             {showSigners ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
         </div>
@@ -555,7 +575,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                         </label>
 
                         {isSelected && (
-                          <label className="flex items-center gap-1 cursor-pointer shrink-0 text-[10px] text-emerald-800 font-bold bg-white px-1.5 py-0.5 rounded border border-emerald-300 select-none shadow-2xs">
+                          <label className="flex items-center gap-1 cursor-pointer shrink-0 text-[10px] text-status-completed font-bold bg-surface px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-status-completed-border select-none">
                             <input
                               type="checkbox"
                               checked={showSig}
@@ -564,7 +584,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                               }
                               className="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                             />
-                            <span>Hiện ký</span>
+                            <span>Sign</span>
                           </label>
                         )}
                       </div>
@@ -578,10 +598,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   {currentFacultyHeads.map((h) => (
                     <span
                       key={h.name}
-                      className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${
+                      className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-[var(--radius-sm)] border ${
                         h.showSignature
-                          ? 'bg-emerald-50 text-emerald-900 border-emerald-300 font-medium'
-                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                          ? 'bg-status-completed-bg text-status-completed border-status-completed-border font-medium'
+                          : 'bg-surface-subtle text-ink-secondary border-border-hairline'
                       }`}
                     >
                       <span className="truncate max-w-[130px]" title={h.name}>
@@ -597,13 +617,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                         }`}
                         title={h.showSignature ? 'Đang hiện chữ ký - bấm để ẩn' : 'Đang ẩn chữ ký - bấm để hiện'}
                       >
-                        {h.showSignature ? 'Hiện ký' : 'Ẩn'}
+                        {h.showSignature ? 'Show' : 'Hide'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleToggleFacultyHead(h.name, false)}
-                        className="text-slate-400 hover:text-red-600 ml-0.5 font-bold cursor-pointer"
-                        title="Bỏ chọn"
+                        className="text-slate-400 hover:text-brand-red ml-0.5 font-bold cursor-pointer"
+                        title="Remove"
                       >
                         ×
                       </button>
@@ -653,16 +673,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-border-hairline">
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-xs gap-2">
             <div className="flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-[#002D72]" />
-              <span className="font-bold text-slate-800 uppercase tracking-wide">
-                Giảng viên:
+              <Users className="w-4 h-4 text-brand-navy" />
+              <span className="font-bold text-ink-primary uppercase tracking-wide">
+                Giảng viên
               </span>
-              <span className="text-[11px] text-blue-800 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                {selectedLecturerCount === 0 ? 'Tất cả GV' : `${selectedLecturerCount} GV`}
+              <span className="text-[11px] text-brand-navy font-semibold bg-status-studying-bg px-2 py-0.5 rounded-[var(--radius-sm)] border border-status-studying-border font-mono tabular-nums">
+                {selectedLecturerCount === 0 ? 'All' : selectedLecturerCount}
               </span>
             </div>
 
@@ -673,28 +693,28 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   placeholder="Tìm giảng viên..."
                   value={lecturerSearch}
                   onChange={(e) => setLecturerSearch(e.target.value)}
-                  className="pl-6 pr-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:ring-1 focus:ring-[#002D72] outline-none w-36 sm:w-44"
+                  className="pl-6 pr-2 py-1 text-xs border border-border-hairline rounded-[var(--radius-sm)] bg-surface focus:ring-1 focus:ring-brand-navy outline-none w-36 sm:w-44"
                 />
-                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-2 pointer-events-none" />
+                <Search className="w-3 h-3 text-ink-muted absolute left-2 top-2 pointer-events-none" />
               </div>
               <button
                 type="button"
                 onClick={handleSelectAllLecturers}
-                className="text-[11px] font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="text-[11px] font-semibold text-brand-navy bg-status-studying-bg hover:bg-sky-100 border border-status-studying-border px-2.5 py-1 rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Tất cả
+                All
               </button>
               <button
                 type="button"
                 onClick={handleDeselectAllLecturers}
-                className="text-[11px] font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="text-[11px] font-medium text-ink-secondary hover:text-ink-primary bg-surface-subtle hover:bg-slate-200 border border-border-hairline px-2.5 py-1 rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Bỏ chọn
+                Clear
               </button>
             </div>
           </div>
 
-          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl max-h-44 overflow-y-auto">
+          <div className="p-2.5 bg-surface-subtle/70 border border-border-hairline rounded-[var(--radius-md)] max-h-44 overflow-y-auto">
             {filteredLecturerList.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 text-xs">
                 {filteredLecturerList.map((lec) => {
@@ -706,15 +726,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                       key={lec.localUser}
                       type="button"
                       onClick={() => handleToggleLecturer(lec.localUser)}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer border truncate ${
+                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-sm)] text-left transition-colors cursor-pointer border truncate ${
                         isSelected
-                          ? 'bg-[#002D72] text-white border-[#002D72] font-semibold shadow-2xs'
-                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                          ? 'bg-brand-navy text-white border-brand-navy font-semibold'
+                          : 'bg-surface hover:bg-surface-subtle text-ink-primary border-border-hairline'
                       }`}
                     >
                       <div className="truncate mr-1 text-[11.5px]">
                         <span>{lec.fullName}</span>{' '}
-                        <span className={`text-[10px] font-mono ${isSelected ? 'text-blue-200' : 'text-slate-400'}`}>
+                        <span className={`text-[10px] font-mono ${isSelected ? 'text-sky-200' : 'text-ink-muted'}`}>
                           ({lec.localUser})
                         </span>
                       </div>
@@ -724,7 +744,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 })}
               </div>
             ) : (
-              <div className="text-center py-3 text-xs text-slate-400 italic">
+              <div className="text-center py-3 text-xs text-ink-muted italic">
                 Không tìm thấy giảng viên nào.
               </div>
             )}
@@ -732,14 +752,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between text-xs gap-2">
             <div className="flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-[#C8102E]" />
-              <span className="font-bold text-slate-800 uppercase tracking-wide">
-                Lớp học:
+              <Layers className="w-4 h-4 text-brand-red" />
+              <span className="font-bold text-ink-primary uppercase tracking-wide">
+                Lớp học
               </span>
-              <span className="text-[11px] text-[#C8102E] font-bold bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
-                {selectedClassCount === 0 ? 'Tất cả lớp' : `${selectedClassCount} lớp`}
+              <span className="text-[11px] text-brand-red font-semibold bg-brand-red-light px-2 py-0.5 rounded-[var(--radius-sm)] border border-rose-200 font-mono tabular-nums">
+                {selectedClassCount === 0 ? 'All' : selectedClassCount}
               </span>
             </div>
 
@@ -750,28 +770,28 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   placeholder="Tìm lớp..."
                   value={classSearch}
                   onChange={(e) => setClassSearch(e.target.value)}
-                  className="pl-6 pr-2 py-1 text-xs border border-slate-300 rounded-md bg-white focus:ring-1 focus:ring-[#C8102E] outline-none w-32 sm:w-40"
+                  className="pl-6 pr-2 py-1 text-xs border border-border-hairline rounded-[var(--radius-sm)] bg-surface focus:ring-1 focus:ring-brand-red outline-none w-32 sm:w-40"
                 />
-                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-2 pointer-events-none" />
+                <Search className="w-3 h-3 text-ink-muted absolute left-2 top-2 pointer-events-none" />
               </div>
               <button
                 type="button"
                 onClick={handleSelectAllClasses}
-                className="text-[11px] font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="text-[11px] font-semibold text-brand-navy bg-status-studying-bg hover:bg-sky-100 border border-status-studying-border px-2.5 py-1 rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Tất cả
+                All
               </button>
               <button
                 type="button"
                 onClick={handleDeselectAllClasses}
-                className="text-[11px] font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="text-[11px] font-medium text-ink-secondary hover:text-ink-primary bg-surface-subtle hover:bg-slate-200 border border-border-hairline px-2.5 py-1 rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Bỏ chọn
+                Clear
               </button>
             </div>
           </div>
 
-          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl max-h-44 overflow-y-auto">
+          <div className="p-2.5 bg-surface-subtle/70 border border-border-hairline rounded-[var(--radius-md)] max-h-44 overflow-y-auto">
             {filteredClassList.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 text-xs">
                 {filteredClassList.map((cls) => {
@@ -781,20 +801,20 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                       key={cls}
                       type="button"
                       onClick={() => handleToggleClass(cls)}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer border truncate ${
+                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-sm)] text-left transition-colors cursor-pointer border truncate ${
                         isSelected
-                          ? 'bg-[#C8102E] text-white border-[#C8102E] font-semibold shadow-2xs'
-                          : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                          ? 'bg-brand-red text-white border-brand-red font-semibold'
+                          : 'bg-surface hover:bg-surface-subtle text-ink-primary border-border-hairline'
                       }`}
                     >
-                      <span className="truncate mr-1 text-[11.5px]">{cls}</span>
+                      <span className="truncate mr-1 text-[11.5px] font-mono">{cls}</span>
                       {isSelected && <Check className="w-3 h-3 shrink-0" />}
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="text-center py-3 text-xs text-slate-400 italic">
+              <div className="text-center py-3 text-xs text-ink-muted italic">
                 Không tìm thấy lớp học nào.
               </div>
             )}
@@ -802,8 +822,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
       </div>
 
-      <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="text-xs text-slate-500 italic">
+      <div className="pt-4 border-t border-border-hairline flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="text-xs text-ink-muted">
           * Nếu không chọn giảng viên nào, hệ thống sẽ tự động tổng hợp toàn bộ giảng viên có lịch trong khoảng thời gian đã chọn.
         </div>
 
@@ -811,10 +831,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           type="button"
           disabled={isLoadingData}
           onClick={onGenerateReport}
-          className="w-full sm:w-auto px-7 py-2.5 bg-[#C8102E] hover:bg-[#b00d27] text-white text-xs sm:text-sm font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="w-full sm:w-auto px-6 py-2.5 bg-brand-red hover:bg-brand-red-hover text-white text-xs sm:text-sm font-bold rounded-[var(--radius-md)] shadow-(--shadow-elevated) transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           <FileText className="w-4 h-4" />
-          <span>Tạo báo cáo</span>
+          <span>Generate</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

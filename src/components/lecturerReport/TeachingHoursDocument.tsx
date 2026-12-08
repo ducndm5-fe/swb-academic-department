@@ -199,7 +199,7 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
     <div className="w-full pb-6 space-y-6">
       <div
         id="print-document-container"
-        className="doc-container bg-white text-black p-6 sm:p-10 md:p-12 border border-slate-300 shadow-sm print:shadow-none print:border-none print:p-0 font-sans w-full max-w-5xl mx-auto rounded-xl print:max-w-none"
+        className="doc-container bg-white text-black p-6 sm:p-10 md:p-12 border border-border-hairline shadow-(--shadow-elevated) print:shadow-none print:border-none print:p-0 font-sans w-full max-w-5xl mx-auto rounded-[var(--radius-lg)] print:max-w-none"
       >
         <div className="border-b border-black/20 pb-4 mb-4">
           <div className="flex items-start justify-between gap-4">
@@ -244,9 +244,9 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
           </div>
 
           {isFinalReport && (
-            <div className="mt-4 p-3 bg-emerald-50 border border-emerald-300 rounded-lg flex items-center justify-between gap-3 text-xs text-emerald-900 no-print">
+            <div className="mt-4 px-3.5 py-2.5 bg-status-completed-bg border border-status-completed-border rounded-[var(--radius-md)] flex items-center justify-between gap-3 text-xs text-status-completed no-print">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
                   <strong>Báo cáo Chính thức (Final):</strong> Đang hiển thị chính xác số liệu đã chốt và lưu trong cơ sở dữ liệu. Không tự động tính lại.
                 </span>
@@ -255,11 +255,11 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowRecalculateConfirm(true)}
-                  className="px-3 py-1 bg-white hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] rounded border border-emerald-300 shadow-2xs cursor-pointer transition-colors flex items-center gap-1 shrink-0 whitespace-nowrap"
+                  className="px-3 py-1.5 bg-surface hover:bg-emerald-100 text-status-completed font-semibold text-[11px] rounded-[var(--radius-sm)] border border-status-completed-border cursor-pointer transition-colors flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                   title="Tính lại toàn bộ số liệu theo lịch và COD hiện tại"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Tính lại</span>
+                  <span>Recalculate</span>
                 </button>
               )}
             </div>
@@ -413,18 +413,18 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
               </div>
             </div>
 
-            <div className="no-print px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div className="no-print px-3.5 py-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/70 text-[11px] text-ink-secondary flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                <Info className="w-3.5 h-3.5 text-brand-navy shrink-0" />
                 <span>
                   Ca tăng tiết thủ công (COD độc lập) và ẩn ca TKB được lưu trực tiếp lên Supabase.{' '}
                   <strong>COD &amp; ghi chú của ca chính thức</strong> chỉ lưu tạm theo phiên làm việc cho tới khi bấm{' '}
-                  <strong>&quot;Lưu báo cáo&quot;</strong>.
+                  <strong>&quot;Save&quot;</strong>.
                 </span>
               </div>
               {unsavedChangesCount > 0 && (
-                <span className="font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
-                  {unsavedChangesCount} dòng chưa lưu
+                <span className="font-semibold text-status-warning bg-status-warning-bg border border-status-warning-border px-2 py-0.5 rounded-[var(--radius-sm)] font-mono tabular-nums whitespace-nowrap shrink-0">
+                  {unsavedChangesCount} unsaved
                 </span>
               )}
             </div>
@@ -450,44 +450,44 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                     </span>
 
                     {lecturer.overtimeHours > 0 && (
-                      <span className="no-print text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                      <span className="no-print text-[10px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] bg-status-warning-bg text-status-warning border border-status-warning-border font-mono tabular-nums">
                         +{lecturer.overtimeHours}h COD
                       </span>
                     )}
 
                     {lecturer.hasDiscrepancy && (
-                      <span className="no-print text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 text-amber-600" />
-                        <span>Đã ẩn {lecturer.hiddenCount} ca TKB</span>
+                      <span className="no-print text-[10px] font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] bg-status-warning-bg text-status-warning border border-status-warning-border flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        <span>{lecturer.hiddenCount} hidden</span>
                       </span>
                     )}
                   </h3>
 
-                  <div className="flex items-center gap-2 no-print">
+                  <div className="flex items-center gap-1.5 no-print">
                     <button
                       type="button"
                       onClick={() => onOpenAddSessionForLecturer?.(lecturer.localUser)}
-                      className="text-[11px] text-[#002D72] hover:bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                      className="text-[11px] text-brand-navy bg-status-studying-bg hover:bg-sky-100 border border-status-studying-border px-2.5 py-1 rounded-[var(--radius-sm)] font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                       title="Thêm ca dạy tăng tiết (COD) cho giảng viên này"
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Thêm COD</span>
+                      <span>Add COD</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => toggleCollapse(lecturer.localUser)}
-                      className="text-[11px] text-slate-500 hover:text-slate-900 flex items-center gap-1 px-2 py-0.5 rounded hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+                      className="text-[11px] text-ink-secondary hover:text-ink-primary flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-sm)] border border-border-hairline bg-surface hover:bg-surface-subtle font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0"
                     >
                       {isCollapsed ? (
                         <>
                           <ChevronDown className="w-3.5 h-3.5" />
-                          <span>Chi tiết ({lecturer.sessions.length} ca)</span>
+                          <span>Expand ({lecturer.sessions.length})</span>
                         </>
                       ) : (
                         <>
                           <ChevronUp className="w-3.5 h-3.5" />
-                          <span>Thu gọn</span>
+                          <span>Collapse</span>
                         </>
                       )}
                     </button>
@@ -495,15 +495,15 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                 </div>
 
                 {lecturer.hasDiscrepancy && (
-                  <div className="bg-amber-50/90 border border-amber-300 rounded-xl p-3 sm:p-3.5 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print shadow-2xs">
+                  <div className="bg-status-warning-bg border border-status-warning-border rounded-[var(--radius-md)] p-3 sm:p-3.5 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
                     <div className="flex items-start sm:items-center gap-2.5">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                      <AlertTriangle className="w-4 h-4 text-status-warning shrink-0 mt-0.5 sm:mt-0" />
                       <div>
-                        <div className="font-bold text-amber-900">
+                        <div className="font-bold text-amber-950">
                           Lệch tổng Giờ chính thức với database (đã ẩn {lecturer.hiddenCount} ca dạy)
                         </div>
-                        <div className="text-[11.5px] text-amber-800">
-                          Theo TKB gốc: <strong>{lecturer.dbOfficialHours} giờ</strong> | Đang tính: <strong>{lecturer.officialHours} giờ</strong> (giảm {lecturer.hiddenOfficialHours}h do ẩn).
+                        <div className="text-[11.5px] text-amber-900 font-mono tabular-nums">
+                          Theo TKB gốc: <strong>{lecturer.dbOfficialHours}h</strong> | Đang tính: <strong>{lecturer.officialHours}h</strong> (giảm {lecturer.hiddenOfficialHours}h).
                         </div>
                       </div>
                     </div>
@@ -512,59 +512,59 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                       <button
                         type="button"
                         onClick={() => toggleShowHidden(lecturer.localUser)}
-                        className="px-2.5 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-semibold cursor-pointer transition-colors shadow-2xs flex items-center gap-1 whitespace-nowrap shrink-0"
+                        className="px-2.5 py-1.5 bg-surface hover:bg-amber-100 text-amber-900 border border-status-warning-border rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
-                        {showHiddenMap[lecturer.localUser] ? <EyeOff className="w-3.5 h-3.5 text-amber-700" /> : <Eye className="w-3.5 h-3.5 text-amber-700" />}
-                        <span>{showHiddenMap[lecturer.localUser] ? 'Đóng danh sách ẩn' : `Xem ca đã ẩn (${lecturer.hiddenCount})`}</span>
+                        {showHiddenMap[lecturer.localUser] ? <EyeOff className="w-3.5 h-3.5 text-status-warning" /> : <Eye className="w-3.5 h-3.5 text-status-warning" />}
+                        <span>{showHiddenMap[lecturer.localUser] ? 'Hide List' : `Hidden (${lecturer.hiddenCount})`}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onRestoreAllForLecturer?.(lecturer.localUser)}
-                        className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold cursor-pointer transition-colors shadow-xs flex items-center gap-1 whitespace-nowrap shrink-0"
+                        className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-[var(--radius-sm)] text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         title="Khôi phục lại tất cả các ca đã ẩn của giảng viên này"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Khôi phục tất cả</span>
+                        <span>Restore All</span>
                       </button>
                     </div>
                   </div>
                 )}
 
                 {showHiddenMap[lecturer.localUser] && lecturer.excludedSessions && lecturer.excludedSessions.length > 0 && (
-                  <div className="bg-amber-50/50 border border-dashed border-amber-300 rounded-xl p-3 space-y-2 no-print">
-                    <div className="flex items-center justify-between text-xs font-bold text-amber-900">
+                  <div className="bg-status-warning-bg/60 border border-dashed border-status-warning-border rounded-[var(--radius-md)] p-3 space-y-2 no-print">
+                    <div className="flex items-center justify-between text-xs font-bold text-amber-950">
                       <span className="flex items-center gap-1.5">
-                        <EyeOff className="w-3.5 h-3.5 text-amber-600" />
+                        <EyeOff className="w-3.5 h-3.5 text-status-warning" />
                         <span>Danh sách {lecturer.excludedSessions.length} ca dạy đã ẩn khỏi biên bản:</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => onRestoreAllForLecturer?.(lecturer.localUser)}
-                        className="text-[11px] text-amber-800 hover:text-amber-950 underline font-semibold cursor-pointer"
+                        className="text-[11px] text-amber-900 hover:text-amber-950 underline font-semibold cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        Khôi phục tất cả
+                        Restore All
                       </button>
                     </div>
 
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs text-left border-collapse border border-amber-200 bg-white rounded-lg overflow-hidden">
+                      <table className="w-full text-xs text-left border-collapse border border-amber-200 bg-surface rounded-[var(--radius-sm)] overflow-hidden">
                         <thead>
-                          <tr className="bg-amber-100/70 text-amber-900 font-bold text-[11px]">
+                          <tr className="bg-amber-100/70 text-amber-950 font-bold text-[11px]">
                             <th className="border border-amber-200 px-2 py-1.5 text-center w-12">STT</th>
                             <th className="border border-amber-200 px-3 py-1.5">Ngày dạy</th>
                             <th className="border border-amber-200 px-3 py-1.5">Lớp</th>
                             <th className="border border-amber-200 px-3 py-1.5 text-center">Giờ TKB</th>
                             <th className="border border-amber-200 px-3 py-1.5">Slots</th>
-                            <th className="border border-amber-200 px-3 py-1.5 text-center w-28">Thao tác</th>
+                            <th className="border border-amber-200 px-3 py-1.5 text-center w-28">Action</th>
                           </tr>
                         </thead>
                         <tbody>
                           {lecturer.excludedSessions.map((ex, exIdx) => (
-                            <tr key={ex.id} className="hover:bg-amber-50/50 text-slate-500">
-                              <td className="border border-amber-200 px-2 py-1.5 text-center font-medium text-slate-600">
+                            <tr key={ex.id} className="hover:bg-amber-50/50 text-ink-secondary">
+                              <td className="border border-amber-200 px-2 py-1.5 text-center font-mono text-ink-muted">
                                 {exIdx + 1}
                               </td>
-                              <td className="border border-amber-200 px-3 py-1.5 font-semibold text-slate-700 line-through">
+                              <td className="border border-amber-200 px-3 py-1.5 font-semibold text-ink-primary font-mono tabular-nums line-through">
                                 {ex.dateFormatted}
                               </td>
                               <td className="border border-amber-200 px-3 py-1.5 line-through">
@@ -572,21 +572,21 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                                   ? 'Việc chung / General'
                                   : ex.className}
                               </td>
-                              <td className="border border-amber-200 px-3 py-1.5 text-center font-bold text-slate-600">
+                              <td className="border border-amber-200 px-3 py-1.5 text-center font-bold font-mono tabular-nums text-ink-secondary">
                                 {ex.officialHours}h
                               </td>
-                              <td className="border border-amber-200 px-3 py-1.5 text-slate-600">
+                              <td className="border border-amber-200 px-3 py-1.5 text-ink-secondary">
                                 {ex.slots.join(', ')}
                               </td>
                               <td className="border border-amber-200 px-2 py-1.5 text-center">
                                 <button
                                   type="button"
                                   onClick={() => onRestoreSession?.(ex)}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold cursor-pointer transition-colors flex items-center gap-1 mx-auto shadow-2xs whitespace-nowrap"
+                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[var(--radius-sm)] text-[11px] font-semibold cursor-pointer transition-colors inline-flex items-center gap-1 mx-auto whitespace-nowrap shrink-0"
                                   title="Khôi phục ca này vào biên bản"
                                 >
                                   <RotateCcw className="w-3 h-3" />
-                                  <span>Khôi phục</span>
+                                  <span>Restore</span>
                                 </button>
                               </td>
                             </tr>
@@ -900,15 +900,15 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
       </div>
 
       {/* Sticky Bottom Bar cleanly scoped inside main workspace */}
-      <div className="sticky bottom-3 z-30 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 px-4 sm:px-6 py-3 shadow-lg no-print max-w-5xl mx-auto">
+      <div className="sticky bottom-3 z-30 rounded-[var(--radius-lg)] bg-surface/95 backdrop-blur-md border border-border-hairline px-4 sm:px-5 py-3 shadow-(--shadow-overlay) no-print max-w-5xl mx-auto">
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-600 flex items-center gap-2">
-            <span className="font-bold text-slate-900">
-              Tổng cộng: <span className="text-[#C8102E] font-mono text-sm">{result.grandTotalHours}h</span>
+          <div className="text-xs text-ink-secondary flex items-center gap-2.5">
+            <span className="font-bold text-ink-primary">
+              Total: <span className="text-brand-red font-mono tabular-nums text-sm">{result.grandTotalHours}h</span>
             </span>
             <span className="text-slate-300">|</span>
-            <span className="hidden sm:inline">
-              {result.lecturers.length} giảng viên • {result.totalOfficialHours}h chính thức + {result.totalOvertimeHours}h COD
+            <span className="hidden sm:inline font-mono tabular-nums text-[11.5px]">
+              {result.lecturers.length} lecturers · {result.totalOfficialHours}h official + {result.totalOvertimeHours}h COD
             </span>
           </div>
 
@@ -916,31 +916,31 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
             <button
               type="button"
               onClick={onExportExcel}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition-colors cursor-pointer shadow-xs whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-status-completed bg-status-completed-bg hover:bg-emerald-100 rounded-[var(--radius-md)] border border-status-completed-border transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="Xuất bảng tính tổng hợp và chi tiết ra Excel (.xlsx)"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>Xuất Excel</span>
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Export .xlsx</span>
             </button>
 
             <button
               type="button"
               onClick={onSavePDF}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-300 transition-colors cursor-pointer shadow-xs whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink-primary bg-surface hover:bg-surface-subtle rounded-[var(--radius-md)] border border-border-hairline transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="Lưu biên bản dưới dạng PDF"
             >
-              <FileDown className="w-4 h-4 text-slate-600" />
-              <span>Lưu PDF</span>
+              <FileDown className="w-3.5 h-3.5 text-ink-secondary" />
+              <span>PDF</span>
             </button>
 
             <button
               type="button"
               onClick={onPrint}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-800 bg-white hover:bg-slate-100 rounded-lg border border-slate-300 transition-colors cursor-pointer shadow-xs whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-brand-navy hover:bg-brand-navy-hover rounded-[var(--radius-md)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="In biên bản theo khổ giấy A4"
             >
-              <Printer className="w-4 h-4 text-slate-700" />
-              <span>In A4</span>
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print</span>
             </button>
 
             {onSaveReport && (
@@ -948,11 +948,11 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                 type="button"
                 disabled={isSaving}
                 onClick={onSaveReport}
-                className="flex items-center gap-1.5 px-5 py-2 bg-[#C8102E] hover:bg-[#b00d27] text-white rounded-lg font-bold text-xs shadow-xs transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-red hover:bg-brand-red-hover text-white rounded-[var(--radius-md)] font-semibold text-xs shadow-(--shadow-card) transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
                 title="Lưu báo cáo vào hệ thống Quản trị báo cáo Supabase"
               >
-                <Save className="w-4 h-4" />
-                <span>{isSaving ? 'Đang lưu...' : 'Lưu báo cáo'}</span>
+                <Save className="w-3.5 h-3.5" />
+                <span>{isSaving ? 'Saving...' : 'Save'}</span>
               </button>
             )}
           </div>
@@ -960,35 +960,35 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
       </div>
 
       {confirmDeleteSession && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 no-print animate-fadeIn">
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            className="bg-surface rounded-[var(--radius-xl)] shadow-(--shadow-overlay) border border-border-hairline w-full max-w-md overflow-hidden animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`p-4 border-b flex items-center justify-between ${
+              className={`px-5 py-4 border-b flex items-center justify-between ${
                 confirmDeleteSession.isManual
-                  ? 'bg-rose-50 border-rose-100'
-                  : 'bg-amber-50 border-amber-100'
+                  ? 'bg-status-failed-bg border-status-failed-border'
+                  : 'bg-status-warning-bg border-status-warning-border'
               }`}
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <div
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                  className={`w-9 h-9 rounded-[var(--radius-md)] flex items-center justify-center ${
                     confirmDeleteSession.isManual
-                      ? 'bg-rose-100 text-rose-700'
-                      : 'bg-amber-100 text-amber-800'
+                      ? 'bg-rose-100 text-status-failed'
+                      : 'bg-amber-100 text-status-warning'
                   }`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-ink-primary">
                     {confirmDeleteSession.isManual
                       ? 'Xác nhận xóa ca tăng tiết (COD)'
                       : 'Ẩn ca dạy khỏi biên bản'}
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-secondary mt-0.5">
                     {confirmDeleteSession.isManual
                       ? 'Ca dạy thêm ngoài thời khóa biểu'
                       : 'Ca dạy chính thức từ thời khóa biểu'}
@@ -998,26 +998,26 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDeleteSession(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="p-1.5 text-ink-muted hover:text-ink-primary hover:bg-surface rounded-[var(--radius-md)] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-3.5 text-xs">
-              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 font-medium text-slate-800">
+              <div className="bg-surface-subtle rounded-[var(--radius-md)] p-3.5 border border-border-hairline space-y-1.5 font-medium text-ink-primary">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Giảng viên:</span>
-                  <span className="font-bold text-slate-900">
+                  <span className="text-ink-muted">Giảng viên:</span>
+                  <span className="font-bold text-ink-primary">
                     {confirmDeleteSession.session.lecturerUser}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Ngày dạy:</span>
-                  <span className="font-semibold">{confirmDeleteSession.session.dateFormatted}</span>
+                  <span className="text-ink-muted">Ngày dạy:</span>
+                  <span className="font-semibold font-mono tabular-nums">{confirmDeleteSession.session.dateFormatted}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Lớp học:</span>
+                  <span className="text-ink-muted">Lớp học:</span>
                   <span className="font-semibold">
                     {confirmDeleteSession.session.className === 'GENERAL' ||
                     confirmDeleteSession.session.className?.toUpperCase() === 'GENERAL'
@@ -1026,71 +1026,71 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Số giờ ca dạy:</span>
-                  <span className="font-bold text-[#002D72]">
+                  <span className="text-ink-muted">Số giờ ca dạy:</span>
+                  <span className="font-bold text-brand-navy font-mono tabular-nums">
                     {confirmDeleteSession.isManual
                       ? `${confirmDeleteSession.session.overtimeHours}h COD`
                       : `${confirmDeleteSession.session.officialHours}h Chính thức`}
                   </span>
                 </div>
                 {confirmDeleteSession.session.note && (
-                  <div className="pt-1.5 border-t border-slate-200 text-slate-600">
-                    <span className="text-slate-500">Ghi chú:</span> {confirmDeleteSession.session.note}
+                  <div className="pt-1.5 border-t border-border-hairline text-ink-secondary">
+                    <span className="text-ink-muted">Ghi chú:</span> {confirmDeleteSession.session.note}
                   </div>
                 )}
               </div>
 
               {confirmDeleteSession.isManual ? (
                 <div className="space-y-2">
-                  <p className="text-slate-600 leading-relaxed">
+                  <p className="text-ink-secondary leading-relaxed">
                     Ca dạy này được lưu trong bảng ca tăng tiết thủ công (<code>teaching_manual_sessions</code>). Khi xác nhận xóa, hệ thống sẽ đánh dấu xóa mềm (<code>is_deleted = true</code>) và gỡ khỏi biên bản.
                   </p>
-                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50/70 border border-amber-200 cursor-pointer">
+                  <label className="flex items-center gap-2 p-2.5 rounded-[var(--radius-md)] bg-status-warning-bg border border-status-warning-border cursor-pointer">
                     <input
                       type="checkbox"
                       checked={deleteGlobalAdjustment}
                       onChange={(e) => setDeleteGlobalAdjustment(e.target.checked)}
-                      className="rounded text-[#C8102E] focus:ring-[#C8102E]"
+                      className="rounded text-brand-red focus:ring-brand-red"
                     />
-                    <span className="text-[11.5px] font-semibold text-amber-900">
+                    <span className="text-[11.5px] font-semibold text-amber-950">
                       Đồng thời xóa bản ghi điều chỉnh COD trên toàn hệ thống (nếu có)
                     </span>
                   </label>
                 </div>
               ) : (
-                <div className="text-slate-600 space-y-2.5 leading-relaxed">
+                <div className="text-ink-secondary space-y-2.5 leading-relaxed">
                   <p>
                     Ca này nằm trong <strong>thời khóa biểu chính thức ({confirmDeleteSession.session.officialHours} giờ)</strong>.
                   </p>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Lý do ẩn / trừ giờ (ghi vào Deduct Report):
+                    <label className="block text-[11px] font-bold text-ink-primary mb-1">
+                      Lý do ẩn / trừ giờ (ghi vào Deduct):
                     </label>
                     <input
                       type="text"
                       value={deductReason}
                       onChange={(e) => setDeductReason(e.target.value)}
                       placeholder="Ví dụ: Giảng viên nghỉ phép, dồn lớp, đổi ca..."
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 text-xs"
+                      className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-xs bg-surface"
                     />
                   </div>
-                  <div className="text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11.5px] flex items-start gap-2">
-                    <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="text-amber-950 bg-status-warning-bg border border-status-warning-border rounded-[var(--radius-md)] p-2.5 text-[11.5px] flex items-start gap-2">
+                    <Info className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
                     <span>
-                      Ca này sẽ bị ẩn khỏi biên bản ngay lập tức và đồng bộ vào bảng <strong>Deduct Report</strong>. Bạn có thể khôi phục lại bất kỳ lúc nào qua nút &quot;Xem ca đã ẩn&quot; hoặc trên tab Deduct Report.
+                      Ca này sẽ bị ẩn khỏi biên bản ngay lập tức và đồng bộ vào bảng <strong>Deduct</strong>. Bạn có thể khôi phục lại bất kỳ lúc nào qua nút &quot;Hidden&quot; hoặc tab Deduct.
                     </span>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-border-hairline bg-surface-subtle/60 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteSession(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary bg-surface border border-border-hairline rounded-[var(--radius-md)] hover:bg-surface-subtle transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Hủy
+                Cancel
               </button>
               <button
                 type="button"
@@ -1113,14 +1113,14 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                     }
                   }
                 }}
-                className={`px-4 py-2 text-xs font-bold text-white rounded-lg transition-colors shadow-xs cursor-pointer flex items-center gap-1.5 ${
+                className={`px-4 py-2 text-xs font-semibold text-white rounded-[var(--radius-md)] transition-colors shadow-(--shadow-card) cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   confirmDeleteSession.isManual
-                    ? 'bg-rose-600 hover:bg-rose-700'
+                    ? 'bg-brand-red hover:bg-brand-red-hover'
                     : 'bg-amber-600 hover:bg-amber-700'
                 }`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>{confirmDeleteSession.isManual ? 'Xóa ca tăng tiết' : 'Ẩn khỏi biên bản'}</span>
+                <span>{confirmDeleteSession.isManual ? 'Delete COD' : 'Hide Session'}</span>
               </button>
             </div>
           </div>
@@ -1128,21 +1128,21 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
       )}
 
       {showRecalculateConfirm && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 no-print animate-fadeIn">
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            className="bg-surface rounded-[var(--radius-xl)] shadow-(--shadow-overlay) border border-border-hairline w-full max-w-md overflow-hidden animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-4 border-b bg-amber-50 border-amber-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="px-5 py-4 border-b bg-status-warning-bg border-status-warning-border flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-[var(--radius-md)] bg-amber-100 text-status-warning flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-amber-950">
+                  <h3 className="font-bold text-sm text-ink-primary">
                     Xác nhận Tính lại Báo cáo Chính thức
                   </h3>
-                  <p className="text-[11px] text-amber-700">
+                  <p className="text-[11px] text-status-warning mt-0.5">
                     Báo cáo này đã chốt (Final)
                   </p>
                 </div>
@@ -1150,28 +1150,28 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
               <button
                 type="button"
                 onClick={() => setShowRecalculateConfirm(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-md cursor-pointer"
+                className="text-ink-muted hover:text-ink-primary hover:bg-surface p-1.5 rounded-[var(--radius-md)] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-3 text-xs text-slate-700 leading-relaxed">
+            <div className="p-5 space-y-3 text-xs text-ink-secondary leading-relaxed">
               <p>
                 Bạn có chắc chắn muốn <strong>tính lại toàn bộ số liệu</strong> của biên bản báo cáo này theo lịch giảng dạy và dữ liệu COD hiện tại trong cơ sở dữ liệu?
               </p>
-              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg text-amber-900 text-[11.5px]">
+              <div className="p-3 bg-status-warning-bg/70 border border-status-warning-border rounded-[var(--radius-md)] text-amber-950 text-[11.5px]">
                 Số liệu đã chốt trước đây sẽ được làm mới lại. Bạn có thể lưu lại bản mới sau khi tính toán.
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-border-hairline bg-surface-subtle/60 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowRecalculateConfirm(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary bg-surface border border-border-hairline rounded-[var(--radius-md)] hover:bg-surface-subtle transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Hủy
+                Cancel
               </button>
               <button
                 type="button"
@@ -1179,10 +1179,10 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                   setShowRecalculateConfirm(false);
                   onRecalculate?.();
                 }}
-                className="px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-[var(--radius-md)] transition-colors shadow-(--shadow-card) cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Xác nhận tính lại</span>
+                <span>Recalculate</span>
               </button>
             </div>
           </div>

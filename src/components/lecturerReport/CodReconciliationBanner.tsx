@@ -20,20 +20,20 @@ export const CodReconciliationBanner: React.FC<CodReconciliationBannerProps> = (
 
   if (reconciliation.isMatch) {
     return (
-      <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-emerald-950 no-print shadow-2xs">
+      <div className="bg-status-completed-bg border border-status-completed-border rounded-[var(--radius-lg)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-status-completed no-print shadow-(--shadow-card)">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>
             <strong>Đối chiếu COD khớp 100%:</strong> Tổng COD hiện tại{' '}
-            <strong className="font-mono">{reconciliation.currentTotalCod}h</strong> khớp với báo cáo đã lưu cùng khoảng ngày (
-            <strong>{reconciliation.previousReportName}</strong>: {reconciliation.previousTotalCod}h).
+            <strong className="font-mono tabular-nums">{reconciliation.currentTotalCod}h</strong> khớp với báo cáo đã lưu cùng khoảng ngày (
+            <strong>{reconciliation.previousReportName}</strong>: <span className="font-mono tabular-nums">{reconciliation.previousTotalCod}h</span>).
           </span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="text-emerald-700 hover:text-emerald-950 p-1 rounded cursor-pointer"
-          title="Đóng thông báo đối chiếu"
+          className="text-status-completed hover:bg-emerald-100 p-1 rounded-[var(--radius-sm)] cursor-pointer transition-colors"
+          title="Close"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -42,19 +42,19 @@ export const CodReconciliationBanner: React.FC<CodReconciliationBannerProps> = (
   }
 
   return (
-    <div className="bg-rose-50 border-2 border-rose-300 rounded-xl p-4 space-y-3 text-xs text-rose-950 no-print shadow-sm">
+    <div className="bg-status-failed-bg border border-status-failed-border rounded-[var(--radius-lg)] p-4 space-y-3 text-xs text-rose-950 no-print shadow-(--shadow-card)">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <AlertTriangle className="w-5 h-5 text-status-failed shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="font-bold text-sm text-rose-900">
-              Cảnh báo đối chiếu COD: Chênh lệch so với báo cáo đã lưu trước đó!
+            <div className="font-bold text-sm text-status-failed">
+              Cảnh báo đối chiếu COD: Chênh lệch so với báo cáo đã lưu trước đó
             </div>
-            <p className="text-rose-800 leading-relaxed">
+            <p className="text-rose-900 leading-relaxed">
               Báo cáo trước (<strong>{reconciliation.previousReportName}</strong>) có tổng COD{' '}
-              <strong className="font-mono">{reconciliation.previousTotalCod}h</strong>, trong khi bản mới tạo có tổng COD{' '}
-              <strong className="font-mono">{reconciliation.currentTotalCod}h</strong> (chênh lệch{' '}
-              <strong className="font-mono">
+              <strong className="font-mono tabular-nums">{reconciliation.previousTotalCod}h</strong>, trong khi bản mới tạo có tổng COD{' '}
+              <strong className="font-mono tabular-nums">{reconciliation.currentTotalCod}h</strong> (chênh lệch{' '}
+              <strong className="font-mono tabular-nums">
                 {reconciliation.diffHours > 0 ? `+${reconciliation.diffHours}h` : `${reconciliation.diffHours}h`}
               </strong>
               ). Vui lòng kiểm tra danh sách các dòng khác nhau bên dưới:
@@ -64,18 +64,18 @@ export const CodReconciliationBanner: React.FC<CodReconciliationBannerProps> = (
         <button
           type="button"
           onClick={onClose}
-          className="text-rose-700 hover:text-rose-950 p-1 rounded cursor-pointer shrink-0"
-          title="Đóng cảnh báo đối chiếu"
+          className="text-status-failed hover:bg-rose-100 p-1 rounded-[var(--radius-sm)] cursor-pointer shrink-0 transition-colors"
+          title="Close"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       {reconciliation.diffs.length > 0 && (
-        <div className="bg-white border border-rose-200 rounded-lg overflow-hidden">
+        <div className="bg-surface border border-status-failed-border rounded-[var(--radius-md)] overflow-hidden">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-rose-100/70 text-rose-950 font-bold border-b border-rose-200">
+              <tr className="bg-rose-100/70 text-rose-950 font-bold border-b border-status-failed-border">
                 <th className="py-2 px-3">Giảng viên</th>
                 <th className="py-2 px-3 text-center">Ngày dạy</th>
                 <th className="py-2 px-3 text-center">Lớp / Loại</th>
@@ -88,32 +88,32 @@ export const CodReconciliationBanner: React.FC<CodReconciliationBannerProps> = (
             <tbody className="divide-y divide-rose-100">
               {reconciliation.diffs.map((d) => (
                 <tr key={d.key} className="hover:bg-rose-50/40">
-                  <td className="py-2 px-3 font-mono font-semibold text-slate-800">
+                  <td className="py-2 px-3 font-mono font-semibold text-ink-primary">
                     {d.lecturerUser}
                   </td>
-                  <td className="py-2 px-3 text-center text-slate-700">
+                  <td className="py-2 px-3 text-center font-mono tabular-nums text-ink-secondary">
                     {d.dateFormatted}
                   </td>
                   <td className="py-2 px-3 text-center">
-                    <span className="font-medium text-slate-800">
-                      {d.className === 'GENERAL' ? 'Việc chung / General' : d.className}
+                    <span className="font-medium text-ink-primary">
+                      {d.className === 'GENERAL' ? 'General' : d.className}
                     </span>
                     {d.isManual && (
-                      <span className="ml-1 text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                        Thủ công
+                      <span className="ml-1.5 text-[9.5px] font-bold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-status-warning-bg text-status-warning border border-status-warning-border">
+                        Manual
                       </span>
                     )}
                   </td>
-                  <td className="py-2 px-3 text-center font-mono font-semibold text-slate-700">
+                  <td className="py-2 px-3 text-center font-mono tabular-nums font-semibold text-ink-secondary">
                     {d.previousCod}h
                   </td>
-                  <td className="py-2 px-3 text-center font-mono font-bold text-[#002D72]">
+                  <td className="py-2 px-3 text-center font-mono tabular-nums font-bold text-brand-navy">
                     {d.currentCod}h
                   </td>
-                  <td className="py-2 px-3 text-center font-mono font-bold text-rose-700">
+                  <td className="py-2 px-3 text-center font-mono tabular-nums font-bold text-status-failed">
                     {d.diffHours > 0 ? `+${d.diffHours}h` : `${d.diffHours}h`}
                   </td>
-                  <td className="py-2 px-3 text-slate-600 truncate max-w-[180px]" title={d.note || ''}>
+                  <td className="py-2 px-3 text-ink-secondary truncate max-w-[180px]" title={d.note || ''}>
                     {d.note || '–'}
                   </td>
                 </tr>

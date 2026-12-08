@@ -204,23 +204,23 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fadeIn">
       <div
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden"
+        className="bg-surface rounded-[var(--radius-xl)] shadow-(--shadow-overlay) border border-border-hairline w-full max-w-lg overflow-hidden animate-scaleUp"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-red-100 text-[#C8102E] flex items-center justify-center">
-              {isEditMode ? <Save className="w-4 h-4" /> : <Plus className="w-5 h-5" />}
+        <div className="px-5 py-4 border-b border-border-hairline flex items-center justify-between bg-surface">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red border border-rose-200 flex items-center justify-center">
+              {isEditMode ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-ink-primary">
                 {isEditMode
                   ? 'Chỉnh sửa Ca Tăng Tiết Thủ Công (COD)'
                   : 'Thêm Ca Dạy Tăng Tiết (COD / Overtime)'}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-muted mt-0.5">
                 Lưu trực tiếp vào bảng <code>teaching_manual_sessions</code> trên Supabase
               </p>
             </div>
@@ -229,7 +229,7 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+            className="p-1.5 text-ink-muted hover:text-ink-primary hover:bg-surface-subtle rounded-[var(--radius-md)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -237,15 +237,15 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
 
         <div className="p-5 space-y-4 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-slate-400" />
-              <span>Giảng viên giảng dạy:</span>
-              <span className="text-red-500">*</span>
+            <label className="block font-semibold text-ink-primary mb-1 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-ink-muted" />
+              <span>Giảng viên giảng dạy</span>
+              <span className="text-brand-red">*</span>
             </label>
             <select
               value={selectedLecturer}
               onChange={(e) => setSelectedLecturer(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none"
+              className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
             >
               {availableLecturers.map((l) => (
                 <option key={l.localUser} value={l.localUser}>
@@ -257,24 +257,24 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span>Ngày dạy thực tế:</span>
-                <span className="text-red-500">*</span>
+              <label className="block font-semibold text-ink-primary mb-1 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-ink-muted" />
+                <span>Ngày dạy thực tế</span>
+                <span className="text-brand-red">*</span>
               </label>
               <input
                 type="date"
                 value={dateVal}
                 onChange={(e) => setDateVal(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none"
+                className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-mono tabular-nums font-semibold text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <span>Số giờ tăng tiết (COD):</span>
-                <span className="text-red-500">*</span>
+              <label className="block font-semibold text-ink-primary mb-1 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-ink-muted" />
+                <span>Số giờ tăng tiết (COD)</span>
+                <span className="text-brand-red">*</span>
               </label>
               <input
                 type="number"
@@ -283,14 +283,14 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
                 step="0.5"
                 value={overtimeHours}
                 onChange={(e) => setOvertimeHours(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-bold text-[#C8102E] focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none"
+                className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-mono tabular-nums font-bold text-brand-red focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
               />
             </div>
           </div>
 
           {isOutsideActiveRange && filterFromDate && filterToDate && (
-            <div className="p-2.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-[11.5px] flex items-start gap-2">
-              <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-2.5 bg-status-warning-bg border border-status-warning-border text-amber-950 rounded-[var(--radius-md)] text-[11.5px] flex items-start gap-2">
+              <Info className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
               <span>
                 Ngày <strong>{formatDisplayDateVN(dateVal)}</strong> nằm ngoài khoảng lọc hiện tại ({formatDisplayDateVN(filterFromDate)} – {formatDisplayDateVN(filterToDate)}). Ca vẫn được lưu vào Supabase và sẽ hiển thị khi bạn chọn khoảng ngày chứa ngày này.
               </span>
@@ -299,23 +299,23 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                <span>Lớp học:</span>
-                <span className="text-red-500">*</span>
+              <label className="font-semibold text-ink-primary flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-ink-muted" />
+                <span>Lớp học</span>
+                <span className="text-brand-red">*</span>
               </label>
               <button
                 type="button"
                 onClick={() => setIsCustomClass(!isCustomClass)}
-                className="text-[11px] text-[#C8102E] hover:underline font-semibold cursor-pointer"
+                className="text-[11px] text-brand-navy hover:underline font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
-                {isCustomClass ? 'Chọn từ danh sách có sẵn' : 'Nhập lớp mới'}
+                {isCustomClass ? 'Select Class' : 'Custom Class'}
               </button>
             </div>
 
             {prefilledNotice && (
-              <div className="mb-2 p-2 bg-blue-50 border border-blue-200 text-blue-800 rounded-lg text-[11.5px] flex items-center gap-1.5 font-medium">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <div className="mb-2 p-2.5 bg-status-studying-bg border border-status-studying-border text-brand-navy rounded-[var(--radius-md)] text-[11.5px] flex items-center gap-1.5 font-medium">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>{prefilledNotice}</span>
               </div>
             )}
@@ -326,13 +326,13 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
                 placeholder="Ví dụ: GCS5.1, COS10009, Workshop-AI..."
                 value={customClassName}
                 onChange={(e) => setCustomClassName(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none"
+                className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
               />
             ) : (
               <select
                 value={className}
                 onChange={(e) => setClassName(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none"
+                className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-semibold text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
               >
                 <option value="GENERAL" className="font-bold text-purple-700 bg-purple-50">
                   ★ Việc chung / General
@@ -350,74 +350,74 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
             )}
 
             {!isCustomClass && className === 'GENERAL' && (
-              <p className="mt-1.5 text-[11px] text-purple-700 bg-purple-50/80 border border-purple-200 rounded px-2.5 py-1 leading-relaxed">
+              <p className="mt-1.5 text-[11px] text-status-elective bg-status-elective-bg border border-status-elective-border rounded-[var(--radius-sm)] px-2.5 py-1.5 leading-relaxed">
                 <strong>Việc chung / General:</strong> Áp dụng cho các công tác giảng dạy không gắn với một lớp cụ thể (họp bộ môn, chấm thi, coi thi, chuẩn bị học liệu, công tác học thuật...). Hỗ trợ nhiều ca cùng ngày.
               </p>
             )}
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Ký hiệu ca / slots:
+            <label className="block font-semibold text-ink-primary mb-1">
+              Ký hiệu ca / slots
             </label>
             <input
               type="text"
               placeholder="e.g. S1, S2 hoặc Ca 1, Ca 2"
               value={slotText}
               onChange={(e) => setSlotText(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none"
+              className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span>Ghi chú nguyên nhân tăng tiết:</span>
+            <label className="block font-semibold text-ink-primary mb-1 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-ink-muted" />
+              <span>Ghi chú nguyên nhân tăng tiết</span>
             </label>
             <textarea
               rows={2}
               placeholder="Ví dụ: Tăng tiết hướng dẫn đồ án, Dạy bù nghỉ lễ 2/9 theo phê duyệt của BCN bộ môn..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 focus:ring-2 focus:ring-[#C8102E]/30 focus:border-[#C8102E] outline-none resize-none"
+              className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none resize-none"
             />
           </div>
 
           {errorMsg && (
-            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs">
+            <div className="p-2.5 bg-status-failed-bg border border-status-failed-border text-status-failed rounded-[var(--radius-md)] text-xs">
               {errorMsg}
             </div>
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-border-hairline bg-surface-subtle/60 flex items-center justify-end gap-2">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary bg-surface border border-border-hairline rounded-[var(--radius-md)] hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
           >
-            Hủy
+            Cancel
           </button>
           <button
             type="button"
             disabled={isSubmitting}
             onClick={handleSave}
-            className="px-4 py-2 text-xs font-bold text-white bg-[#C8102E] hover:bg-[#b00d27] rounded-lg transition-colors shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+            className="px-4 py-2 text-xs font-semibold text-white bg-brand-red hover:bg-brand-red-hover rounded-[var(--radius-md)] transition-colors shadow-(--shadow-card) cursor-pointer flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Đang lưu...</span>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Saving...</span>
               </>
             ) : isEditMode ? (
               <>
-                <Save className="w-4 h-4" />
-                <span>Lưu thay đổi COD</span>
+                <Save className="w-3.5 h-3.5" />
+                <span>Save</span>
               </>
             ) : (
               <>
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>Add COD</span>
               </>
             )}

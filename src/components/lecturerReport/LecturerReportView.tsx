@@ -1466,21 +1466,25 @@ export const LecturerReportView: React.FC = () => {
   return (
     <div className="space-y-5 lecturer-report-workspace">
       {/* Sub-navigation bar & direct .xlsx report import */}
-      <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] px-4 py-3 shadow-(--shadow-card) flex flex-wrap items-center justify-between gap-3 no-print">
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Lecturer report sections">
+      <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] px-3.5 py-2.5 shadow-(--shadow-card) flex flex-wrap items-center justify-between gap-3 no-print">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 bg-surface-subtle/80 p-1 rounded-[var(--radius-md)] border border-border-hairline/70"
+          role="tablist"
+          aria-label="Lecturer report sections"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'calculator'}
             onClick={() => setActiveTab('calculator')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-md)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeTab === 'calculator'
                 ? 'bg-brand-red text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary'
+                : 'text-ink-secondary hover:bg-surface hover:text-ink-primary'
             }`}
           >
             <Calculator className="w-3.5 h-3.5" />
-            <span>Chấm công</span>
+            <span>Timekeeping</span>
           </button>
 
           <button
@@ -1488,20 +1492,20 @@ export const LecturerReportView: React.FC = () => {
             role="tab"
             aria-selected={activeTab === 'reports'}
             onClick={() => setActiveTab('reports')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-md)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeTab === 'reports'
                 ? 'bg-brand-red text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary'
+                : 'text-ink-secondary hover:bg-surface hover:text-ink-primary'
             }`}
           >
             <FolderKanban className="w-3.5 h-3.5" />
-            <span>Quản trị báo cáo</span>
+            <span>Reports</span>
             {reports.length > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono tabular-nums leading-none ${
                   activeTab === 'reports'
                     ? 'bg-white/20 text-white'
-                    : 'bg-surface-subtle text-ink-muted'
+                    : 'bg-surface text-ink-muted border border-border-hairline'
                 }`}
               >
                 {reports.length}
@@ -1514,20 +1518,20 @@ export const LecturerReportView: React.FC = () => {
             role="tab"
             aria-selected={activeTab === 'cod'}
             onClick={() => setActiveTab('cod')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-md)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeTab === 'cod'
                 ? 'bg-brand-red text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary'
+                : 'text-ink-secondary hover:bg-surface hover:text-ink-primary'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>COD Report</span>
+            <span>COD</span>
             {adjustments.length > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono tabular-nums leading-none ${
                   activeTab === 'cod'
                     ? 'bg-white/20 text-white'
-                    : 'bg-amber-100 text-amber-800'
+                    : 'bg-status-warning-bg text-status-warning border border-status-warning-border'
                 }`}
               >
                 {adjustments.length}
@@ -1540,20 +1544,20 @@ export const LecturerReportView: React.FC = () => {
             role="tab"
             aria-selected={activeTab === 'deduct'}
             onClick={() => setActiveTab('deduct')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-[var(--radius-md)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               activeTab === 'deduct'
                 ? 'bg-brand-red text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary'
+                : 'text-ink-secondary hover:bg-surface hover:text-ink-primary'
             }`}
           >
             <MinusCircle className="w-3.5 h-3.5" />
-            <span>Deduct Report</span>
+            <span>Deduct</span>
             {deductions.length > 0 && (
               <span
                 className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono tabular-nums leading-none ${
                   activeTab === 'deduct'
                     ? 'bg-white/20 text-white'
-                    : 'bg-rose-100 text-rose-800'
+                    : 'bg-status-failed-bg text-status-failed border border-status-failed-border'
                 }`}
               >
                 {deductions.length}
@@ -1573,11 +1577,11 @@ export const LecturerReportView: React.FC = () => {
           <button
             type="button"
             onClick={() => reportImportInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-navy bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-[var(--radius-md)] border border-blue-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-navy bg-status-studying-bg hover:bg-sky-100 px-3 py-2 rounded-[var(--radius-md)] border border-status-studying-border transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Nhập lại file .xlsx báo cáo giờ dạy đã xuất để chỉnh sửa hoặc đối chiếu Supabase"
           >
             <FileUp className="w-3.5 h-3.5" />
-            <span>Nhập .xlsx báo cáo</span>
+            <span>Import .xlsx</span>
           </button>
         </div>
       </div>
@@ -1618,20 +1622,22 @@ export const LecturerReportView: React.FC = () => {
       {activeTab === 'calculator' && (
         <div className="space-y-5">
           {editingReportId && (
-            <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs text-blue-950 no-print">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-                <span>
-                  Đang chỉnh sửa biên bản đã lưu: <strong>{filter.reportName}</strong> (Mã:{' '}
-                  {editingReportId.substring(0, 16)})
+            <div className="bg-status-studying-bg border border-status-studying-border rounded-[var(--radius-lg)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-brand-navy shadow-(--shadow-card) no-print">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-brand-navy shrink-0" />
+                <span className="truncate">
+                  Đang chỉnh sửa: <strong className="font-bold">{filter.reportName}</strong>{' '}
+                  <span className="font-mono text-[11px] text-ink-secondary">
+                    ({editingReportId.substring(0, 12)})
+                  </span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleNewReport}
-                className="text-blue-700 hover:text-blue-900 font-bold underline cursor-pointer whitespace-nowrap shrink-0"
+                className="px-2.5 py-1 rounded-[var(--radius-sm)] bg-surface border border-status-studying-border text-brand-navy hover:bg-sky-100 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Tạo báo cáo mới
+                New Report
               </button>
             </div>
           )}
@@ -1672,9 +1678,9 @@ export const LecturerReportView: React.FC = () => {
 
           {isReportGenerated &&
             (isLoadingData ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-12 text-center space-y-3 shadow-xs no-print">
-                <div className="w-8 h-8 border-3 border-[#DC241F] border-t-transparent rounded-full animate-spin mx-auto" />
-                <div className="text-xs font-semibold text-slate-700">
+              <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-12 text-center space-y-3 shadow-(--shadow-card) no-print">
+                <div className="w-8 h-8 border-3 border-brand-red border-t-transparent rounded-full animate-spin mx-auto" />
+                <div className="text-xs font-semibold text-ink-secondary">
                   Đang tải và tính toán dữ liệu giờ dạy từ Supabase...
                 </div>
               </div>

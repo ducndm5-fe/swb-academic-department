@@ -209,17 +209,19 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
 
   return (
     <div className="w-full max-w-7xl mx-auto space-y-5 no-print">
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <span className="p-1.5 rounded-lg bg-rose-100 text-rose-800">
-              <MinusCircle className="w-4 h-4 text-rose-600" />
-            </span>
-            <span>Deduct Report – Quản trị Giờ chính thức bị ẩn / trừ</span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Quản trị các ca dạy chính thức (official) từ thời khóa biểu đã bị ẩn hoặc loại khỏi biên bản thanh toán. Xóa dòng tương đương với việc khôi phục ca đó trở lại tính giờ chính thức.
-          </p>
+      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-4 sm:p-5 shadow-(--shadow-card) flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span className="p-2 rounded-[var(--radius-md)] bg-status-failed-bg text-status-failed border border-status-failed-border shrink-0 mt-0.5">
+            <MinusCircle className="w-4 h-4" />
+          </span>
+          <div>
+            <h2 className="text-base font-bold text-ink-primary">
+              Deduct Report · Quản trị Giờ chính thức bị trừ
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              Quản trị các ca dạy chính thức (official) đã bị ẩn hoặc loại khỏi biên bản thanh toán. Khôi phục dòng sẽ tính lại giờ chính thức.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -227,58 +229,58 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
             type="button"
             onClick={onRefresh}
             disabled={isLoading}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors border border-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="px-3 py-2 bg-surface hover:bg-surface-subtle text-ink-primary text-xs font-semibold rounded-[var(--radius-md)] transition-colors border border-border-hairline inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-(--shadow-card) whitespace-nowrap shrink-0"
             title="Làm mới danh sách ca bị trừ"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-ink-secondary ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 bg-brand-red hover:bg-brand-red-hover text-white text-xs font-semibold rounded-[var(--radius-md)] transition-colors shadow-(--shadow-card) inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            <span>Thêm ca trừ giờ</span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Deduction</span>
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="text-slate-500 font-medium">Tổng số ca bị trừ</div>
-          <div className="text-xl font-bold text-rose-700 mt-1 font-mono">
-            {totalRecords} ca
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-surface p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card)">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Số ca bị trừ</div>
+          <div className="text-2xl font-bold text-status-failed mt-1.5 font-mono tabular-nums tracking-tight">
+            {totalRecords}
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="text-slate-500 font-medium">Tổng giờ official bị trừ</div>
-          <div className="text-xl font-bold text-rose-600 mt-1 font-mono">
+        <div className="bg-surface p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card)">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Tổng giờ trừ</div>
+          <div className="text-2xl font-bold text-status-failed mt-1.5 font-mono tabular-nums tracking-tight">
             -{totalDeductedHours}h
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="text-slate-500 font-medium">Giảng viên có ca trừ</div>
-          <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
-            {uniqueLecturers} GV
+        <div className="bg-surface p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card)">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Giảng viên</div>
+          <div className="text-2xl font-bold text-ink-primary mt-1.5 font-mono tabular-nums tracking-tight">
+            {uniqueLecturers}
           </div>
         </div>
 
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="text-slate-500 font-medium">Số lớp học ảnh hưởng</div>
-          <div className="text-xl font-bold text-slate-900 mt-1 font-mono">
-            {uniqueClasses} lớp
+        <div className="bg-surface p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card)">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Lớp ảnh hưởng</div>
+          <div className="text-2xl font-bold text-ink-primary mt-1.5 font-mono tabular-nums tracking-tight">
+            {uniqueClasses}
           </div>
         </div>
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+      <div className="bg-surface p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div className="relative">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Tìm kiếm (GV, lớp, ghi chú)
             </label>
             <div className="relative">
@@ -287,20 +289,20 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Tìm tên, local_user, lớp..."
-                className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs"
+                className="w-full pl-8 pr-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface-subtle/60 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red text-xs transition-colors"
               />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-2.5" />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Lọc theo giảng viên
             </label>
             <select
               value={selectedLecturer}
               onChange={(e) => setSelectedLecturer(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs"
+              className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
             >
               <option value="all">Tất cả giảng viên ({lecturers.length})</option>
               {lecturers.map((l) => (
@@ -312,34 +314,34 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Từ ngày
             </label>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs"
+              className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] font-mono tabular-nums bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Đến ngày
             </label>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs"
+              className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] font-mono tabular-nums bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
             />
           </div>
         </div>
 
         {(searchTerm || selectedLecturer !== 'all' || fromDate || toDate) && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-            <span className="text-slate-500">
-              Hiển thị <strong>{filteredDeductions.length}</strong> / {totalRecords} ca bị trừ
+          <div className="flex items-center justify-between pt-2.5 border-t border-border-hairline text-xs">
+            <span className="text-ink-muted font-mono tabular-nums">
+              Hiển thị <strong>{filteredDeductions.length}</strong> / {totalRecords}
             </span>
             <button
               type="button"
@@ -349,25 +351,25 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                 setFromDate('');
                 setToDate('');
               }}
-              className="text-rose-600 hover:text-rose-800 font-semibold cursor-pointer flex items-center gap-1"
+              className="text-status-failed hover:bg-rose-100 bg-status-failed-bg border border-status-failed-border px-2.5 py-1 rounded-[var(--radius-sm)] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <X className="w-3.5 h-3.5" />
-              <span>Xóa bộ lọc</span>
+              <span>Clear</span>
             </button>
           </div>
         )}
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) overflow-hidden">
         {filteredDeductions.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 space-y-3">
-            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center">
-              <MinusCircle className="w-6 h-6" />
+          <div className="p-12 text-center text-ink-muted space-y-3">
+            <div className="w-11 h-11 rounded-[var(--radius-md)] bg-status-failed-bg border border-status-failed-border text-status-failed mx-auto flex items-center justify-center">
+              <MinusCircle className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-slate-800 text-sm">Chưa có ca dạy official nào bị trừ</p>
-              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                Khi người dùng bấm &quot;Xóa&quot; một ca dạy thời khóa biểu trong bảng chi tiết giảng viên, ca đó sẽ tự động xuất hiện tại đây và bị trừ khỏi giờ chính thức.
+              <p className="font-bold text-ink-primary text-sm">Chưa có ca dạy official nào bị trừ</p>
+              <p className="text-xs text-ink-muted mt-1 max-w-md mx-auto">
+                Khi người dùng ẩn một ca dạy thời khóa biểu trong bảng chi tiết giảng viên, ca đó sẽ tự động xuất hiện tại đây và bị trừ khỏi giờ chính thức.
               </p>
             </div>
             {(searchTerm || selectedLecturer !== 'all' || fromDate || toDate) && (
@@ -379,9 +381,9 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                   setFromDate('');
                   setToDate('');
                 }}
-                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold text-slate-700 cursor-pointer"
+                className="px-3.5 py-1.5 bg-surface hover:bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] text-xs font-semibold text-ink-primary cursor-pointer whitespace-nowrap shrink-0"
               >
-                Xóa bộ lọc tìm kiếm
+                Reset Filters
               </button>
             )}
           </div>
@@ -389,19 +391,19 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px]">
+                <tr className="bg-surface-subtle text-ink-secondary border-b border-border-hairline font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-3 text-center w-12">#</th>
                   <th className="py-3 px-3">Giảng viên</th>
                   <th className="py-3 px-3 text-center">Ngày dạy</th>
                   <th className="py-3 px-3 text-center">Lớp</th>
-                  <th className="py-3 px-3 text-center text-rose-700">Giờ official bị trừ</th>
-                  <th className="py-3 px-3">Lý do ẩn (note)</th>
+                  <th className="py-3 px-3 text-center text-status-failed">Giờ trừ</th>
+                  <th className="py-3 px-3">Lý do</th>
                   <th className="py-3 px-3 text-center">Ẩn lúc</th>
                   <th className="py-3 px-3">Người thao tác</th>
-                  <th className="py-3 px-3 text-center w-28">Thao tác</th>
+                  <th className="py-3 px-3 text-right w-24">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-medium">
+              <tbody className="divide-y divide-border-hairline font-medium">
                 {filteredDeductions.map((ded, idx) => {
                   const lec = lecturerMap.get(ded.lecturer_local_user.toLowerCase().trim());
                   const displayName = ded.lecturer_full_name || lec?.fullName || ded.lecturer_local_user;
@@ -409,62 +411,62 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                   return (
                     <tr
                       key={ded.id || `${ded.lecturer_local_user}_${ded.session_date}_${ded.class_name}`}
-                      className="hover:bg-slate-50/80 transition-colors"
+                      className="hover:bg-surface-subtle/60 transition-colors"
                     >
-                      <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">
+                      <td className="py-2.5 px-3 text-center text-ink-muted font-mono tabular-nums text-[11px]">
                         {idx + 1}
                       </td>
 
                       <td className="py-2.5 px-3">
-                        <div className="font-bold text-slate-900">{displayName}</div>
-                        <div className="text-[11px] font-mono text-slate-500">
+                        <div className="font-bold text-ink-primary">{displayName}</div>
+                        <div className="text-[11px] font-mono text-ink-muted">
                           {ded.lecturer_local_user}
                         </div>
                       </td>
 
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap font-semibold text-slate-800">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap font-semibold font-mono tabular-nums text-ink-primary">
                         {formatDisplayDateVN(ded.session_date)}
                       </td>
 
                       <td className="py-2.5 px-3 text-center">
-                        <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800 text-[11px]">
+                        <span className="inline-block px-2 py-0.5 rounded-[var(--radius-sm)] bg-surface-subtle border border-border-hairline font-mono font-bold text-ink-primary text-[11px]">
                           {ded.class_name}
                         </span>
                       </td>
 
                       <td className="py-2.5 px-3 text-center">
-                        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold font-mono text-xs border border-rose-200">
+                        <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[var(--radius-sm)] bg-status-failed-bg text-status-failed font-bold font-mono tabular-nums text-xs border border-status-failed-border">
                           -{ded.official_hours}h
                         </span>
                       </td>
 
-                      <td className="py-2.5 px-3 max-w-xs text-slate-700 break-words">
+                      <td className="py-2.5 px-3 max-w-xs text-ink-secondary break-words">
                         {ded.note ? (
                           <span>{ded.note}</span>
                         ) : (
-                          <span className="text-slate-400 italic">Không có lý do</span>
+                          <span className="text-ink-muted italic">–</span>
                         )}
                       </td>
 
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap font-mono text-[11px] text-slate-500">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap font-mono tabular-nums text-[11px] text-ink-muted">
                         {formatTimestamp(ded.updated_at)}
                       </td>
 
-                      <td className="py-2.5 px-3 text-slate-600 text-[11px] truncate max-w-[150px]">
+                      <td className="py-2.5 px-3 text-ink-secondary text-[11px] truncate max-w-[150px]">
                         {ded.updated_by_email ? (
                           <span title={ded.updated_by_email}>{ded.updated_by_email}</span>
                         ) : (
-                          <span className="text-slate-400">Hệ thống</span>
+                          <span className="text-ink-muted">Hệ thống</span>
                         )}
                       </td>
 
-                      <td className="py-2.5 px-3 text-center">
-                        <div className="flex items-center justify-center gap-1">
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(ded)}
-                            className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                            title="Sửa lý do / ghi chú"
+                            className="p-1.5 text-ink-muted hover:text-brand-navy hover:bg-status-studying-bg rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+                            title="Edit"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -472,8 +474,8 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                           <button
                             type="button"
                             onClick={() => setDeleteConfirmDed(ded)}
-                            className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                            title="Khôi phục ca này (xóa khỏi Deduct Report và đưa lại vào giờ chính thức)"
+                            className="p-1.5 text-ink-muted hover:text-status-completed hover:bg-status-completed-bg rounded-[var(--radius-sm)] transition-colors cursor-pointer"
+                            title="Restore"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                           </button>
@@ -489,21 +491,21 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fadeIn">
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            className="bg-surface rounded-[var(--radius-xl)] shadow-(--shadow-overlay) border border-border-hairline w-full max-w-md overflow-hidden animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-4 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+            <div className="px-5 py-4 border-b border-status-failed-border bg-status-failed-bg flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-[var(--radius-md)] bg-rose-100 text-status-failed flex items-center justify-center">
                   <MinusCircle className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-ink-primary">
                     {editingDed ? 'Sửa lý do trừ giờ' : 'Thêm ca trừ giờ thủ công'}
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-secondary mt-0.5">
                     {editingDed
                       ? 'Cập nhật lý do hoặc số giờ official bị trừ'
                       : 'Đăng ký trừ giờ official cho giảng viên'}
@@ -513,7 +515,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="p-1.5 text-ink-muted hover:text-ink-primary hover:bg-surface rounded-[var(--radius-md)] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -521,18 +523,18 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
 
             <form onSubmit={handleSubmitForm} className="p-5 space-y-4 text-xs">
               {modalError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2">
+                <div className="p-3 rounded-[var(--radius-md)] bg-status-failed-bg border border-status-failed-border text-status-failed flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{modalError}</span>
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Giảng viên <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-semibold text-ink-primary mb-1">
+                  Giảng viên <span className="text-brand-red">*</span>
                 </label>
                 {editingDed ? (
-                  <div className="px-3 py-2 bg-slate-100 rounded-lg border border-slate-200 font-semibold text-slate-800">
+                  <div className="px-3 py-2 bg-surface-subtle rounded-[var(--radius-md)] border border-border-hairline font-semibold text-ink-primary">
                     {editingDed.lecturer_full_name || editingDed.lecturer_local_user} ({editingDed.lecturer_local_user})
                   </div>
                 ) : (
@@ -540,7 +542,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                     value={formLecturer}
                     onChange={(e) => setFormLecturer(e.target.value)}
                     required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs"
+                    className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
                   >
                     {lecturers.map((l) => (
                       <option key={l.localUser} value={l.localUser}>
@@ -552,8 +554,8 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Ngày dạy ca bị trừ <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-semibold text-ink-primary mb-1">
+                  Ngày dạy ca bị trừ <span className="text-brand-red">*</span>
                 </label>
                 <input
                   type="date"
@@ -561,13 +563,13 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                   onChange={(e) => setFormDate(e.target.value)}
                   disabled={Boolean(editingDed)}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs disabled:bg-slate-100"
+                  className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] font-mono tabular-nums bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs disabled:bg-surface-subtle"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Mã lớp học <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-semibold text-ink-primary mb-1">
+                  Mã lớp học <span className="text-brand-red">*</span>
                 </label>
                 <input
                   type="text"
@@ -576,13 +578,13 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                   disabled={Boolean(editingDed)}
                   placeholder="Ví dụ: COS10009, SWE20001..."
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs disabled:bg-slate-100"
+                  className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs disabled:bg-surface-subtle"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Số giờ official bị trừ (hours) <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-semibold text-ink-primary mb-1">
+                  Số giờ official bị trừ (hours) <span className="text-brand-red">*</span>
                 </label>
                 <input
                   type="number"
@@ -592,13 +594,13 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                   value={formHours}
                   onChange={(e) => setFormHours(parseFloat(e.target.value) || 0)}
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs font-mono font-bold"
+                  className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs font-mono tabular-nums font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Lý do ẩn / trừ giờ <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-semibold text-ink-primary mb-1">
+                  Lý do ẩn / trừ giờ <span className="text-brand-red">*</span>
                 </label>
                 <textarea
                   rows={2}
@@ -606,30 +608,30 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                   onChange={(e) => setFormNote(e.target.value)}
                   placeholder="Ví dụ: Giảng viên nghỉ phép, dồn ca, đổi GV..."
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-rose-500 text-xs resize-none"
+                  className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs resize-none"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              <div className="pt-3 border-t border-border-hairline flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 font-semibold cursor-pointer"
+                  className="px-4 py-2 border border-border-hairline bg-surface hover:bg-surface-subtle rounded-[var(--radius-md)] text-ink-secondary hover:text-ink-primary font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Hủy
+                  Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-lg font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 bg-brand-red hover:bg-brand-red-hover text-white rounded-[var(--radius-md)] font-semibold cursor-pointer transition-colors shadow-(--shadow-card) disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   {isSubmitting ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
+                      <span>Saving...</span>
                     </>
                   ) : (
-                    <span>{editingDed ? 'Lưu thay đổi' : 'Tạo ca trừ giờ'}</span>
+                    <span>{editingDed ? 'Save' : 'Create'}</span>
                   )}
                 </button>
               </div>
@@ -639,21 +641,21 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
       )}
 
       {deleteConfirmDed && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fadeIn">
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden"
+            className="bg-surface rounded-[var(--radius-xl)] shadow-(--shadow-overlay) border border-border-hairline w-full max-w-md overflow-hidden animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-4 border-b border-emerald-100 bg-emerald-50/70 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
-                  <RotateCcw className="w-4 h-4 text-emerald-700" />
+            <div className="px-5 py-4 border-b border-status-completed-border bg-status-completed-bg flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-[var(--radius-md)] bg-emerald-100 text-status-completed flex items-center justify-center">
+                  <RotateCcw className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-ink-primary">
                     Khôi phục ca dạy official
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-ink-secondary mt-0.5">
                     Đưa ca dạy trở lại tính giờ chính thức trong biên bản
                   </p>
                 </div>
@@ -661,72 +663,72 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
               <button
                 type="button"
                 onClick={() => setDeleteConfirmDed(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="p-1.5 text-ink-muted hover:text-ink-primary hover:bg-surface rounded-[var(--radius-md)] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 space-y-3.5 text-xs">
-              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 font-medium text-slate-800">
+              <div className="bg-surface-subtle rounded-[var(--radius-md)] p-3.5 border border-border-hairline space-y-1.5 font-medium text-ink-primary">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Giảng viên:</span>
-                  <span className="font-bold text-slate-900">
+                  <span className="text-ink-muted">Giảng viên:</span>
+                  <span className="font-bold text-ink-primary">
                     {deleteConfirmDed.lecturer_full_name || deleteConfirmDed.lecturer_local_user} ({deleteConfirmDed.lecturer_local_user})
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Ngày dạy:</span>
-                  <span className="font-semibold">{formatDisplayDateVN(deleteConfirmDed.session_date)}</span>
+                  <span className="text-ink-muted">Ngày dạy:</span>
+                  <span className="font-semibold font-mono tabular-nums">{formatDisplayDateVN(deleteConfirmDed.session_date)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Lớp học:</span>
-                  <span className="font-semibold">{deleteConfirmDed.class_name}</span>
+                  <span className="text-ink-muted">Lớp học:</span>
+                  <span className="font-semibold font-mono">{deleteConfirmDed.class_name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Số giờ sẽ khôi phục:</span>
-                  <span className="font-bold text-emerald-700 font-mono">
+                  <span className="text-ink-muted">Số giờ sẽ khôi phục:</span>
+                  <span className="font-bold text-status-completed font-mono tabular-nums">
                     +{deleteConfirmDed.official_hours}h Chính thức
                   </span>
                 </div>
                 {deleteConfirmDed.note && (
-                  <div className="pt-1.5 border-t border-slate-200 text-slate-600">
-                    <span className="text-slate-500">Lý do đã ẩn:</span> {deleteConfirmDed.note}
+                  <div className="pt-1.5 border-t border-border-hairline text-ink-secondary">
+                    <span className="text-ink-muted">Lý do đã ẩn:</span> {deleteConfirmDed.note}
                   </div>
                 )}
               </div>
 
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-950 flex items-start gap-2 leading-relaxed text-[11.5px]">
-                <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="p-3 bg-status-completed-bg border border-status-completed-border rounded-[var(--radius-md)] text-emerald-950 flex items-start gap-2 leading-relaxed text-[11.5px]">
+                <Info className="w-4 h-4 text-status-completed shrink-0 mt-0.5" />
                 <span>
                   Thao tác này sẽ xóa bản ghi khỏi bảng <strong>teaching_deductions</strong>. Ca dạy này sẽ xuất hiện trở lại và được tính vào tổng giờ chính thức của giảng viên trên mọi biên bản.
                 </span>
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 text-xs">
+            <div className="px-5 py-3.5 border-t border-border-hairline bg-surface-subtle/60 flex items-center justify-end gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmDed(null)}
-                className="px-4 py-2 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-100 font-semibold cursor-pointer"
+                className="px-4 py-2 bg-surface border border-border-hairline rounded-[var(--radius-md)] text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
-                Hủy
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={isSubmitting}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-[var(--radius-md)] font-semibold cursor-pointer transition-colors shadow-(--shadow-card) inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 {isSubmitting ? (
                   <>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang khôi phục...</span>
+                    <span>Restoring...</span>
                   </>
                 ) : (
                   <>
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Xác nhận khôi phục</span>
+                    <span>Restore</span>
                   </>
                 )}
               </button>
