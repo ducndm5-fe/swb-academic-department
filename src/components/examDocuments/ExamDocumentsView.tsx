@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
   FileCheck2,
-  Printer,
   RefreshCw,
   RotateCcw,
   Server,
@@ -208,30 +207,36 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
               <FileCheck2 className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-[15px] font-bold text-ink-primary tracking-tight">
                   Exam Documents
                 </h1>
                 {saveIndicator && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-status-completed bg-status-completed-bg border border-status-completed-border px-2 py-0.5 rounded-full font-semibold">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-status-completed font-semibold">
                     <Check className="w-3 h-3" />
                     <span>Saved</span>
                   </span>
                 )}
               </div>
-              <p className="text-xs text-ink-secondary truncate">
-                Official A4 exam attendance, check-in, handover, and incident kit · Shared Pathway Supabase data
-              </p>
+              <div className="flex items-center gap-1.5 text-xs text-ink-secondary truncate tabular-nums">
+                <span>6 A4 templates</span>
+                <span aria-hidden="true">·</span>
+                <span>{selectedTermLabel}</span>
+                <span aria-hidden="true">·</span>
+                <span>{courses.length} classes</span>
+                <span aria-hidden="true">·</span>
+                <span>{students.length} students</span>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <select
               aria-label="Select term for Exam Documents"
               value={selectedTermKey}
               onChange={(e) => handleTermChange(e.target.value)}
               disabled={syncState === 'loading'}
-              className="px-3 py-1.5 text-xs font-semibold border border-border-hairline rounded-[var(--radius-md)] bg-surface text-ink-primary outline-none focus:border-brand-navy"
+              className="h-8 px-2.5 text-xs font-semibold border border-border-hairline rounded-[var(--radius-sm)] bg-surface text-ink-primary outline-none focus:border-brand-navy"
             >
               <option value="ALL">All terms</option>
               {availableTerms.map((t) => (
@@ -246,7 +251,7 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
               size="sm"
               onClick={handleRefreshSync}
               disabled={syncState === 'loading'}
-              className="whitespace-nowrap"
+              className="whitespace-nowrap shrink-0 h-8"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${syncState === 'loading' ? 'animate-spin' : ''}`}
@@ -259,22 +264,10 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={onOpenSupabaseHub}
-                className="whitespace-nowrap"
+                className="whitespace-nowrap shrink-0 h-8"
               >
                 <Server className="w-3.5 h-3.5" />
-                <span>Supabase hub</span>
-              </Button>
-            )}
-
-            {hasGenerated && (
-              <Button
-                variant="navy"
-                size="sm"
-                onClick={() => printAllDocuments()}
-                className="whitespace-nowrap"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print All Documents</span>
+                <span>Data Hub</span>
               </Button>
             )}
 
@@ -283,7 +276,7 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
               size="sm"
               onClick={() => setIsResetConfirmOpen(true)}
               title="Reset form data to defaults"
-              className="whitespace-nowrap"
+              className="whitespace-nowrap shrink-0 h-8"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -317,8 +310,8 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
       <ModalShell
         isOpen={isResetConfirmOpen}
         onClose={() => setIsResetConfirmOpen(false)}
-        title="Reset form data to defaults?"
-        subtitle="All current exam details, class, room selection, and student list will be restored to default values."
+        title="Reset form to defaults?"
+        subtitle="Current exam inputs, room selection, and roster will be restored to defaults."
         icon={<RotateCcw className="w-4 h-4 text-status-warning" />}
         maxWidthClass="max-w-md"
         footer={
@@ -327,13 +320,13 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="md" onClick={confirmReset}>
-              Reset to Default
+              Reset
             </Button>
           </>
         }
       >
         <p className="text-xs text-ink-secondary leading-relaxed">
-          This only resets the local form inputs in Exam Documents. Your shared Supabase records will not be changed.
+          This only resets the local form inputs in Exam Documents. Shared Supabase records are untouched.
         </p>
       </ModalShell>
     </div>
