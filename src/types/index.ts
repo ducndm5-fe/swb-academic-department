@@ -101,6 +101,60 @@ export interface CourseInfo {
   sourceType?: 'off_sequence' | 'sequence' | 'standard' | string;
 }
 
+export type MinorUnitStatus = 'Active' | 'Phasing out' | 'Replacement' | string;
+
+export interface MinorUnitRow {
+  minor_code: string;         // e.g. MN-DIGMKT, MN-MKT10, MN-INBS2, MN-MMDESV, MN-LSCM
+  minor_name: string;         // e.g. Digital Marketing Minor
+  unit_code: string;          // e.g. MKT20033
+  unit_name: string;          // e.g. Marketing Research and Insights
+  role: string;               // Required | BUS-required alternative | Alternative | ...
+  cps: number;                // 12.5
+  requisites: string;         // None or (P) ...
+  status: MinorUnitStatus;    // Active | Phasing out | Replacement
+  path_bus: boolean;          // Yes / No
+  path_non_bus: boolean;      // Yes / No
+  note: string;
+}
+
+export interface MinorSlotDefinition {
+  slotIndex: number;
+  primaryCode: string;        // Active or Replacement unit code
+  legacyCodes: string[];      // Phasing out unit code(s) mapped to this slot
+  acceptedCodes: string[];    // [primaryCode, ...legacyCodes]
+  primaryRow: MinorUnitRow;
+  legacyRows: MinorUnitRow[];
+  role: string;
+  isBusRequiredAlternative: boolean;
+  isGenericAlternative: boolean;
+}
+
+export interface MinorCourseItem {
+  stt: number;
+  code: string;
+  name: string;
+  cps: number;
+  requisites: string;
+  role: string;
+  status: MinorUnitStatus;
+  pathBus: boolean;
+  pathNonBus: boolean;
+  note: string;
+  outsideArrangement: string;
+  replacesCode?: string;
+  replacedByCode?: string;
+}
+
+export interface RecognizedMinorDefinition {
+  code: string;
+  name: string;
+  label: string;
+  title: string;
+  rows: MinorUnitRow[];
+  courses: MinorCourseItem[];
+  slots: MinorSlotDefinition[];
+}
+
 export interface TermSequence {
   termIndex: number;          // 1 to 9
   termName: string;           // e.g. 'Sep-24', 'Jan-25', 'May-25'
@@ -207,6 +261,8 @@ export interface DatasetState {
   exemptions: ExemptionEntry[];
   exemptionsByStudent: Map<string, ExemptionEntry[]>; // keyed by student_code (uppercase)
   currentTermInfo?: CurrentTermInfo;
+  minorRows?: MinorUnitRow[];
+  minorsCatalog?: RecognizedMinorDefinition[];
 }
 
 export type ActiveTab = 'landing' | 'pathway' | 'student_list' | 'ne_plan' | 'transcript' | 'catalog' | 'failed' | 'planning' | 'reschedule' | 'class_arrangement' | 'exam_documents' | 'lecturer_report';

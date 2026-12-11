@@ -12,6 +12,7 @@ import {
   TermSequence,
   CurrentTermInfo,
   ExemptionEntry,
+  MinorUnitRow,
 } from '../types';
 import { normalizeTermToIntakeCode } from './mappingRules';
 import { isGCOrVOVCourse } from './studentProfile';
@@ -470,3 +471,104 @@ export function parseExcelExemptions(rows: any[][]): ExemptionEntry[] {
 
   return exemptions;
 }
+
+/**
+ * Parses Minor sheet (flat table) from course_sequence_mapping.xlsx
+ * Headers: minor_code, minor_name, unit_code, unit_name, role, cps, requisites, status, path_bus, path_non_bus, note
+ * Ignores blank rows and footer LEGEND / PATH SUMMARY blocks.
+ */
+export function parseExcelMinorSheet(rows: any[][]): MinorUnitRow[] {
+  if (!rows || rows.length < 2) return [];
+
+  const headers = (rows[0] || []).map((h: any) =>
+    String(h || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '_')
+  );
+
+  const findColIdx = (candidates: string[], fallbackIdx: number): number => {
+    for (const c of candidates) {
+      const idx = headers.indexOf(c);
+      if (idx >= 0) return idx;
+    }
+    return fallbackIdx;
+  };
+
+  const idxMinorCode = findColIdx(['minor_code', 'minor'], 0);
+  const idxMinorName = findColIdx(['minor_name'], 1);
+  const idxUnitCode = findColIdx(['unit_code', 'code', 'subject_code'], 2);
+  const idxUnitName = findColIdx(['unit_name', 'name', 'subject_name'], 3);
+  const idxRole = findColIdx(['role'], 4);
+  const idxCps = findColIdx(['cps', 'credit_points', 'credits'], 5);
+  const idxRequisites = findColIdx(['requisites', 'prerequisite', 'prerequisites'], 6);
+  const idxStatus = findColIdx(['status'], 7);
+  const idxPathBus = findColIdx(['path_bus', 'bus'], 8);
+  const idxPathNonBus = findColIdx(['path_non_bus', 'non_bus'], 9);
+  const idxNote = findColIdx(['note', 'notes'], 10);
+
+  const getCellStr = (row: any[], idx: number): string => {
+    if (idx < 0 || idx >= row.length) return '';
+    return String(row[idx] ?? '').trim();
+  };
+
+  const parseBool = (raw: string): boolean => {
+    const s = raw.trim().toLowerCase();
+    return s === 'yes' || s === 'y' || s === 'true' || s === '1' || s === 'x';
+  };
+
+  const result: MinorUnitRow[] = [];
+
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length === 0) continue;
+
+    const rawMinorCode = getCellStr(row, idxMinorCode);
+    const rawUnitCode = getCellStr(row, idxUnitCode);
+
+    if (!rawMinorCode || !rawUnitCode) continue;
+
+    const minorUpper = rawMinorCode.toUpperCase();
+    const unitUpper = rawUnitCode.toUpperCase();
+
+    // Skip repeated headers, PATH SUMMARY, LEGEND, or descriptive note rows
+    if (
+      minorUpper === 'MINOR_CODE' ||
+      unitUpper === 'UNIT_CODE' ||
+      minorUpper.startsWith('PATH SUMMARY') ||
+      minorUpper.startsWith('LEGEND') ||
+      !/^[A-Z]{2,6}\d{3,6}[A-Z0-9]*$/i.test(unitUpper)
+    ) {
+      continue;
+    }
+
+    const cpsRaw = idxCps >= 0 && idxCps < row.length ? row[idxCps] : '';
+    const isGcOrVov = isGCOrVOVCourse(unitUpper, '', getCellStr(row, idxUnitName));
+    const parsedCps =
+      typeof cpsRaw === 'number'
+        ? cpsRaw
+        : parseFloat(String(cpsRaw ?? '').trim());
+    const cps = isGcOrVov ? 0 : !isNaN(parsedCps) && parsedCps > 0 ? parsedCps : 12.5;
+
+    const rawReq = getCellStr(row, idxRequisites);
+    const requisites =
+      !rawReq || rawReq.toUpperCase() === '#N/A' ? '' : rawReq;
+
+    result.push({
+      minor_code: minorUpper,
+      minor_name: getCellStr(row, idxMinorName) || minorUpper,
+      unit_code: unitUpper,
+      unit_name: getCellStr(row, idxUnitName) || unitUpper,
+      role: getCellStr(row, idxRole) || 'Required',
+      cps,
+      requisites,
+      status: getCellStr(row, idxStatus) || 'Active',
+      path_bus: parseBool(getCellStr(row, idxPathBus)),
+      path_non_bus: parseBool(getCellStr(row, idxPathNonBus)),
+      note: getCellStr(row, idxNote),
+    });
+  }
+
+  return result;
+}
+

@@ -18,9 +18,11 @@ import {
   DatasetState,
   CurrentTermInfo,
   ExemptionEntry,
+  MinorUnitRow,
+  RecognizedMinorDefinition,
 } from '../types';
 import { normalizeTermToIntakeCode } from './mappingRules';
-import { ensureDcoCoursesInCatalog } from './minorRules';
+import { setRuntimeMinorsCatalog, syncMinorCoursesIntoCatalog } from './minorRules';
 import { syncAddedCoursesIntoCatalog, getLocalCache } from './addedCoursesService';
 
 export const SAMPLE_EXCEL_SEQ_PATH = '/assets/sample/course_sequence_mapping.xlsx';
@@ -35,6 +37,7 @@ import {
   parseExcelAcademicTranscript,
   enrichStudentsWithExcelInfo,
   parseExcelExemptions,
+  parseExcelMinorSheet,
 } from './excelParsers';
 
 /**
@@ -81,6 +84,21 @@ export function buildDatasetFromWorkbooks(
         loadedSheets.push(`Lộ trình ${parsed.sheetCode} (${Object.keys(parsed.intakes).length} intakes)`);
       }
     }
+  }
+
+  // Parse Minor sheet (optional flat table)
+  let minorRows: MinorUnitRow[] = [];
+  let minorsCatalog: RecognizedMinorDefinition[] = [];
+  const minorSheetName = wbSeq.SheetNames.find(
+    (n) => n.trim().toLowerCase() === 'minor' || n.toLowerCase().includes('minor')
+  );
+  if (minorSheetName) {
+    const rows = XLSX.utils.sheet_to_json(wbSeq.Sheets[minorSheetName], { header: 1, defval: '' }) as any[][];
+    minorRows = parseExcelMinorSheet(rows);
+    minorsCatalog = setRuntimeMinorsCatalog(minorRows);
+    loadedSheets.push(`Minor (${minorsCatalog.length} minors, ${minorRows.length} dòng)`);
+  } else {
+    setRuntimeMinorsCatalog([]);
   }
 
   // 2. Process File 2 — Tong_Hop_Lop_....xlsx
@@ -233,8 +251,8 @@ export function buildDatasetFromWorkbooks(
     exemptionsByStudent.get(code)!.push(ex);
   }
 
-  // Ensure DCO courses for MN-MMDESV are registered in runtime catalog
-  ensureDcoCoursesInCatalog(courseCatalog);
+  // Register off-sequence Minor courses from parsed Minor sheet into runtime catalog
+  syncMinorCoursesIntoCatalog(courseCatalog, minorRows);
   syncAddedCoursesIntoCatalog(courseCatalog, getLocalCache());
 
   return {
@@ -258,6 +276,8 @@ export function buildDatasetFromWorkbooks(
     exemptions,
     exemptionsByStudent,
     currentTermInfo,
+    minorRows,
+    minorsCatalog,
   };
 }
 
@@ -306,6 +326,8 @@ export async function loadDefaultExcelDataset(): Promise<DatasetState> {
       exemptions: [],
       exemptionsByStudent: new Map(),
       currentTermInfo: parseCurrentTermFromFileName('Tong_Hop_Lop_Fall_2026.xlsx'),
+      minorRows: [],
+      minorsCatalog: [],
     };
   }
 }

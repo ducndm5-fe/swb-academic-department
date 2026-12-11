@@ -20,6 +20,7 @@ import {
   StudentTranscriptProfile,
   CourseInfo,
   SheetMapping,
+  RecognizedMinorDefinition,
 } from '../types';
 import { formatSemester } from '../utils/formatSemester';
 import {
@@ -44,6 +45,7 @@ interface CourseDetailDrawerProps {
   sequenceSheets?: Map<string, SheetMapping>;
   students?: Student[];
   sheetCode?: string | null;
+  minorsCatalog?: RecognizedMinorDefinition[];
   isOjtEnabled?: boolean;
   onToggleOjt?: (enabled?: boolean) => void;
   onClose: () => void;
@@ -59,6 +61,7 @@ export const CourseDetailDrawer: React.FC<CourseDetailDrawerProps> = ({
   sequenceSheets,
   students = [],
   sheetCode,
+  minorsCatalog,
   isOjtEnabled,
   onToggleOjt,
   onClose,
@@ -164,6 +167,7 @@ export const CourseDetailDrawer: React.FC<CourseDetailDrawerProps> = ({
       {
         allowCrossMajor,
         searchQuery: electiveSearch,
+        minorsCatalog,
       }
     );
   }, [
@@ -174,6 +178,7 @@ export const CourseDetailDrawer: React.FC<CourseDetailDrawerProps> = ({
     courseCatalog,
     students,
     sheetCode,
+    minorsCatalog,
     allowCrossMajor,
     electiveSearch,
   ]);

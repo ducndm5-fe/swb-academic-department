@@ -68,7 +68,7 @@ const STANDARD_BORDER: Partial<ExcelJS.Borders> = {
 };
 
 const MAX_EXCEL_COLUMNS = 16384;
-const FIXED_LEFT_COLS_COUNT = 8;
+const FIXED_LEFT_COLS_COUNT = 9;
 
 interface MatrixIntakeGroup {
   intakeLabel: string;
@@ -526,7 +526,7 @@ export function buildCoursePlanningExcelWorkbook(
   wsMatrix.views = [
     {
       state: 'frozen',
-      xSplit: 3,
+      xSplit: 4,
       ySplit: 5,
       showGridLines: true,
     },
@@ -535,7 +535,8 @@ export function buildCoursePlanningExcelWorkbook(
   // Configure left fixed column widths
   const fixedLeftConfigs: Array<{ header: string; width: number }> = [
     { header: 'No.', width: 6 },
-    { header: 'Student ID', width: 13 },
+    { header: 'Student ID (VN)', width: 15 },
+    { header: 'Student ID (AU)', width: 15 },
     { header: 'Full Name', width: 24 },
     { header: 'Status', width: 16 },
     { header: 'Major', width: 22 },
@@ -780,8 +781,8 @@ export function buildCoursePlanningExcelWorkbook(
     majorRow.outlineLevel = 0;
     majorRow.height = 20;
 
-    // Merge A..C inside frozen left pane so label stays visible while scrolling horizontally
-    wsMatrix.mergeCells(majorRow.number, 1, majorRow.number, 3);
+    // Merge A..D inside frozen left pane so label stays visible while scrolling horizontally
+    wsMatrix.mergeCells(majorRow.number, 1, majorRow.number, 4);
     const majorLabelCell = majorRow.getCell(1);
     majorLabelCell.value = majorGroup.majorHeaderText;
     majorLabelCell.alignment = { horizontal: 'left', vertical: 'middle' };
@@ -810,15 +811,15 @@ export function buildCoursePlanningExcelWorkbook(
       };
     }
 
-    // Col 6 (CPS): blank in group rows
-    majorRow.getCell(6).value = '';
-    majorRow.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
-
-    // Col 7 (Tổng môn YES) & Col 8 (Trong đó Học lại)
-    majorRow.getCell(7).value = majorGroup.totalYesSum;
+    // Col 7 (CPS): blank in group rows
+    majorRow.getCell(7).value = '';
     majorRow.getCell(7).alignment = { horizontal: 'center', vertical: 'middle' };
-    majorRow.getCell(8).value = majorGroup.retakeYesSum;
+
+    // Col 8 (Tổng môn YES) & Col 9 (Trong đó Học lại)
+    majorRow.getCell(8).value = majorGroup.totalYesSum;
     majorRow.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
+    majorRow.getCell(9).value = majorGroup.retakeYesSum;
+    majorRow.getCell(9).alignment = { horizontal: 'center', vertical: 'middle' };
 
     // Course subtotals (YES count only; 0 left blank)
     sortedColumns.forEach((col, idx) => {
@@ -847,7 +848,7 @@ export function buildCoursePlanningExcelWorkbook(
       intakeRow.outlineLevel = 1;
       intakeRow.height = 19;
 
-      wsMatrix.mergeCells(intakeRow.number, 1, intakeRow.number, 3);
+      wsMatrix.mergeCells(intakeRow.number, 1, intakeRow.number, 4);
       const intakeLabelCell = intakeRow.getCell(1);
       intakeLabelCell.value = `${intakeGroup.intakeLabel} (${intakeGroup.rows.length} students)`;
       intakeLabelCell.alignment = {
@@ -880,14 +881,14 @@ export function buildCoursePlanningExcelWorkbook(
         };
       }
 
-      intakeRow.getCell(6).value = '';
-      intakeRow.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
-
-      intakeRow.getCell(7).value = intakeGroup.totalYesSum;
+      intakeRow.getCell(7).value = '';
       intakeRow.getCell(7).alignment = { horizontal: 'center', vertical: 'middle' };
 
-      intakeRow.getCell(8).value = intakeGroup.retakeYesSum;
+      intakeRow.getCell(8).value = intakeGroup.totalYesSum;
       intakeRow.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      intakeRow.getCell(9).value = intakeGroup.retakeYesSum;
+      intakeRow.getCell(9).alignment = { horizontal: 'center', vertical: 'middle' };
 
       sortedColumns.forEach((col, idx) => {
         const colIdx = FIXED_LEFT_COLS_COUNT + 1 + idx;
@@ -922,6 +923,7 @@ export function buildCoursePlanningExcelWorkbook(
         const leftValues: Array<string | number> = [
           runningStt++,
           r.student.student_code,
+          r.student.student_code_au || '',
           r.student.full_name,
           getStatusLabel(r.student.status),
           r.student.major_intake || r.student.course_intake || '',
@@ -937,12 +939,12 @@ export function buildCoursePlanningExcelWorkbook(
           cell.font = {
             name: 'Arial',
             size: 9,
-            bold: colIdx === 2 || colIdx === 7,
+            bold: colIdx === 2 || colIdx === 8,
             color: { argb: 'FF111827' },
           };
           cell.alignment = {
             horizontal:
-              colIdx === 1 || colIdx === 6 || colIdx === 7 || colIdx === 8
+              colIdx === 1 || colIdx === 7 || colIdx === 8 || colIdx === 9
                 ? 'center'
                 : 'left',
             vertical: 'middle',
@@ -995,11 +997,11 @@ export function buildCoursePlanningExcelWorkbook(
   const summaryYesRow = wsMatrix.getRow(currentRowNum++);
   summaryYesRow.outlineLevel = 0;
   summaryYesRow.height = 20;
-  wsMatrix.mergeCells(summaryYesRow.number, 1, summaryYesRow.number, 3);
+  wsMatrix.mergeCells(summaryYesRow.number, 1, summaryYesRow.number, 4);
   summaryYesRow.getCell(1).value = 'TOTAL (Mandatory / Path)';
-  summaryYesRow.getCell(5).value = 'Total Mandatory Eligible (YES):';
-  summaryYesRow.getCell(7).value = grandTotalYes;
-  summaryYesRow.getCell(8).value = grandTotalRetake;
+  summaryYesRow.getCell(6).value = 'Total Mandatory Eligible (YES):';
+  summaryYesRow.getCell(8).value = grandTotalYes;
+  summaryYesRow.getCell(9).value = grandTotalRetake;
 
   for (let c = 1; c <= FIXED_LEFT_COLS_COUNT; c++) {
     const cell = summaryYesRow.getCell(c);
@@ -1010,7 +1012,7 @@ export function buildCoursePlanningExcelWorkbook(
       fgColor: { argb: 'FFF2F2F2' },
     };
     cell.alignment = {
-      horizontal: c === 1 || c === 5 ? 'left' : 'center',
+      horizontal: c === 1 || c === 6 ? 'left' : 'center',
       vertical: 'middle',
     };
     cell.border = {
@@ -1050,11 +1052,11 @@ export function buildCoursePlanningExcelWorkbook(
     summaryElectiveRow.number,
     1,
     summaryElectiveRow.number,
-    3
+    4
   );
   summaryElectiveRow.getCell(1).value = 'TOTAL (Elective)';
-  summaryElectiveRow.getCell(5).value = 'Total Elective Eligible:';
-  summaryElectiveRow.getCell(7).value = grandTotalElective;
+  summaryElectiveRow.getCell(6).value = 'Total Elective Eligible:';
+  summaryElectiveRow.getCell(8).value = grandTotalElective;
 
   for (let c = 1; c <= FIXED_LEFT_COLS_COUNT; c++) {
     const cell = summaryElectiveRow.getCell(c);
@@ -1065,7 +1067,7 @@ export function buildCoursePlanningExcelWorkbook(
       fgColor: { argb: 'FFF2F2F2' },
     };
     cell.alignment = {
-      horizontal: c === 1 || c === 5 ? 'left' : 'center',
+      horizontal: c === 1 || c === 6 ? 'left' : 'center',
       vertical: 'middle',
     };
     cell.border = {

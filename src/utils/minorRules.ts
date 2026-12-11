@@ -1,22 +1,9 @@
 /**
  * Academic Minor Definition & Eligibility Evaluation Engine
  * Swinburne Vietnam (Da Nang)
- * 
- * Rules:
- * 1. Available to all majors (CS, BUS, MCMN...).
- * 2. Minors catalog:
- *    - MN-DIGMKT: Digital Marketing Minor (5 courses)
- *    - MN-INBS2: International Business Minor (4 courses)
- *    - MN-MKT10: Marketing Minor (5 courses)
- * 3. Prerequisites:
- *    - Studying = assume Pass for prerequisite evaluation.
- *    - CPS = CORE + MAJOR + ELECTIVE (Pass/Transfer).
- *    - Priority: Subj. List first; fallback to fixed requisites table.
- * 4. Scheduling:
- *    - Greedy chronological assignment into future/current free elective slots (term >= current term).
- *    - Course must be offered in that term on at least one sequence sheet with Intake <= Intake_latest.
- *    - Maximum 1 course per free elective slot in each term.
- *    - Internal dependencies respected (prereq before advanced course).
+ *
+ * Driven dynamically by the `Minor` sheet in course_sequence_mapping.xlsx
+ * (no hardcoded minor unit lists or BUS/Non-BUS exceptions).
  */
 
 import {
@@ -26,324 +13,417 @@ import {
   SheetMapping,
   TermSequence,
   TranscriptEntry,
+  MinorUnitRow,
+  MinorSlotDefinition,
+  MinorCourseItem,
+  RecognizedMinorDefinition,
 } from '../types';
 import { parseSemToOrder } from './failedCourses';
 import { evaluatePrerequisites } from './prerequisiteEngine';
 import { mapMajorToSheet } from './mappingRules';
 
-export const DCO_MINOR_COURSES: CourseInfo[] = [
-  {
-    code: 'DCO10001',
-    name: 'Concepts and Narratives',
-    cps: 12.5,
-    requisites: 'None',
-    faculty: 'MN-MMDESV',
-    type: 'Elective-minor',
-  },
-  {
-    code: 'DCO10002',
-    name: 'Digital Design',
-    cps: 12.5,
-    requisites: 'None',
-    faculty: 'MN-MMDESV',
-    type: 'Elective-minor',
-  },
-  {
-    code: 'DCO10007',
-    name: 'Visual Communication Studio',
-    cps: 12.5,
-    requisites: 'None',
-    faculty: 'MN-MMDESV',
-    type: 'Elective-minor',
-  },
-  {
-    code: 'DCO20004',
-    name: 'Web Design',
-    cps: 12.5,
-    requisites: 'None',
-    faculty: 'MN-MMDESV',
-    type: 'Elective-minor',
-  },
-];
-
-export function ensureDcoCoursesInCatalog(catalog: Map<string, CourseInfo>): Map<string, CourseInfo> {
-  for (const c of DCO_MINOR_COURSES) {
-    const existing = catalog.get(c.code);
-    if (!existing) {
-      catalog.set(c.code, { ...c });
-    } else if (
-      c.code === 'DCO20004' &&
-      existing.requisites &&
-      /Media\s+and\s+Communication/i.test(existing.requisites)
-    ) {
-      catalog.set(c.code, { ...existing, requisites: 'None' });
-    }
-  }
-  return catalog;
-}
+export type {
+  MinorUnitRow,
+  MinorSlotDefinition,
+  MinorCourseItem,
+  RecognizedMinorDefinition,
+};
 
 export interface MinorDefinition {
   code: string;
   name: string;
   label: string;
   courses: string[];
+  slots: MinorSlotDefinition[];
 }
 
-export const MINOR_CATALOG: Record<string, MinorDefinition> = {
-  'MN-DIGMKT': {
-    code: 'MN-DIGMKT',
-    name: 'Digital Marketing Minor',
-    label: 'MN-DIGMKT – Digital Marketing Minor',
-    courses: ['MKT10009', 'MKT20031', 'MKT20019', 'MKT20032', 'MKT30018'],
-  },
-  'MN-INBS2': {
-    code: 'MN-INBS2',
-    name: 'International Business Minor',
-    label: 'MN-INBS2 – International Business Minor',
-    courses: ['INB10002', 'INB20009', 'INB20012', 'INB30020'],
-  },
-  'MN-MKT10': {
-    code: 'MN-MKT10',
-    name: 'Marketing Minor',
-    label: 'MN-MKT10 – Marketing Minor',
-    courses: ['MKT10009', 'MKT20021', 'MKT20025', 'MKT20031', 'MKT30016'],
-  },
-  'MN-MMDESV': {
-    code: 'MN-MMDESV',
-    name: 'Multimedia Design Minor',
-    label: 'MN-MMDESV – Multimedia Design Minor',
-    courses: ['DCO10001', 'DCO10002', 'DCO10007', 'DCO20004'],
-  },
-};
+// Runtime store populated when loading course_sequence_mapping.xlsx
+let runtimeMinorRows: MinorUnitRow[] = [];
+let runtimeMinorsCatalog: RecognizedMinorDefinition[] = [];
 
 /**
- * Fallback prerequisite table for minor courses as specified in academic policy
+ * Extracts uppercase course codes (e.g. MKT20019, MKT20033) from free-form note text.
  */
-export const FALLBACK_MINOR_REQUISITES: Record<string, string> = {
-  // MN-DIGMKT
-  MKT10009: 'None',
-  MKT20019: '(P) 87.5 cps AND MKT10007 OR MKT10009',
-  MKT20032: '(P) MKT20031 OR MKT20019',
-  MKT30018: '(P) MKT20019 AND 150 cps',
-  MKT20031: '(P) MKT10007 OR MKT10009',
-
-  // MN-INBS2
-  INB10002: 'None',
-  INB20009: 'None',
-  INB20012: '(P) 137.5 cps AND INB10002',
-  INB30020: '(P) 150 cps',
-
-  // MN-MKT10
-  MKT20021: '(P) MKT10007 OR MKT10009',
-  MKT20025: '(P) MKT10007 OR MKT10009',
-  MKT30016: '(P) 175 cps AND MKT20025',
-
-  // MN-MMDESV
-  DCO10001: 'None',
-  DCO10002: 'None',
-  DCO10007: 'None',
-  DCO20004: 'None',
-};
-
-export interface MinorCourseItem {
-  stt: number;
-  code: string;
-  name: string;
-  cps: number;
-  requisites: string;
-  outsideArrangement: string;
+function extractUnitCodesFromNote(text: string): string[] {
+  if (!text) return [];
+  const matches = text.toUpperCase().match(/\b[A-Z]{2,6}\d{3,6}[A-Z0-9]*\b/g);
+  return matches ? Array.from(new Set(matches)) : [];
 }
-
-export interface RecognizedMinorDefinition {
-  code: string;
-  name: string;
-  title: string;
-  courses: MinorCourseItem[];
-}
-
-export const RECOGNIZED_MINORS_CATALOG: RecognizedMinorDefinition[] = [
-  {
-    code: 'MN-DIGMKT',
-    name: 'Digital Marketing Minor',
-    title: 'MN-DIGMKT — Digital Marketing Minor',
-    courses: [
-      {
-        stt: 1,
-        code: 'MKT10009',
-        name: 'Marketing and the Consumer Experience',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm (Foundation)',
-      },
-      {
-        stt: 2,
-        code: 'MKT20031',
-        name: 'Marketing and Innovation',
-        cps: 12.5,
-        requisites: '(P) MKT10007 OR MKT10009',
-        outsideArrangement: 'Giai đoạn sớm / giữa (sau MKT10009)',
-      },
-      {
-        stt: 3,
-        code: 'MKT20019',
-        name: 'Marketing Research and Analytics',
-        cps: 12.5,
-        requisites: '(P) 87.5 cps AND MKT10007 OR MKT10009',
-        outsideArrangement: 'Giai đoạn giữa (≥87.5 cps + MKT10009)',
-      },
-      {
-        stt: 4,
-        code: 'MKT20032',
-        name: 'Frontiers in Digital Marketing',
-        cps: 12.5,
-        requisites: '(P) MKT20031 OR MKT20019',
-        outsideArrangement: 'Giai đoạn giữa / muộn (sau MKT20031 hoặc MKT20019)',
-      },
-      {
-        stt: 5,
-        code: 'MKT30018',
-        name: 'Marketing Insights',
-        cps: 12.5,
-        requisites: '(P) MKT20019 AND 150 cps',
-        outsideArrangement: 'Giai đoạn muộn (≥150 cps + MKT20019)',
-      },
-    ],
-  },
-  {
-    code: 'MN-INBS2',
-    name: 'International Business Minor',
-    title: 'MN-INBS2 — International Business Minor',
-    courses: [
-      {
-        stt: 1,
-        code: 'INB10002',
-        name: 'International Business Operations',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm (Foundation)',
-      },
-      {
-        stt: 2,
-        code: 'INB20009',
-        name: 'Global and Digital Marketplaces',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm (Foundation)',
-      },
-      {
-        stt: 3,
-        code: 'INB20012',
-        name: 'Asian Regionalism and Global Business',
-        cps: 12.5,
-        requisites: '(P) 137.5 cps AND INB10002',
-        outsideArrangement: 'Giai đoạn giữa / muộn (≥137.5 cps + INB10002)',
-      },
-      {
-        stt: 4,
-        code: 'INB30020',
-        name: 'Sustainable International Business Strategy',
-        cps: 12.5,
-        requisites: '(P) 150 cps',
-        outsideArrangement: 'Giai đoạn muộn (≥150 cps)',
-      },
-    ],
-  },
-  {
-    code: 'MN-MKT10',
-    name: 'Marketing Minor',
-    title: 'MN-MKT10 — Marketing Minor',
-    courses: [
-      {
-        stt: 1,
-        code: 'MKT10009',
-        name: 'Marketing and the Consumer Experience',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm (Foundation)',
-      },
-      {
-        stt: 2,
-        code: 'MKT20021',
-        name: 'Integrated Marketing Communication',
-        cps: 12.5,
-        requisites: '(P) MKT10007 OR MKT10009',
-        outsideArrangement: 'Giai đoạn sớm / giữa (sau MKT10009)',
-      },
-      {
-        stt: 3,
-        code: 'MKT20025',
-        name: 'Consumer Behaviour',
-        cps: 12.5,
-        requisites: '(P) MKT10007 OR MKT10009',
-        outsideArrangement: 'Giai đoạn sớm / giữa (sau MKT10009)',
-      },
-      {
-        stt: 4,
-        code: 'MKT20031',
-        name: 'Marketing and Innovation',
-        cps: 12.5,
-        requisites: '(P) MKT10007 OR MKT10009',
-        outsideArrangement: 'Giai đoạn sớm / giữa (sau MKT10009)',
-      },
-      {
-        stt: 5,
-        code: 'MKT30016',
-        name: 'Marketing Strategy and Planning',
-        cps: 12.5,
-        requisites: '(P) 175 cps AND MKT20025',
-        outsideArrangement: 'Giai đoạn muộn (≥175 cps + MKT20025)',
-      },
-    ],
-  },
-  {
-    code: 'MN-MMDESV',
-    name: 'Multimedia Design Minor',
-    title: 'MN-MMDESV — Multimedia Design Minor',
-    courses: [
-      {
-        stt: 1,
-        code: 'DCO10001',
-        name: 'Concepts and Narratives',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm (Foundation)',
-      },
-      {
-        stt: 2,
-        code: 'DCO10002',
-        name: 'Digital Design',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm (Foundation)',
-      },
-      {
-        stt: 3,
-        code: 'DCO10007',
-        name: 'Visual Communication Studio',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn sớm / giữa',
-      },
-      {
-        stt: 4,
-        code: 'DCO20004',
-        name: 'Web Design',
-        cps: 12.5,
-        requisites: 'None',
-        outsideArrangement: 'Giai đoạn giữa / muộn (Mở cho mọi ngành)',
-      },
-    ],
-  },
-];
 
 /**
- * Resolves the effective prerequisite string for a course
+ * Builds structured RecognizedMinorDefinition objects (with paired Replacement <-> Phasing out slots)
+ * directly from parsed `Minor` sheet rows.
+ */
+export function buildMinorsCatalogFromRows(rows: MinorUnitRow[]): RecognizedMinorDefinition[] {
+  if (!rows || rows.length === 0) return [];
+
+  const grouped = new Map<string, MinorUnitRow[]>();
+  for (const row of rows) {
+    const mCode = (row.minor_code || '').trim().toUpperCase();
+    const uCode = (row.unit_code || '').trim().toUpperCase();
+    if (!mCode || !uCode) continue;
+
+    if (!grouped.has(mCode)) {
+      grouped.set(mCode, []);
+    }
+    grouped.get(mCode)!.push({
+      ...row,
+      minor_code: mCode,
+      unit_code: uCode,
+    });
+  }
+
+  const catalog: RecognizedMinorDefinition[] = [];
+
+  for (const [minorCode, groupRows] of grouped.entries()) {
+    const minorName =
+      groupRows.find((r) => r.minor_name && r.minor_name.trim())?.minor_name.trim() || minorCode;
+
+    // 1. Create slots from Active / Replacement rows in sheet order
+    const primaryRows = groupRows.filter(
+      (r) => r.status.trim().toLowerCase() !== 'phasing out'
+    );
+    const phasingRows = groupRows.filter(
+      (r) => r.status.trim().toLowerCase() === 'phasing out'
+    );
+
+    const slots: MinorSlotDefinition[] = primaryRows.map((row, idx) => {
+      const roleLower = (row.role || '').trim().toLowerCase();
+      const isBusRequiredAlternative =
+        roleLower.includes('bus-required') || roleLower.includes('bus required');
+      const isGenericAlternative =
+        !isBusRequiredAlternative && roleLower.includes('alternative');
+
+      return {
+        slotIndex: idx + 1,
+        primaryCode: row.unit_code,
+        legacyCodes: [],
+        acceptedCodes: [row.unit_code],
+        primaryRow: row,
+        legacyRows: [],
+        role: row.role || 'Required',
+        isBusRequiredAlternative,
+        isGenericAlternative,
+      };
+    });
+
+    const replacedByMap = new Map<string, string>(); // oldUnit -> newUnit
+    const replacesMap = new Map<string, string>();   // newUnit -> oldUnit
+
+    // 2. Pair Phasing out rows with their Replacement slot via note references (or adjacent same-role fallback)
+    for (const oldRow of phasingRows) {
+      const oldNoteCodes = extractUnitCodesFromNote(oldRow.note);
+      let targetSlot = slots.find((slot) => {
+        if (slot.primaryRow.status.trim().toLowerCase() !== 'replacement') return false;
+        const newNoteCodes = extractUnitCodesFromNote(slot.primaryRow.note);
+        return (
+          newNoteCodes.includes(oldRow.unit_code) ||
+          oldNoteCodes.includes(slot.primaryCode)
+        );
+      });
+
+      if (!targetSlot) {
+        const oldRowIndex = groupRows.indexOf(oldRow);
+        const candidates = slots.filter(
+          (slot) =>
+            slot.primaryRow.status.trim().toLowerCase() === 'replacement' &&
+            slot.primaryRow.role.trim().toLowerCase() === oldRow.role.trim().toLowerCase() &&
+            slot.legacyCodes.length === 0
+        );
+        if (candidates.length > 0) {
+          candidates.sort(
+            (a, b) =>
+              Math.abs(groupRows.indexOf(a.primaryRow) - oldRowIndex) -
+              Math.abs(groupRows.indexOf(b.primaryRow) - oldRowIndex)
+          );
+          targetSlot = candidates[0];
+        }
+      }
+
+      if (targetSlot) {
+        if (!targetSlot.legacyCodes.includes(oldRow.unit_code)) {
+          targetSlot.legacyCodes.push(oldRow.unit_code);
+          targetSlot.legacyRows.push(oldRow);
+          targetSlot.acceptedCodes = [targetSlot.primaryCode, ...targetSlot.legacyCodes];
+        }
+        replacedByMap.set(oldRow.unit_code, targetSlot.primaryCode);
+        replacesMap.set(targetSlot.primaryCode, oldRow.unit_code);
+      } else {
+        // Orphan Phasing out unit without a Replacement in sheet
+        const roleLower = (oldRow.role || '').trim().toLowerCase();
+        const isBusRequiredAlternative =
+          roleLower.includes('bus-required') || roleLower.includes('bus required');
+        const isGenericAlternative =
+          !isBusRequiredAlternative && roleLower.includes('alternative');
+
+        slots.push({
+          slotIndex: slots.length + 1,
+          primaryCode: oldRow.unit_code,
+          legacyCodes: [],
+          acceptedCodes: [oldRow.unit_code],
+          primaryRow: oldRow,
+          legacyRows: [],
+          role: oldRow.role || 'Required',
+          isBusRequiredAlternative,
+          isGenericAlternative,
+        });
+      }
+    }
+
+    // 3. Build display items preserving sheet rows
+    const courses: MinorCourseItem[] = groupRows.map((row, idx) => {
+      const reqStr =
+        row.requisites && row.requisites.trim() && row.requisites.trim().toUpperCase() !== '#N/A'
+          ? row.requisites.trim()
+          : 'None';
+      const defaultArrangement =
+        row.note && row.note.trim()
+          ? row.note.trim()
+          : reqStr.toLowerCase() === 'none'
+          ? 'Giai đoạn sớm (Foundation)'
+          : `Yêu cầu: ${reqStr}`;
+
+      return {
+        stt: idx + 1,
+        code: row.unit_code,
+        name: row.unit_name || row.unit_code,
+        cps: row.cps || 12.5,
+        requisites: reqStr,
+        role: row.role || 'Required',
+        status: row.status || 'Active',
+        pathBus: Boolean(row.path_bus),
+        pathNonBus: Boolean(row.path_non_bus),
+        note: row.note || '',
+        outsideArrangement: defaultArrangement,
+        replacesCode: replacesMap.get(row.unit_code),
+        replacedByCode: replacedByMap.get(row.unit_code),
+      };
+    });
+
+    catalog.push({
+      code: minorCode,
+      name: minorName,
+      label: `${minorCode} – ${minorName}`,
+      title: `${minorCode} — ${minorName}`,
+      rows: groupRows,
+      courses,
+      slots,
+    });
+  }
+
+  return catalog;
+}
+
+/**
+ * Sets the runtime Minor catalog parsed from course_sequence_mapping.xlsx.
+ */
+export function setRuntimeMinorsCatalog(rows: MinorUnitRow[]): RecognizedMinorDefinition[] {
+  runtimeMinorRows = rows ? [...rows] : [];
+  runtimeMinorsCatalog = buildMinorsCatalogFromRows(runtimeMinorRows);
+  return runtimeMinorsCatalog;
+}
+
+export function getRuntimeMinorRows(): MinorUnitRow[] {
+  return runtimeMinorRows;
+}
+
+export function getRuntimeMinorsCatalog(): RecognizedMinorDefinition[] {
+  return runtimeMinorsCatalog;
+}
+
+/**
+ * Looks up a minor definition from the provided catalog or runtime catalog.
+ */
+export function getMinorDefinition(
+  minorCode: string,
+  minorsCatalog?: RecognizedMinorDefinition[]
+): RecognizedMinorDefinition | undefined {
+  const code = (minorCode || '').trim().toUpperCase();
+  const list = minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : runtimeMinorsCatalog;
+  return list.find((m) => m.code.toUpperCase() === code);
+}
+
+/**
+ * Registers off-sequence / missing Minor courses from the `Minor` sheet into runtime courseCatalog
+ * and ensures their requisites match the `Minor` sheet when Subj. List is missing or stale.
+ */
+export function syncMinorCoursesIntoCatalog(
+  catalog: Map<string, CourseInfo>,
+  minorRows?: MinorUnitRow[]
+): Map<string, CourseInfo> {
+  const rows = minorRows && minorRows.length > 0 ? minorRows : runtimeMinorRows;
+  for (const row of rows) {
+    const code = (row.unit_code || '').trim().toUpperCase();
+    if (!code) continue;
+
+    const req =
+      row.requisites && row.requisites.trim() && row.requisites.trim().toUpperCase() !== '#N/A'
+        ? row.requisites.trim()
+        : '';
+
+    const existing = catalog.get(code);
+    if (!existing) {
+      catalog.set(code, {
+        faculty: row.minor_code,
+        code,
+        type: 'Elective-minor',
+        name: row.unit_name || code,
+        cps: row.cps || 12.5,
+        requisites: req || 'None',
+        sourceType: 'off_sequence',
+      });
+    } else if (
+      req &&
+      (!existing.requisites ||
+        !existing.requisites.trim() ||
+        existing.requisites.trim().toUpperCase() === '#N/A' ||
+        /Media\s+and\s+Communication/i.test(existing.requisites))
+    ) {
+      catalog.set(code, { ...existing, requisites: req });
+    }
+  }
+  return catalog;
+}
+
+/**
+ * Dynamically extracts active/replacement courses for the Design minor (`MN-MMDESV`)
+ * from the parsed `Minor` sheet catalog (replaces hardcoded DCO_MINOR_COURSES).
+ */
+export function getMinorDesignCoursesFromCatalog(
+  minorsCatalog?: RecognizedMinorDefinition[]
+): CourseInfo[] {
+  const list = minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : runtimeMinorsCatalog;
+  const designMinor = list.find((m) => m.code.toUpperCase() === 'MN-MMDESV');
+  if (!designMinor) return [];
+
+  return designMinor.slots
+    .filter((slot) => slot.primaryRow.status.trim().toLowerCase() !== 'phasing out')
+    .map((slot) => ({
+      code: slot.primaryCode,
+      name: slot.primaryRow.unit_name || slot.primaryCode,
+      cps: slot.primaryRow.cps || 12.5,
+      requisites:
+        slot.primaryRow.requisites && slot.primaryRow.requisites.trim()
+          ? slot.primaryRow.requisites.trim()
+          : 'None',
+      faculty: 'MN-MMDESV',
+      type: 'Elective-minor',
+      sourceType: 'off_sequence',
+    }));
+}
+
+/**
+ * Determines whether a student belongs to Business (`BUS`) vs `Non-BUS`.
+ * BUS = BUS-BA, BUS-MKT, BUS-IB or course_intake / major_intake / curriculum indicating Bachelor of Business.
+ */
+export function isBusStudent(
+  student?: Student | null,
+  sheetCodeOverride?: string | null
+): boolean {
+  if (sheetCodeOverride && sheetCodeOverride.trim()) {
+    return sheetCodeOverride.trim().toUpperCase().startsWith('BUS');
+  }
+  if (!student) return false;
+
+  const mapped = mapMajorToSheet(
+    student.course_intake,
+    student.major_intake,
+    student.curriculum
+  );
+  if (mapped.sheetCode) {
+    return mapped.sheetCode.toUpperCase().startsWith('BUS');
+  }
+
+  const combined = `${student.course_intake || ''} ${student.major_intake || ''} ${student.curriculum || ''}`;
+  if (/CS-|MCMN-|Computer\s+Science|Software|Data\s+Science|Artificial\s+Intelligence|Media\s+and\s+Communication/i.test(combined)) {
+    return false;
+  }
+  return /\bBUS\b|BA-BUS|Bachelor\s+of\s+Business|Business\s+Administration|Business\s+Analytics|International\s+Business/i.test(
+    combined
+  );
+}
+
+/**
+ * Resolves the ordered list of Minor slots applicable to a student (BUS vs Non-BUS)
+ * directly from the `Minor` sheet rows (`path_bus`, `path_non_bus`, `role`, `status`).
+ *
+ * - Excludes `Phasing out` standalone recommendations (legacy units only appear inside `slot.legacyCodes`).
+ * - BUS students follow `path_bus = Yes` (including `BUS-required alternative` and core-conflict `Alternative` slots).
+ * - Non-BUS students follow `path_non_bus = Yes`, excluding `BUS-required alternative` and core-conflict `Alternative` slots.
+ */
+export function getMinorSlotsForStudent(
+  minor: RecognizedMinorDefinition,
+  student?: Student | null,
+  sheetCodeOverride?: string | null,
+  studentMandatoryCourses?: Set<string>
+): MinorSlotDefinition[] {
+  const bus = isBusStudent(student, sheetCodeOverride);
+
+  const hasRequiredOverlapWithMandatory = Boolean(
+    studentMandatoryCourses &&
+      studentMandatoryCourses.size > 0 &&
+      minor.slots.some(
+        (s) =>
+          !s.isBusRequiredAlternative &&
+          !s.isGenericAlternative &&
+          s.acceptedCodes.some((c) => studentMandatoryCourses.has(c.toUpperCase()))
+      )
+  );
+
+  return minor.slots.filter((slot) => {
+    // Only recommend/plan Active or Replacement primary slots
+    if (slot.primaryRow.status.trim().toLowerCase() === 'phasing out') {
+      return false;
+    }
+
+    const pathApplies = bus ? slot.primaryRow.path_bus : slot.primaryRow.path_non_bus;
+    if (!pathApplies) {
+      return false;
+    }
+
+    if (slot.isBusRequiredAlternative) {
+      return bus;
+    }
+
+    if (slot.isGenericAlternative) {
+      // Generic core-conflict alternatives (e.g. "Alternative if equivalent already completed as Core")
+      // apply to BUS students (who share foundation units like INF10024/SCM20003 on Core),
+      // and NOT to Non-BUS students taking the 4 required courses.
+      if (!bus) {
+        return false;
+      }
+      if (studentMandatoryCourses && studentMandatoryCourses.size > 0 && !hasRequiredOverlapWithMandatory) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Resolves the effective prerequisite string for a course.
+ * Priority: Minor sheet -> Subj. List (courseCatalog) -> 'None'
  */
 export function getCourseRequisite(
   courseCode: string,
-  courseCatalog?: Map<string, CourseInfo>
+  courseCatalog?: Map<string, CourseInfo>,
+  minorRows?: MinorUnitRow[]
 ): string {
-  const code = courseCode.toUpperCase();
+  const code = courseCode.trim().toUpperCase();
+
+  const rows = minorRows && minorRows.length > 0 ? minorRows : runtimeMinorRows;
+  const minorMatch = rows.find(
+    (r) =>
+      r.unit_code.toUpperCase() === code &&
+      r.requisites &&
+      r.requisites.trim() &&
+      r.requisites.trim().toUpperCase() !== '#N/A'
+  );
+  if (minorMatch) {
+    return minorMatch.requisites.trim();
+  }
+
   const catalogReq = courseCatalog?.get(code)?.requisites;
   if (
     catalogReq &&
@@ -353,7 +433,8 @@ export function getCourseRequisite(
   ) {
     return catalogReq.trim();
   }
-  return FALLBACK_MINOR_REQUISITES[code] || 'None';
+
+  return 'None';
 }
 
 export interface OverloadCandidate {
@@ -391,6 +472,7 @@ export interface MinorEvaluationResult {
   isNone?: boolean;
   minorCode: string;
   minorName: string;
+  isBusPath?: boolean;
   needSlots: number;
   freeElectiveSlots: number;
   completedOrStudyingCourses: string[];
@@ -405,24 +487,52 @@ export interface MinorEvaluationResult {
   details: string[];
 }
 
+function isUnitInAnySequenceSheet(
+  cleanCode: string,
+  sequenceSheets: Map<string, SheetMapping>
+): boolean {
+  for (const sheet of sequenceSheets.values()) {
+    for (const block of Object.values(sheet.intakes)) {
+      for (const termSeq of block.terms) {
+        for (const rawCode of termSeq.courses) {
+          if (rawCode.trim().toUpperCase() === cleanCode) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function isUnitInMinorsCatalog(
+  cleanCode: string,
+  minorsCatalog?: RecognizedMinorDefinition[]
+): boolean {
+  const list = minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : runtimeMinorsCatalog;
+  return list.some((m) =>
+    m.slots.some((s) => s.acceptedCodes.includes(cleanCode))
+  );
+}
+
 /**
  * Checks whether a course code is planned/offered in a given target semester column
  * across sequence sheets, filtering by Intake <= mốc kỳ K (order của cột K).
- * Rule Cột K: intakeAllowed(K) = mọi block Intake Xxx-YY có thứ tự kỳ <= order(K).
+ * Off-sequence minor units (present in the `Minor` sheet but absent from all 7 sequence sheets)
+ * are treated as dynamically offerable in future operational terms.
  */
 export function isCourseOfferedInTerm(
   courseCode: string,
   termName: string,
   sequenceSheets: Map<string, SheetMapping>,
-  maxIntakeOrder?: number
+  maxIntakeOrder?: number,
+  minorsCatalog?: RecognizedMinorDefinition[]
 ): boolean {
   const targetParsed = parseSemToOrder(termName);
   const targetCode = targetParsed ? targetParsed.intakeCode.toLowerCase() : termName.trim().toLowerCase();
   const cleanCode = courseCode.trim().toUpperCase();
 
-  // DCO minor courses (MN-MMDESV) are off-sequence / outside 9-term mapping,
-  // but available to be offered / scheduled in any operational future term
-  if (cleanCode.startsWith('DCO')) {
+  if (isUnitInMinorsCatalog(cleanCode, minorsCatalog) && !isUnitInAnySequenceSheet(cleanCode, sequenceSheets)) {
     return true;
   }
 
@@ -454,6 +564,28 @@ export function isCourseOfferedInTerm(
 }
 
 /**
+ * Expands a unit set with Minor Phasing out <-> Replacement equivalence pairs
+ * so completing/planning a Replacement unit satisfies legacy prerequisite formulas
+ * referencing the Phasing out code (and vice versa).
+ */
+function expandWithMinorEquivalents(
+  units: Set<string>,
+  equivalenceMap: Map<string, string[]>
+): Set<string> {
+  if (equivalenceMap.size === 0) return units;
+  const expanded = new Set<string>(units);
+  for (const u of units) {
+    const eqs = equivalenceMap.get(u.toUpperCase());
+    if (eqs) {
+      for (const eq of eqs) {
+        expanded.add(eq);
+      }
+    }
+  }
+  return expanded;
+}
+
+/**
  * Evaluates whether a student can register for a given minor, greedily schedules
  * remaining courses into future free elective slots on the 9-term matrix,
  * detects Overload candidates when slots are lacking in offering terms,
@@ -470,7 +602,8 @@ export function evaluateMinorEligibility(
   sequenceSheets: Map<string, SheetMapping>,
   latestIntakeOrder: number = 24321,
   currentRefTerm: string = 'Fall2026',
-  acceptedOverloads?: Map<string, number>
+  acceptedOverloads?: Map<string, number>,
+  minorsCatalog?: RecognizedMinorDefinition[]
 ): MinorEvaluationResult {
   if (!minorCode || minorCode === 'NONE') {
     return {
@@ -490,7 +623,7 @@ export function evaluateMinorEligibility(
     };
   }
 
-  const minor = MINOR_CATALOG[minorCode];
+  const minor = getMinorDefinition(minorCode, minorsCatalog);
   if (!minor) {
     return {
       success: false,
@@ -505,11 +638,31 @@ export function evaluateMinorEligibility(
       overloadCandidates: [],
       rebalancedSlots: [],
       reason: `Không tìm thấy thông tin cấu hình cho Minor ${minorCode}`,
-      details: [`Mã Minor '${minorCode}' không nằm trong danh mục minor được công nhận.`],
+      details: [`Mã Minor '${minorCode}' không nằm trong danh mục minor được công nhận (sheet Minor).`],
     };
   }
 
-  // 1. Scan effectiveTerms for already-materialized courses & classify minor courses
+  const studentMajorSheetCode = mapMajorToSheet(
+    student.course_intake,
+    student.major_intake,
+    student.curriculum
+  ).sheetCode;
+  const busPath = isBusStudent(student, studentMajorSheetCode);
+
+  // Build Phasing out <-> Replacement equivalence map for prerequisite resolution within this minor
+  const equivalenceMap = new Map<string, string[]>();
+  for (const slot of minor.slots) {
+    if (slot.acceptedCodes.length > 1) {
+      for (const code of slot.acceptedCodes) {
+        equivalenceMap.set(
+          code,
+          slot.acceptedCodes.filter((c) => c !== code)
+        );
+      }
+    }
+  }
+
+  // 1. Scan effectiveTerms for already-materialized courses & classify minor slots
   const placedCoursesMap = new Map<string, {
     slotKey: string;
     termIndex: number;
@@ -518,12 +671,14 @@ export function evaluateMinorEligibility(
     termOrder: number;
     courseIndex: number;
   }>();
+  const studentMandatoryCourses = new Set<string>();
 
   effectiveTerms.forEach((term, tIdx) => {
     const termOrder = parseSemToOrder(term.termName)?.order ?? tIdx;
     term.courses.forEach((c, cIdx) => {
       const clean = (c || '').trim().toUpperCase();
       if (clean && clean !== 'ELECTIVE') {
+        studentMandatoryCourses.add(clean);
         if (!placedCoursesMap.has(clean)) {
           placedCoursesMap.set(clean, {
             slotKey: `${tIdx}-${cIdx}`,
@@ -538,20 +693,37 @@ export function evaluateMinorEligibility(
     });
   });
 
-  // Identify minor courses already completed (Pass/Transfer), in-flight (Studying), or already materialized on matrix
+  // Resolve applicable slots for BUS vs Non-BUS
+  const applicableSlots = getMinorSlotsForStudent(
+    minor,
+    student,
+    studentMajorSheetCode,
+    studentMandatoryCourses
+  );
+
+  // Identify minor slots already completed (Pass/Transfer/Exempt), in-flight (Studying), or materialized on matrix
+  // Counting both primary (Active/Replacement) and paired legacy (Phasing out) unit codes.
   const completedOrStudyingCourses: string[] = [];
   const alreadyPlacedMinorCourses: string[] = [];
   const remainingCourses: string[] = [];
 
-  for (const cCode of minor.courses) {
-    const clean = cCode.toUpperCase();
-    if (profile.completedUnits.has(clean) || profile.studyingUnits.has(clean)) {
-      completedOrStudyingCourses.push(clean);
-    } else if (placedCoursesMap.has(clean)) {
-      alreadyPlacedMinorCourses.push(clean);
-    } else {
-      remainingCourses.push(clean);
+  for (const slot of applicableSlots) {
+    const completedOrStudyingCode = slot.acceptedCodes.find(
+      (c) => profile.completedUnits.has(c) || profile.studyingUnits.has(c)
+    );
+    if (completedOrStudyingCode) {
+      completedOrStudyingCourses.push(completedOrStudyingCode);
+      continue;
     }
+
+    const placedCode = slot.acceptedCodes.find((c) => placedCoursesMap.has(c));
+    if (placedCode) {
+      alreadyPlacedMinorCourses.push(placedCode);
+      continue;
+    }
+
+    // Never suggest Phasing out code for new scheduling; always schedule slot.primaryCode
+    remainingCourses.push(slot.primaryCode);
   }
 
   const needSlots = remainingCourses.length;
@@ -575,8 +747,7 @@ export function evaluateMinorEligibility(
     const termParsed = parseSemToOrder(term.termName);
     const termOrder = termParsed ? termParsed.order : 0;
 
-    // Filter out past and current terms (STRICT REQUIREMENT: must be > currentRefOrder)
-    // Forbidden to assign new minor courses or overload into CurrentTerm or past terms
+    // Filter out past and current terms (must be > currentRefOrder)
     if (termOrder <= currentRefOrder) {
       return;
     }
@@ -603,13 +774,15 @@ export function evaluateMinorEligibility(
   });
 
   // Snapshot of current real completed units & CPS
-  const currentRealCompleted = new Set<string>([
-    ...Array.from(profile.completedUnits),
-    ...Array.from(profile.studyingUnits),
-  ]);
+  const currentRealCompleted = expandWithMinorEquivalents(
+    new Set<string>([
+      ...Array.from(profile.completedUnits),
+      ...Array.from(profile.studyingUnits),
+    ]),
+    equivalenceMap
+  );
   const currentRealCPS = profile.totalEarnedCPS;
   const currentStudyingCPS = profile.totalStudyingCPS;
-  const studentMajorSheetCode = mapMajorToSheet(student.course_intake, student.major_intake, student.curriculum).sheetCode;
   const studentCtx = { student, sheetCode: studentMajorSheetCode };
 
   const assignedSlots = new Map<string, MinorSlotAssignment>();
@@ -618,7 +791,7 @@ export function evaluateMinorEligibility(
   for (const clean of alreadyPlacedMinorCourses) {
     const placed = placedCoursesMap.get(clean)!;
     const catalogInfo = courseCatalog.get(clean);
-    const req = getCourseRequisite(clean, courseCatalog);
+    const req = getCourseRequisite(clean, courseCatalog, minor.rows);
     const currentEval = evaluatePrerequisites(
       clean,
       req,
@@ -645,12 +818,13 @@ export function evaluateMinorEligibility(
     placedMinorCourses.set(clean, placed.termOrder);
   }
 
-  // If all minor courses are already completed, in-flight, or materialized on matrix
+  // If all applicable minor slots are already completed, in-flight, or materialized on matrix
   if (needSlots === 0) {
     return {
       success: true,
       minorCode,
       minorName: minor.name,
+      isBusPath: busPath,
       needSlots: 0,
       freeElectiveSlots: totalFreeElectiveSlots,
       completedOrStudyingCourses,
@@ -662,14 +836,13 @@ export function evaluateMinorEligibility(
       allAlreadyCompletedOrStudying: alreadyPlacedMinorCourses.length === 0,
       details: [
         alreadyPlacedMinorCourses.length === 0
-          ? `Sinh viên đã hoàn thành hoặc đang học toàn bộ ${minor.courses.length} môn thuộc minor ${minor.name}. Không cần chiếm thêm slot tự chọn.`
-          : `Toàn bộ ${minor.courses.length} môn thuộc minor ${minor.name} đã được xếp trên lộ trình.`,
+          ? `Sinh viên (${busPath ? 'BUS' : 'Non-BUS'}) đã hoàn thành hoặc đang học toàn bộ ${applicableSlots.length} môn thuộc minor ${minor.name}. Không cần chiếm thêm slot tự chọn.`
+          : `Toàn bộ ${applicableSlots.length} môn thuộc minor ${minor.name} (${busPath ? 'BUS' : 'Non-BUS'}) đã được xếp trên lộ trình.`,
       ],
     };
   }
 
   // 3. Chronological Simulation across all strictly future terms (> currentRefOrder)
-  // Include ALL future terms where termOrder > currentRefOrder (even if no elective slots initially)
   const sortedTermIndices = effectiveTerms
     .map((term, tIdx) => {
       const termParsed = parseSemToOrder(term.termName);
@@ -691,7 +864,10 @@ export function evaluateMinorEligibility(
 
   // Helper to compute projectedCompleted and projectedCPS chronologically at term K
   const getProjectedStateAtTerm = (targetTermOrder: number) => {
-    const units = new Set<string>(currentRealCompleted);
+    const rawUnits = new Set<string>([
+      ...Array.from(profile.completedUnits),
+      ...Array.from(profile.studyingUnits),
+    ]);
 
     // 1. Core/major courses from roadmap terms that occur BEFORE targetTermOrder
     for (const term of effectiveTerms) {
@@ -700,7 +876,7 @@ export function evaluateMinorEligibility(
         for (const rawCode of term.courses) {
           const clean = rawCode.trim().toUpperCase();
           if (clean.toLowerCase() !== 'elective' && !clean.startsWith('GC') && !clean.startsWith('VOV')) {
-            units.add(clean);
+            rawUnits.add(clean);
           }
         }
       }
@@ -709,21 +885,24 @@ export function evaluateMinorEligibility(
     // 2. Minor courses placed in terms BEFORE targetTermOrder
     for (const [cCode, placedOrder] of placedMinorCourses.entries()) {
       if (placedOrder < targetTermOrder) {
-        units.add(cCode.toUpperCase());
+        rawUnits.add(cCode.toUpperCase());
       }
     }
 
-    // 3. Compute projected CPS from units
+    // 3. Compute projected CPS from distinct real/planned units (before adding equivalence aliases)
     let cps = 0;
-    for (const u of units) {
+    for (const u of rawUnits) {
       if (['MDA20021', 'BUS20015', 'ICT20016'].includes(u)) {
         cps += 25;
       } else {
-        cps += (courseCatalog.get(u)?.cps || 12.5);
+        cps += courseCatalog.get(u)?.cps || 12.5;
       }
     }
 
-    return { projectedUnits: units, projectedCPS: cps };
+    return {
+      projectedUnits: expandWithMinorEquivalents(rawUnits, equivalenceMap),
+      projectedCPS: cps,
+    };
   };
 
   // Track current effective course counts per term for rebalance slot prioritization
@@ -744,19 +923,17 @@ export function evaluateMinorEligibility(
     const choices: CandidateTermChoice[] = [];
 
     for (const tIdx of sortedTermIndices) {
-      if (tIdx === overloadTermIdx) continue; // Rule: Không xóa ô trong chính kỳ vừa Accept Overload
+      if (tIdx === overloadTermIdx) continue;
 
       const term = effectiveTerms[tIdx];
       const termOrder = parseSemToOrder(term.termName)?.order ?? tIdx;
       const termSlots = candidateSlotsByTerm.get(tIdx) || [];
 
-      // Find slots that are still free (not assigned to minor, not already rebalanced)
       const remainingFreeSlots = termSlots.filter(
         (s) => !assignedSlots.has(s.slotKey) && !rebalancedSlotKeys.has(s.slotKey)
       );
 
       if (remainingFreeSlots.length > 0) {
-        // Pick the last free slot in this term
         const slotToEliminate = remainingFreeSlots[remainingFreeSlots.length - 1];
         choices.push({
           termIndex: tIdx,
@@ -768,13 +945,9 @@ export function evaluateMinorEligibility(
     }
 
     if (choices.length === 0) {
-      return false; // No free elective slot available across other terms
+      return false;
     }
 
-    // Sort priority:
-    // 1. Highest course count first (kỳ có tổng số môn/ô học nhiều hơn trước)
-    // 2. Later term in sequence first (xa hơn về cuối chương trình)
-    // 3. Stable termIndex descending
     choices.sort((a, b) => {
       if (b.courseCount !== a.courseCount) {
         return b.courseCount - a.courseCount;
@@ -794,7 +967,6 @@ export function evaluateMinorEligibility(
     });
     rebalancedSlotKeys.add(chosen.availableSlot.slotKey);
 
-    // Decrement effective course count for that chosen term
     currentCourseCounts.set(chosen.termIndex, (currentCourseCounts.get(chosen.termIndex) ?? 1) - 1);
     return true;
   };
@@ -804,19 +976,13 @@ export function evaluateMinorEligibility(
     if (unassigned.length === 0) break;
 
     const term = effectiveTerms[tIdx];
-    const newlyAssignedInThisTerm: string[] = [];
-
-    // Rule Cột K: Mốc cắt intake block theo đúng thứ tự kỳ K của cột đang xét
     const termKOrder = parseSemToOrder(term.termName)?.order ?? (2026 * 12 + 9);
-
-    // Compute projectedCompleted & projectedCPS at the start of term K
     const { projectedUnits, projectedCPS } = getProjectedStateAtTerm(termKOrder);
 
     // STEP A: Process any accepted overloads for this term
     for (const [courseCode, overloadTermIdx] of acceptedOverloadsMap.entries()) {
       if (overloadTermIdx === tIdx && unassigned.includes(courseCode)) {
-        // Overload requires prerequisites satisfied at this term using projected state
-        const req = getCourseRequisite(courseCode, courseCatalog);
+        const req = getCourseRequisite(courseCode, courseCatalog, minor.rows);
         const evalResult = evaluatePrerequisites(
           courseCode,
           req,
@@ -829,12 +995,12 @@ export function evaluateMinorEligibility(
           studentCtx
         );
 
-        // Verify course is offered in this term according to Column K cutoff
         const isOffered = isCourseOfferedInTerm(
           courseCode,
           term.termName,
           sequenceSheets,
-          termKOrder
+          termKOrder,
+          minorsCatalog
         );
 
         if (evalResult.isEligible && isOffered) {
@@ -868,13 +1034,9 @@ export function evaluateMinorEligibility(
           });
 
           unassigned = unassigned.filter((c) => c !== courseCode);
-          newlyAssignedInThisTerm.push(courseCode);
           placedMinorCourses.set(courseCode, termKOrder);
-
-          // Increment course count for this overload term
           currentCourseCounts.set(tIdx, (currentCourseCounts.get(tIdx) ?? term.courses.length) + 1);
 
-          // Slot rebalancing: eliminate 1 free elective slot from another term
           const didRebalance = rebalanceSlotForOverload(tIdx, courseCode);
           if (!didRebalance) {
             noRebalanceSlotAvailable = true;
@@ -891,17 +1053,16 @@ export function evaluateMinorEligibility(
     const eligibleInThisTerm: string[] = [];
 
     for (const cCode of unassigned) {
-      // Rule 1: Course must be offered in this term according to Column K cutoff (Intake <= Column K)
       const isOffered = isCourseOfferedInTerm(
         cCode,
         term.termName,
         sequenceSheets,
-        termKOrder
+        termKOrder,
+        minorsCatalog
       );
       if (!isOffered) continue;
 
-      // Rule 2: Meets prerequisites with timeline projected completed units & projected CPS
-      const req = getCourseRequisite(cCode, courseCatalog);
+      const req = getCourseRequisite(cCode, courseCatalog, minor.rows);
       const evalResult = evaluatePrerequisites(
         cCode,
         req,
@@ -919,20 +1080,15 @@ export function evaluateMinorEligibility(
       }
     }
 
-    // Sort eligible courses per Rule E:
-    // 1. Foundational courses / dependencies first
-    // 2. Lower CPS threshold first
-    // 3. Fewer remaining offering terms first
-    // 4. Stable sort
+    // Sort eligible courses: foundational dependencies first, lower CPS first, alphabetical
     eligibleInThisTerm.sort((a, b) => {
-      const reqB = getCourseRequisite(b, courseCatalog);
-      const reqA = getCourseRequisite(a, courseCatalog);
+      const reqB = getCourseRequisite(b, courseCatalog, minor.rows);
+      const reqA = getCourseRequisite(a, courseCatalog, minor.rows);
       const bDependsOnA = reqB.includes(a);
       const aDependsOnB = reqA.includes(b);
       if (bDependsOnA && !aDependsOnB) return -1;
       if (aDependsOnB && !bDependsOnA) return 1;
 
-      // Parse CPS requirement if any
       const matchCpsA = reqA.match(/(\d+(?:\.\d+)?)\s*cps/i);
       const matchCpsB = reqB.match(/(\d+(?:\.\d+)?)\s*cps/i);
       const cpsA = matchCpsA ? parseFloat(matchCpsA[1]) : 0;
@@ -942,7 +1098,6 @@ export function evaluateMinorEligibility(
       return a.localeCompare(b);
     });
 
-    // Available free elective slots in this term (excluding rebalanced slots and already assigned slots)
     const termSlots = candidateSlotsByTerm.get(tIdx) || [];
     const availableFreeSlots = termSlots.filter(
       (s) => !rebalancedSlotKeys.has(s.slotKey) && !assignedSlots.has(s.slotKey)
@@ -955,7 +1110,7 @@ export function evaluateMinorEligibility(
       const catalogInfo = courseCatalog.get(courseToAssign);
       const cps = catalogInfo?.cps || 12.5;
 
-      const req = getCourseRequisite(courseToAssign, courseCatalog);
+      const req = getCourseRequisite(courseToAssign, courseCatalog, minor.rows);
       const currentEval = evaluatePrerequisites(
         courseToAssign,
         req,
@@ -981,15 +1136,12 @@ export function evaluateMinorEligibility(
         isPlannedPrereqPending: !currentEval.isEligible,
       });
 
-      newlyAssignedInThisTerm.push(courseToAssign);
       placedMinorCourses.set(courseToAssign, termKOrder);
       unassigned = unassigned.filter((c) => c !== courseToAssign);
     }
 
     // STEP C: Any remaining eligible courses that could NOT get a free slot in this term
-    // Check if they can be scheduled in a subsequent term:
     for (const cCode of eligibleInThisTerm) {
-      // Check if this course has any future term with available free elective slots where it is offered
       let hasLaterOpportunity = false;
       for (const laterTIdx of sortedTermIndices) {
         const laterTerm = effectiveTerms[laterTIdx];
@@ -1000,7 +1152,8 @@ export function evaluateMinorEligibility(
           cCode,
           laterTerm.termName,
           sequenceSheets,
-          laterTermOrder
+          laterTermOrder,
+          minorsCatalog
         );
         const laterSlots = (candidateSlotsByTerm.get(laterTIdx) || []).filter(
           (s) => !rebalancedSlotKeys.has(s.slotKey) && !assignedSlots.has(s.slotKey)
@@ -1012,8 +1165,6 @@ export function evaluateMinorEligibility(
         }
       }
 
-      // If no future term can offer this course with an available slot:
-      // It MUST become an overload candidate for this term K!
       if (!hasLaterOpportunity) {
         const alreadyCandidate = overloadCandidates.some((oc) => oc.courseCode === cCode);
         const alreadyAccepted = acceptedOverloadsMap.has(cCode);
@@ -1031,9 +1182,6 @@ export function evaluateMinorEligibility(
           });
         }
 
-        // For forward simulation chaining: assume this overload candidate completes
-        // in this term so subsequent terms can evaluate dependent courses
-        newlyAssignedInThisTerm.push(cCode);
         placedMinorCourses.set(cCode, termKOrder);
         unassigned = unassigned.filter((c) => c !== cCode);
       }
@@ -1043,28 +1191,25 @@ export function evaluateMinorEligibility(
   // 4. Final Evaluation & Detailed Diagnostics
   const totalAssigned = assignedSlots.size + overloadAssignedSlots.size;
   const expectedAssigned = remainingCourses.length + alreadyPlacedMinorCourses.length;
-  // All-or-Nothing: Success ONLY when all remaining courses have confirmed places (normal slot or accepted overload)
-  // and NO overload candidates are left unconfirmed.
-  const isCompleteSuccess = unassigned.length === 0 && overloadCandidates.length === 0 && totalAssigned === expectedAssigned;
+  const isCompleteSuccess =
+    unassigned.length === 0 &&
+    overloadCandidates.length === 0 &&
+    totalAssigned === expectedAssigned;
 
   const failureDetails: string[] = [];
 
-  // Add overload candidates details
   for (const oc of overloadCandidates) {
     failureDetails.push(
       `Môn ${oc.courseCode} được tổ chức ở kỳ ${oc.termName} nhưng các slot tự chọn ở kỳ này đã bị chiếm hoặc không đủ slot.`
     );
   }
 
-  // Add details for unassigned courses that are not overload candidates
   for (const cCode of unassigned) {
     if (overloadCandidates.some((oc) => oc.courseCode === cCode)) {
       continue;
     }
 
-    const req = getCourseRequisite(cCode, courseCatalog);
-
-    // Check offering terms across all strictly future terms (> currentRefOrder)
+    const req = getCourseRequisite(cCode, courseCatalog, minor.rows);
     const offeringTerms: string[] = [];
     let maxProjectedCPS = currentRealCPS;
     let maxProjectedTermName = currentRefTerm;
@@ -1072,7 +1217,13 @@ export function evaluateMinorEligibility(
     for (const tIdx of sortedTermIndices) {
       const t = effectiveTerms[tIdx];
       const columnTermOrder = parseSemToOrder(t.termName)?.order ?? (2026 * 12 + 9);
-      const isOffered = isCourseOfferedInTerm(cCode, t.termName, sequenceSheets, columnTermOrder);
+      const isOffered = isCourseOfferedInTerm(
+        cCode,
+        t.termName,
+        sequenceSheets,
+        columnTermOrder,
+        minorsCatalog
+      );
       if (isOffered) {
         offeringTerms.push(t.termName);
       }
@@ -1089,8 +1240,6 @@ export function evaluateMinorEligibility(
         `Môn ${cCode} không có kỳ mở sau kỳ hiện tại (${currentRefTerm}) trên các cột lộ trình (Intake ≤ mốc kỳ tương ứng).`
       );
     } else {
-      // Diagnostic per Rule D:
-      // INB30020: cần 150 cps — không có kỳ sau CurrentTerm vừa mở môn vừa projected CPS đủ (max projected đạt … tại kỳ …)
       const missingUnits: string[] = [];
       const finalState = getProjectedStateAtTerm(999999);
       const evalFinal = evaluatePrerequisites(
@@ -1130,7 +1279,7 @@ export function evaluateMinorEligibility(
 
   const successDetails: string[] = [];
   if (isCompleteSuccess) {
-    let msg = `Gán thành công toàn bộ ${totalAssigned} môn của ${minor.name} vào lộ trình.`;
+    let msg = `Gán thành công toàn bộ ${totalAssigned} môn của ${minor.name} (lộ trình ${busPath ? 'BUS' : 'Non-BUS'}) vào lộ trình.`;
     if (overloadAssignedSlots.size > 0) {
       msg += ` (Gồm ${assignedSlots.size} môn theo slot tự chọn và ${overloadAssignedSlots.size} môn học vượt tải).`;
     }
@@ -1141,6 +1290,7 @@ export function evaluateMinorEligibility(
     success: isCompleteSuccess,
     minorCode,
     minorName: minor.name,
+    isBusPath: busPath,
     needSlots,
     freeElectiveSlots: totalFreeElectiveSlots,
     completedOrStudyingCourses,

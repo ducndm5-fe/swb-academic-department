@@ -15,10 +15,13 @@ import {
   TranscriptEntry,
   ExemptionEntry,
   CourseInfo,
+  RecognizedMinorDefinition,
 } from '../types';
 import {
-  MINOR_CATALOG,
-  RECOGNIZED_MINORS_CATALOG,
+  getMinorDefinition,
+  getRuntimeMinorsCatalog,
+  getMinorSlotsForStudent,
+  isBusStudent,
 } from '../utils/minorRules';
 import { mapMajorToSheet } from '../utils/mappingRules';
 import { formatSemester } from '../utils/formatSemester';
@@ -32,6 +35,7 @@ export interface MinorProgressReportModalProps {
   transcriptsByStudent: Map<string, TranscriptEntry[]>;
   exemptionsByStudent?: Map<string, ExemptionEntry[]>;
   courseCatalog: Map<string, CourseInfo>;
+  minorsCatalog?: RecognizedMinorDefinition[];
   onSelectStudent?: (student: Student) => void;
 }
 
@@ -70,30 +74,41 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
   transcriptsByStudent,
   exemptionsByStudent,
   courseCatalog,
+  minorsCatalog,
   onSelectStudent,
 }) => {
   const isMmdesv = minorCode === 'MN-MMDESV';
 
-  // Minor metadata
+  // Minor metadata resolved dynamically from parsed Minor sheet
+  const recognizedMinor = useMemo(() => {
+    const list = minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : getRuntimeMinorsCatalog();
+    return getMinorDefinition(minorCode, list);
+  }, [minorCode, minorsCatalog]);
+
   const minorDef = useMemo(() => {
-    return MINOR_CATALOG[minorCode] || {
+    if (recognizedMinor) {
+      return {
+        code: recognizedMinor.code,
+        name: recognizedMinor.name,
+        label: recognizedMinor.label,
+      };
+    }
+    return {
       code: minorCode,
       name: minorCode,
       label: minorCode,
-      courses: [],
     };
-  }, [minorCode]);
+  }, [recognizedMinor, minorCode]);
 
-  const recognizedMinor = useMemo(() => {
-    return RECOGNIZED_MINORS_CATALOG.find((m) => m.code === minorCode);
-  }, [minorCode]);
+  // Display primary (Active/Replacement) slot columns in matrix
+  const minorSlots = useMemo(() => {
+    if (!recognizedMinor) return [];
+    return recognizedMinor.slots;
+  }, [recognizedMinor]);
 
   const minorCourses = useMemo(() => {
-    if (recognizedMinor) {
-      return recognizedMinor.courses.map((c) => c.code);
-    }
-    return minorDef.courses || [];
-  }, [recognizedMinor, minorDef]);
+    return minorSlots.map((s) => s.primaryCode);
+  }, [minorSlots]);
 
   // UI state
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,8 +122,12 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
   // Compute student minor progress list
   const allEligibleStudents = useMemo(() => {
     const list: StudentMinorProgressRow[] = [];
-    const minorCourseSet = new Set(minorCourses.map((c) => c.toUpperCase()));
-    const totalMinorCourses = minorCourses.length;
+    const allMinorAcceptedCodes = new Set<string>();
+    for (const s of minorSlots) {
+      for (const code of s.acceptedCodes) {
+        allMinorAcceptedCodes.add(code.toUpperCase());
+      }
+    }
 
     for (const student of students) {
       const sCode = (student.student_code || '').trim().toUpperCase();
@@ -122,22 +141,19 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
         (sLogin ? exemptionsByStudent?.get(sLogin) : undefined) ||
         [];
 
-      // Build completed and studying sets for this student
-      const completedUnits = new Map<string, string>(); // code -> label (e.g. Pass, Exempt)
+      const completedUnits = new Map<string, string>(); // code -> label
       const studyingUnits = new Set<string>();
 
-      // Check exemptions first
       for (const ex of exemptions) {
         const uCode = (ex.subject_code || '').trim().toUpperCase();
-        if (minorCourseSet.has(uCode)) {
+        if (allMinorAcceptedCodes.has(uCode)) {
           completedUnits.set(uCode, ex.note ? `Miễn (${ex.note})` : 'Miễn môn');
         }
       }
 
-      // Check transcripts
       for (const r of records) {
         const uCode = (r.unit_code || '').trim().toUpperCase();
-        if (!minorCourseSet.has(uCode)) continue;
+        if (!allMinorAcceptedCodes.has(uCode)) continue;
 
         const sClean = (r.status || '').trim().toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ');
         const isPass =
@@ -160,13 +176,11 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
         }
       }
 
-      // Check if student touched AT LEAST 1 minor course (Pass OR Studying)
-      const hasTouched = minorCourses.some(
-        (cCode) => completedUnits.has(cCode.toUpperCase()) || studyingUnits.has(cCode.toUpperCase())
+      const hasTouched = Array.from(allMinorAcceptedCodes).some(
+        (cCode) => completedUnits.has(cCode) || studyingUnits.has(cCode)
       );
       if (!hasTouched) continue;
 
-      // Determine major / sheet mapping
       const mapped = mapMajorToSheet(
         student.course_intake,
         student.major_intake,
@@ -181,50 +195,60 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
         ? 'MCMN-PR'
         : 'OTHER';
 
-      // Evaluate each minor course status
+      const applicableSlots = recognizedMinor
+        ? getMinorSlotsForStudent(recognizedMinor, student, sheetCode)
+        : minorSlots;
+      const applicableCodeSet = new Set(applicableSlots.map((s) => s.primaryCode));
+      const studentBus = isBusStudent(student, sheetCode);
+
       const courseStatuses: Record<string, StudentMinorCourseStatus> = {};
       let passedCount = 0;
       let studyingCount = 0;
 
-      for (const cCode of minorCourses) {
-        const cleanCode = cCode.toUpperCase();
-        const isPass = completedUnits.has(cleanCode);
-        const isStudying = studyingUnits.has(cleanCode);
-        const isNA = false;
-        const note: string | undefined = undefined;
+      for (const slot of minorSlots) {
+        const primaryCode = slot.primaryCode.toUpperCase();
+        const isApplicable = applicableCodeSet.has(slot.primaryCode);
 
-        if (isPass) {
-          passedCount++;
-          courseStatuses[cleanCode] = {
-            code: cleanCode,
-            status: 'Pass',
-            label: completedUnits.get(cleanCode) || 'Pass',
-            isPass: true,
-            isStudying: false,
-            note,
-          };
-        } else if (isStudying) {
-          studyingCount++;
-          courseStatuses[cleanCode] = {
-            code: cleanCode,
-            status: 'Studying',
-            label: 'Đang học',
-            isPass: false,
-            isStudying: true,
-            note,
-          };
-        } else if (isNA) {
-          courseStatuses[cleanCode] = {
-            code: cleanCode,
+        const matchedPassCode = slot.acceptedCodes.find((c) => completedUnits.has(c));
+        const matchedStudyingCode = slot.acceptedCodes.find((c) => studyingUnits.has(c));
+
+        if (!isApplicable && !matchedPassCode && !matchedStudyingCode) {
+          courseStatuses[primaryCode] = {
+            code: primaryCode,
             status: 'NA',
             label: 'N/A',
             isPass: false,
             isStudying: false,
-            note: 'Chỉ dành cho SV ngành MCMN-SM / MCMN-PR',
+            note: `Không thuộc lộ trình ${studentBus ? 'BUS' : 'Non-BUS'}`,
+          };
+          continue;
+        }
+
+        if (matchedPassCode) {
+          if (isApplicable) passedCount++;
+          const legacyNote = matchedPassCode !== primaryCode ? `Học mã cũ ${matchedPassCode}` : undefined;
+          courseStatuses[primaryCode] = {
+            code: primaryCode,
+            status: 'Pass',
+            label: completedUnits.get(matchedPassCode) || 'Pass',
+            isPass: true,
+            isStudying: false,
+            note: legacyNote,
+          };
+        } else if (matchedStudyingCode) {
+          if (isApplicable) studyingCount++;
+          const legacyNote = matchedStudyingCode !== primaryCode ? `Đang học mã cũ ${matchedStudyingCode}` : undefined;
+          courseStatuses[primaryCode] = {
+            code: primaryCode,
+            status: 'Studying',
+            label: 'Đang học',
+            isPass: false,
+            isStudying: true,
+            note: legacyNote,
           };
         } else {
-          courseStatuses[cleanCode] = {
-            code: cleanCode,
+          courseStatuses[primaryCode] = {
+            code: primaryCode,
             status: 'None',
             label: '—',
             isPass: false,
@@ -233,8 +257,9 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
         }
       }
 
-      const remainingCount = totalMinorCourses - passedCount;
-      const isCompleted = passedCount >= totalMinorCourses;
+      const totalForStudent = applicableSlots.length || minorSlots.length;
+      const remainingCount = Math.max(0, totalForStudent - passedCount);
+      const isCompleted = totalForStudent > 0 && passedCount >= totalForStudent;
 
       list.push({
         student,
@@ -247,14 +272,14 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
         passedCount,
         studyingCount,
         remainingCount,
-        totalMinorCourses,
+        totalMinorCourses: totalForStudent,
         isCompleted,
         groupCategory,
       });
     }
 
     return list;
-  }, [students, transcriptsByStudent, exemptionsByStudent, minorCourses, isMmdesv]);
+  }, [students, transcriptsByStudent, exemptionsByStudent, recognizedMinor, minorSlots]);
 
   // Group counters
   const groupCounts = useMemo(() => {
@@ -802,8 +827,8 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
                           {minorCourses.map((c) => (
                             <th key={c} className="py-2.5 px-3 text-center min-w-[100px] font-mono">
                               <div>{c}</div>
-                              <div className="text-[11px] font-normal font-sans text-ink-muted">
-                                {c === 'DCO20004' ? 'Web Design' : '12.5 CPS'}
+                              <div className="text-[11px] font-normal font-sans text-ink-muted truncate max-w-[120px]">
+                                {courseCatalog.get(c)?.name || '12.5 CPS'}
                               </div>
                             </th>
                           ))}
@@ -863,8 +888,8 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
                           {minorCourses.map((c) => (
                             <th key={c} className="py-2.5 px-3 text-center min-w-[100px] font-mono">
                               <div>{c}</div>
-                              <div className="text-[11px] font-normal font-sans text-ink-muted">
-                                {c === 'DCO20004' ? 'Web Design' : '12.5 CPS'}
+                              <div className="text-[11px] font-normal font-sans text-ink-muted truncate max-w-[120px]">
+                                {courseCatalog.get(c)?.name || '12.5 CPS'}
                               </div>
                             </th>
                           ))}
@@ -927,8 +952,8 @@ export const MinorProgressReportModal: React.FC<MinorProgressReportModalProps> =
                           {minorCourses.map((c) => (
                             <th key={c} className="py-2.5 px-3 text-center min-w-[100px] font-mono">
                               <div>{c}</div>
-                              <div className="text-[11px] font-normal font-sans text-ink-muted">
-                                {c === 'DCO20004' ? 'Web Design' : '12.5 CPS'}
+                              <div className="text-[11px] font-normal font-sans text-ink-muted truncate max-w-[120px]">
+                                {courseCatalog.get(c)?.name || '12.5 CPS'}
                               </div>
                             </th>
                           ))}

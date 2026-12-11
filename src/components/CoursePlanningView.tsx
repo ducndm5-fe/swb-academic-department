@@ -73,7 +73,10 @@ import {
   isVovCourse,
   TermOption,
 } from '../utils/coursePlanning';
-import { ensureDcoCoursesInCatalog } from '../utils/minorRules';
+import {
+  syncMinorCoursesIntoCatalog,
+  getMinorDesignCoursesFromCatalog,
+} from '../utils/minorRules';
 import { formatSemester, compareSemesters } from '../utils/formatSemester';
 import { parseSemToOrder } from '../utils/failedCourses';
 import { getMajorDisplayName } from '../utils/mappingRules';
@@ -397,10 +400,10 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
           : c.requisites.trim(),
       });
     }
-    ensureDcoCoursesInCatalog(merged);
+    syncMinorCoursesIntoCatalog(merged, dataset.minorRows);
     ensureVovCoursesInCatalog(merged, dataset.allTranscripts, dataset.exemptions);
     return merged;
-  }, [dataset.courseCatalog, customCourses, dataset.allTranscripts, dataset.exemptions]);
+  }, [dataset.courseCatalog, dataset.minorRows, customCourses, dataset.allTranscripts, dataset.exemptions]);
 
   // 5. Extract planned courses for selected term
   const activeIntakeOrder = useMemo(() => {
@@ -423,87 +426,32 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
       customCourses
     );
 
-    // Minor MN-MMDESV DCO courses
+    // Minor MN-MMDESV design courses read dynamically from Minor sheet
     const existing = new Set(planned.map((p) => p.code.toUpperCase()));
-    const dcoDefaults: PlanningCourseColumn[] = [
-      {
-        code: 'DCO10001',
-        name: 'Concepts and Narratives',
-        faculty: 'MN-MMDESV',
-        cps: 12.5,
-        type: 'Elective-minor',
-        category: 'ELECTIVE',
-        requisites: 'None',
-        sheetSources: ['Minor MN-MMDESV'],
-        sourceType: 'off_sequence',
-        totalYesCount: 0,
-        electiveCount: 0,
-        retakeCount: 0,
-        sequenceCount: 0,
-        totalNoCount: 0,
-        doneCount: 0,
-        studyingCount: 0,
-      },
-      {
-        code: 'DCO10002',
-        name: 'Digital Design',
-        faculty: 'MN-MMDESV',
-        cps: 12.5,
-        type: 'Elective-minor',
-        category: 'ELECTIVE',
-        requisites: 'None',
-        sheetSources: ['Minor MN-MMDESV'],
-        sourceType: 'off_sequence',
-        totalYesCount: 0,
-        electiveCount: 0,
-        retakeCount: 0,
-        sequenceCount: 0,
-        totalNoCount: 0,
-        doneCount: 0,
-        studyingCount: 0,
-      },
-      {
-        code: 'DCO10007',
-        name: 'Visual Communication Studio',
-        faculty: 'MN-MMDESV',
-        cps: 12.5,
-        type: 'Elective-minor',
-        category: 'ELECTIVE',
-        requisites: 'None',
-        sheetSources: ['Minor MN-MMDESV'],
-        sourceType: 'off_sequence',
-        totalYesCount: 0,
-        electiveCount: 0,
-        retakeCount: 0,
-        sequenceCount: 0,
-        totalNoCount: 0,
-        doneCount: 0,
-        studyingCount: 0,
-      },
-      {
-        code: 'DCO20004',
-        name: 'Web Design',
-        faculty: 'MN-MMDESV',
-        cps: 12.5,
-        type: 'Elective-minor',
-        category: 'ELECTIVE',
-        requisites: 'None',
-        sheetSources: ['Minor MN-MMDESV'],
-        sourceType: 'off_sequence',
-        totalYesCount: 0,
-        electiveCount: 0,
-        retakeCount: 0,
-        sequenceCount: 0,
-        totalNoCount: 0,
-        doneCount: 0,
-        studyingCount: 0,
-      },
-    ];
+    const dynamicDesignCourses = getMinorDesignCoursesFromCatalog(dataset.minorsCatalog);
 
-    for (const dco of dcoDefaults) {
-      if (!existing.has(dco.code)) {
-        planned.push(dco);
-        existing.add(dco.code);
+    for (const dco of dynamicDesignCourses) {
+      const code = dco.code.toUpperCase();
+      if (!existing.has(code)) {
+        planned.push({
+          code,
+          name: dco.name,
+          faculty: 'MN-MMDESV',
+          cps: dco.cps || 12.5,
+          type: dco.type || 'Elective-minor',
+          category: 'ELECTIVE',
+          requisites: dco.requisites || 'None',
+          sheetSources: ['Minor MN-MMDESV'],
+          sourceType: 'off_sequence',
+          totalYesCount: 0,
+          electiveCount: 0,
+          retakeCount: 0,
+          sequenceCount: 0,
+          totalNoCount: 0,
+          doneCount: 0,
+          studyingCount: 0,
+        });
+        existing.add(code);
       }
     }
 
@@ -522,6 +470,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
     return planned;
   }, [
     dataset.sequenceSheets,
+    dataset.minorsCatalog,
     selectedTerm.dateCode,
     activeIntakeOrder,
     effectiveCourseCatalog,

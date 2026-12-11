@@ -18,6 +18,7 @@ import {
   CourseInfo,
   SheetMapping,
   EligibilityEvaluation,
+  RecognizedMinorDefinition,
 } from '../types';
 import {
   detectLatestIntake,
@@ -28,7 +29,7 @@ import { evaluatePrerequisites } from './prerequisiteEngine';
 import { parseSemToOrder } from './failedCourses';
 import { OJT_CODE_SET, getFacultyFromSheetCode } from './ojtRules';
 import { mapMajorToSheet } from './mappingRules';
-import { RECOGNIZED_MINORS_CATALOG } from './minorRules';
+import { getRuntimeMinorsCatalog, getMinorSlotsForStudent } from './minorRules';
 
 export interface ElectiveRecommendationItem {
   code: string;
@@ -103,6 +104,7 @@ export function getEligibleElectivesForStudentAndTerm(
   options: {
     allowCrossMajor?: boolean;
     searchQuery?: string;
+    minorsCatalog?: RecognizedMinorDefinition[];
   } = {}
 ): ElectiveRecommendationResult {
   const allowCrossMajor = options.allowCrossMajor !== false;
@@ -144,11 +146,29 @@ export function getEligibleElectivesForStudentAndTerm(
   const studentMandatoryCourses = getStudentMandatoryCourses(studentSheet, studentIntakeCode);
   const studentFaculty = getFacultyFromSheetCode(effectiveSheetCode);
 
-  // Map of recognized minor courses for clear source tag
+  // Map of recognized minor courses applicable for this student's BUS vs Non-BUS path
+  const effectiveMinors =
+    options.minorsCatalog && options.minorsCatalog.length > 0
+      ? options.minorsCatalog
+      : getRuntimeMinorsCatalog();
   const minorCourseMap = new Map<string, string>();
-  for (const minor of RECOGNIZED_MINORS_CATALOG) {
-    for (const c of minor.courses) {
-      minorCourseMap.set(c.code.toUpperCase(), minor.code);
+  const phasingOutMinorCodes = new Set<string>();
+  const minorCodeUpperSet = new Set<string>();
+  for (const minor of effectiveMinors) {
+    minorCodeUpperSet.add(minor.code.toUpperCase());
+    for (const r of minor.rows) {
+      if (r.status.trim().toLowerCase() === 'phasing out') {
+        phasingOutMinorCodes.add(r.unit_code.toUpperCase());
+      }
+    }
+    const applicableSlots = getMinorSlotsForStudent(
+      minor,
+      student,
+      effectiveSheetCode,
+      studentMandatoryCourses
+    );
+    for (const slot of applicableSlots) {
+      minorCourseMap.set(slot.primaryCode.toUpperCase(), minor.code);
     }
   }
 
@@ -246,10 +266,15 @@ export function getEligibleElectivesForStudentAndTerm(
     );
 
     const isOnSequence = colInfo !== undefined;
-    const isAdded = Boolean(catInfo?.isAdded || catInfo?.sourceType === 'off_sequence');
+    const isAdded = Boolean(catInfo?.isAdded);
     const minorCode = minorCourseMap.get(cleanCode);
-    const isMinor = Boolean(minorCode) || faculty === 'MN-MMDESV' || cleanCode.startsWith('DCO');
+    const isMinor = Boolean(minorCode) || minorCodeUpperSet.has(faculty.toUpperCase());
     const isOffSequence = !isOnSequence || isAdded || isMinor;
+
+    // Do not suggest Phasing out minor units if they are not actively scheduled on sequence
+    if (phasingOutMinorCodes.has(cleanCode) && !isOnSequence) {
+      return;
+    }
 
     let sourceType: 'sequence' | 'off_sequence' | 'minor' | 'catalog' = 'catalog';
     let sourceSheet = '';
@@ -259,7 +284,7 @@ export function getEligibleElectivesForStudentAndTerm(
       sourceSheet = 'Môn Added (ngoài mapping)';
     } else if (isMinor) {
       sourceType = 'minor';
-      sourceSheet = `${minorCode || 'MN-MMDESV'} (Minor)`;
+      sourceSheet = `${minorCode || faculty} (Minor)`;
     } else if (isOnSequence && colInfo) {
       sourceType = 'sequence';
       sourceSheet = Array.from(colInfo.sheetSources || []).join(', ') || faculty;
@@ -278,7 +303,7 @@ export function getEligibleElectivesForStudentAndTerm(
         ? `Đủ điều kiện · Cùng khối ${faculty} (Added)`
         : `Đủ điều kiện · Liên ngành (${faculty}) (Added)`;
     } else if (isMinor) {
-      statusNote = `Đủ điều kiện · Minor ${minorCode || 'MMDESV'}`;
+      statusNote = `Đủ điều kiện · Minor ${minorCode || faculty}`;
     } else if (isOnSequence) {
       statusNote = isSameFaculty ? `Cùng khối ${faculty}` : `Liên ngành (${faculty})`;
     } else {

@@ -25,11 +25,13 @@ import {
   TermSequence,
   CurrentTermInfo,
   DatasetState,
+  MinorUnitRow,
+  RecognizedMinorDefinition,
 } from '../types';
 import { normalizeTermToIntakeCode } from './mappingRules';
-import { parseExcelSubjectList, parseExcelSequenceSheet } from './excelParsers';
+import { parseExcelSubjectList, parseExcelSequenceSheet, parseExcelMinorSheet } from './excelParsers';
 import { isGCOrVOVCourse } from './studentProfile';
-import { ensureDcoCoursesInCatalog } from './minorRules';
+import { setRuntimeMinorsCatalog, syncMinorCoursesIntoCatalog } from './minorRules';
 import { populateCatalogWithAddedCourses } from './addedCoursesService';
 import * as XLSX from 'xlsx';
 
@@ -841,45 +843,57 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     }
   }
 
-  // Graceful fallback for subject_list & sequence_mapping if DB hasn't been seeded yet
-  if (courseCatalog.size === 0 || sequenceSheets.size === 0) {
-    try {
-      const res = await fetch('/assets/sample/course_sequence_mapping.xlsx');
-      if (res.ok) {
-        const buf = await res.arrayBuffer();
-        const wb = XLSX.read(buf, { type: 'array' });
+  // Always load Minor sheet from course_sequence_mapping.xlsx, and also fallback for subject_list / sequence_mapping if DB is empty
+  let minorRows: MinorUnitRow[] = [];
+  let minorsCatalog: RecognizedMinorDefinition[] = [];
+  try {
+    const res = await fetch('/assets/sample/course_sequence_mapping.xlsx');
+    if (res.ok) {
+      const buf = await res.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
 
-        if (courseCatalog.size === 0) {
-          const subjSheet = wb.SheetNames.find((n) => n.toLowerCase().includes('subj'));
-          if (subjSheet) {
-            const rows = XLSX.utils.sheet_to_json(wb.Sheets[subjSheet], { header: 1, defval: '' }) as any[][];
-            courseCatalog = parseExcelSubjectList(rows);
-            loadedSheets.push(`Fallback: Subj. List (${courseCatalog.size} môn từ Excel mẫu)`);
-          }
+      if (courseCatalog.size === 0) {
+        const subjSheet = wb.SheetNames.find((n) => n.toLowerCase().includes('subj'));
+        if (subjSheet) {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[subjSheet], { header: 1, defval: '' }) as any[][];
+          courseCatalog = parseExcelSubjectList(rows);
+          loadedSheets.push(`Fallback: Subj. List (${courseCatalog.size} môn từ Excel mẫu)`);
         }
+      }
 
-        if (sequenceSheets.size === 0) {
-          const targetSheets = ['CS-AI', 'CS-SD', 'MCMN-SM', 'MCMN-PR', 'BUS-BA', 'BUS-MKT', 'BUS-IB'];
-          for (const sheetName of wb.SheetNames) {
-            const matched = targetSheets.find((ts) => ts.toLowerCase() === sheetName.toLowerCase());
-            if (matched) {
-              const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' }) as any[][];
-              const parsed = parseExcelSequenceSheet(matched, rows);
-              if (parsed) {
-                sequenceSheets.set(parsed.sheetCode, parsed);
-                loadedSheets.push(`Fallback: Lộ trình ${parsed.sheetCode} (từ Excel mẫu)`);
-              }
+      if (sequenceSheets.size === 0) {
+        const targetSheets = ['CS-AI', 'CS-SD', 'MCMN-SM', 'MCMN-PR', 'BUS-BA', 'BUS-MKT', 'BUS-IB'];
+        for (const sheetName of wb.SheetNames) {
+          const matched = targetSheets.find((ts) => ts.toLowerCase() === sheetName.toLowerCase());
+          if (matched) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' }) as any[][];
+            const parsed = parseExcelSequenceSheet(matched, rows);
+            if (parsed) {
+              sequenceSheets.set(parsed.sheetCode, parsed);
+              loadedSheets.push(`Fallback: Lộ trình ${parsed.sheetCode} (từ Excel mẫu)`);
             }
           }
         }
       }
-    } catch {
-      // Ignore fallback error
+
+      const minorSheetName = wb.SheetNames.find(
+        (n) => n.trim().toLowerCase() === 'minor' || n.toLowerCase().includes('minor')
+      );
+      if (minorSheetName) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[minorSheetName], { header: 1, defval: '' }) as any[][];
+        minorRows = parseExcelMinorSheet(rows);
+        minorsCatalog = setRuntimeMinorsCatalog(minorRows);
+        loadedSheets.push(`Excel Minor (${minorsCatalog.length} minors, ${minorRows.length} dòng)`);
+      } else {
+        setRuntimeMinorsCatalog([]);
+      }
     }
+  } catch {
+    setRuntimeMinorsCatalog([]);
   }
 
-  // Ensure DCO courses for MN-MMDESV are registered in runtime catalog
-  ensureDcoCoursesInCatalog(courseCatalog);
+  // Register off-sequence Minor courses from parsed Minor sheet into runtime catalog
+  syncMinorCoursesIntoCatalog(courseCatalog, minorRows);
 
   // Ensure user Added off-sequence courses are registered in runtime catalog
   await populateCatalogWithAddedCourses(courseCatalog);
@@ -905,5 +919,7 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     exemptions,
     exemptionsByStudent,
     currentTermInfo,
+    minorRows,
+    minorsCatalog,
   };
 }

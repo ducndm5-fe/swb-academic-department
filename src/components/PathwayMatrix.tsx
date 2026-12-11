@@ -43,7 +43,8 @@ import { getMajorDisplayName, normalizeTermToIntakeCode, resolveDefaultIntakeCod
 import { formatSemester } from '../utils/formatSemester';
 import { isOjtCourse, evaluateStudentOjtStatus } from '../utils/ojtRules';
 import {
-  MINOR_CATALOG,
+  getRuntimeMinorsCatalog,
+  getMinorDefinition,
   evaluateMinorEligibility,
   MinorSlotAssignment,
   OverloadCandidate,
@@ -526,6 +527,12 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
 
   const currentRefTermStr = currentTermInfo ? currentTermInfo.seasonYear : 'Fall2026';
 
+  const availableMinors = useMemo(() => {
+    return dataset?.minorsCatalog && dataset.minorsCatalog.length > 0
+      ? dataset.minorsCatalog
+      : getRuntimeMinorsCatalog();
+  }, [dataset?.minorsCatalog]);
+
   // Minor evaluation & assignment to free elective slots + overloads
   const minorEvaluation = useMemo(() => {
     if (selectedMinor === 'NONE') return null;
@@ -539,7 +546,8 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
       sequenceSheets || new Map(),
       latestIntakeOrder || 24321,
       currentRefTermStr,
-      acceptedOverloads
+      acceptedOverloads,
+      availableMinors
     );
   }, [
     selectedMinor,
@@ -551,6 +559,7 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
     latestIntakeOrder,
     currentRefTermStr,
     acceptedOverloads,
+    availableMinors,
   ]);
 
   // ALL-OR-NOTHING PRINCIPLE:
@@ -609,7 +618,9 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
       courseCatalog,
       sequenceSheets || new Map(),
       latestIntakeOrder || 24321,
-      currentRefTermStr
+      currentRefTermStr,
+      undefined,
+      availableMinors
     );
 
     if (evalResult.success) {
@@ -1121,10 +1132,11 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
                 className="font-bold text-ink-primary bg-transparent border-0 focus:ring-0 focus:outline-none cursor-pointer pr-3"
               >
                 <option value="NONE">Tự do</option>
-                <option value="MN-DIGMKT">MN-DIGMKT – Digital Marketing Minor</option>
-                <option value="MN-INBS2">MN-INBS2 – International Business Minor</option>
-                <option value="MN-MKT10">MN-MKT10 – Marketing Minor</option>
-                <option value="MN-MMDESV">MN-MMDESV – Multimedia Design Minor</option>
+                {availableMinors.map((minor) => (
+                  <option key={minor.code} value={minor.code}>
+                    {minor.label}
+                  </option>
+                ))}
               </select>
               {selectedMinor !== 'NONE' && (
                 isMinorFullyCommitted ? (
@@ -2638,7 +2650,7 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
             <div className="flex items-center gap-1.5">
               <span className="text-ink-muted">Minor:</span>
               <span className="font-semibold px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] bg-status-ne-bg text-status-ne border border-status-ne-border">
-                {MINOR_CATALOG[selectedMinor]?.name || selectedMinor}
+                {getMinorDefinition(selectedMinor, availableMinors)?.name || selectedMinor}
                 {minorAssignedSlots.size > 0 ? ` (${minorAssignedSlots.size} môn đã gán)` : ''}
               </span>
             </div>

@@ -16,6 +16,7 @@ import { parseSemToOrder } from '../failedCourses';
 import { formatSemester } from '../formatSemester';
 import { normalizeTermToIntakeCode } from '../mappingRules';
 import { getSheetCourseInfo } from '../programmeMap';
+import { getMinorDesignCoursesFromCatalog } from '../minorRules';
 
 export {
   FIXED_SLOTS,
@@ -186,7 +187,8 @@ export function buildUnitProgramMap(
   }
 
   // 2. Minor Design (MN-MMDESV)
-  const dcoList = options.minorDesignCodes || ['DCO10001', 'DCO10002', 'DCO10007', 'DCO20004'];
+  const dcoList =
+    options.minorDesignCodes ?? getMinorDesignCoursesFromCatalog().map((d) => d.code);
   for (const code of dcoList) {
     addEntry(code, 'MN-MMDESV', 'Minor MN-MMDESV', 'minor_design');
   }

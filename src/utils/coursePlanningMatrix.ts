@@ -17,9 +17,14 @@
  */
 
 import * as XLSX from 'xlsx';
-import { CourseInfo, SheetMapping, AddedCourseRecord } from '../types';
+import {
+  CourseInfo,
+  SheetMapping,
+  AddedCourseRecord,
+  RecognizedMinorDefinition,
+} from '../types';
 import { normalizeTermToIntakeCode, getIntakeChronologicalOrder } from './mappingRules';
-import { DCO_MINOR_COURSES, RECOGNIZED_MINORS_CATALOG } from './minorRules';
+import { getRuntimeMinorsCatalog } from './minorRules';
 import { getLocalCache } from './addedCoursesService';
 
 export interface CourseMatrixRow {
@@ -87,11 +92,15 @@ export function extractCoursePlanningMatrixData(
   courseCatalog: Map<string, CourseInfo>,
   addedCoursesPool: AddedCourseRecord[] = [],
   customPlanningCourses: { code: string; suggested_term?: string }[] = [],
-  currentTermOverride?: string
+  currentTermOverride?: string,
+  minorsCatalog?: RecognizedMinorDefinition[]
 ): CoursePlanningMatrixData {
   const currentTerm = currentTermOverride || getCurrentTermCode();
   const allTermsSet = new Set<string>();
   const courseRowsMap = new Map<string, CourseMatrixRow>();
+  const effectiveMinors =
+    minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : getRuntimeMinorsCatalog();
+  const minorFacultyCodes = new Set(effectiveMinors.map((m) => m.code.toUpperCase()));
 
   // 1. Collect all terms & sequence courses from the 7 sheets
   for (const [sheetCode, sheet] of sequenceSheets.entries()) {
@@ -162,42 +171,43 @@ export function extractCoursePlanningMatrixData(
     }
   }
 
-  // 2. Incorporate Minor Courses (DCO from MN-MMDESV and other configured minors)
-  // Ensure DCO courses exist as rows even if not on sequence sheets
+  // 2. Incorporate Minor Courses dynamically from parsed Minor sheet
+  // Ensure off-sequence Active/Replacement minor units exist as Minor rows
   const recognizedMinorCodes = new Set<string>();
-  for (const minor of RECOGNIZED_MINORS_CATALOG) {
-    for (const c of minor.courses) {
-      recognizedMinorCodes.add(c.code.toUpperCase());
-    }
-  }
+  for (const minor of effectiveMinors) {
+    for (const slot of minor.slots) {
+      const code = slot.primaryCode.toUpperCase();
+      recognizedMinorCodes.add(code);
 
-  for (const dco of DCO_MINOR_COURSES) {
-    const code = dco.code.toUpperCase();
-    if (!courseRowsMap.has(code)) {
-      const catInfo = courseCatalog.get(code);
-      courseRowsMap.set(code, {
-        code,
-        name: dco.name || catInfo?.name || code,
-        faculty: 'MN-MMDESV',
-        group: 'Minor',
-        groupOrder: 3, // Minor group
-        rowType: 'minor',
-        badge: 'Minor',
-        cps: dco.cps || 12.5,
-        requisites: dco.requisites || 'None',
-        sheets: new Set(),
-        termOffersBySheet: new Map(),
-        tooltipByTerm: new Map(),
-        offeredTerms: new Set(),
-      });
-    } else {
-      // If already present, mark as minor recognized
-      const row = courseRowsMap.get(code)!;
-      if (row.faculty === 'MN-MMDESV' || code.startsWith('DCO')) {
-        row.rowType = 'minor';
-        row.badge = 'Minor';
-        row.group = 'Minor';
-        row.groupOrder = 3;
+      if (slot.primaryRow.status.trim().toLowerCase() === 'phasing out') {
+        continue;
+      }
+
+      if (!courseRowsMap.has(code)) {
+        const catInfo = courseCatalog.get(code);
+        courseRowsMap.set(code, {
+          code,
+          name: slot.primaryRow.unit_name || catInfo?.name || code,
+          faculty: minor.code,
+          group: 'Minor',
+          groupOrder: 3, // Minor group
+          rowType: 'minor',
+          badge: 'Minor',
+          cps: slot.primaryRow.cps || catInfo?.cps || 12.5,
+          requisites: slot.primaryRow.requisites || catInfo?.requisites || 'None',
+          sheets: new Set(),
+          termOffersBySheet: new Map(),
+          tooltipByTerm: new Map(),
+          offeredTerms: new Set(),
+        });
+      } else {
+        const row = courseRowsMap.get(code)!;
+        if (minorFacultyCodes.has((row.faculty || '').toUpperCase())) {
+          row.rowType = 'minor';
+          row.badge = 'Minor';
+          row.group = 'Minor';
+          row.groupOrder = 3;
+        }
       }
     }
   }
@@ -211,9 +221,14 @@ export function extractCoursePlanningMatrixData(
     }
   }
 
-  // Check courseCatalog for any isAdded
+  // Check courseCatalog for any explicitly user-added off-sequence courses (excluding Minor sheet courses)
   for (const [code, info] of courseCatalog.entries()) {
-    if (info.isAdded || info.sourceType === 'off_sequence') {
+    if (
+      info.isAdded ||
+      (info.sourceType === 'off_sequence' &&
+        !recognizedMinorCodes.has(code.toUpperCase()) &&
+        !minorFacultyCodes.has((info.faculty || '').toUpperCase()))
+    ) {
       if (!addedMap.has(code)) {
         addedMap.set(code, {
           code,
@@ -358,8 +373,8 @@ function determineFacultyGroup(
   isAdded: boolean
 ): 'CS' | 'MCMN' | 'BUS' | 'Minor' | 'Added' {
   if (isAdded) return 'Added';
-  if (faculty === 'MN-MMDESV' || code.startsWith('DCO')) return 'Minor';
   const fUpper = faculty.toUpperCase();
+  if (fUpper.startsWith('MN-')) return 'Minor';
   if (fUpper.includes('CS') || fUpper.includes('COMP')) return 'CS';
   if (fUpper.includes('MCMN') || fUpper.includes('MEDIA') || fUpper.includes('COMM')) return 'MCMN';
   if (fUpper.includes('BUS')) return 'BUS';
@@ -368,7 +383,6 @@ function determineFacultyGroup(
 
 function deduceFacultyFromCode(code: string): 'CS' | 'MCMN' | 'BUS' | 'Minor' {
   const c = code.toUpperCase();
-  if (c.startsWith('DCO')) return 'Minor';
   if (
     c.startsWith('COS') ||
     c.startsWith('SWE') ||

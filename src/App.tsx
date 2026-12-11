@@ -73,6 +73,8 @@ function AcademicAppContent() {
     preTermFails: [],
     exemptions: [],
     exemptionsByStudent: new Map(),
+    minorRows: [],
+    minorsCatalog: [],
   });
 
   // Active navigation view (default to landing portal on entry)
@@ -469,6 +471,8 @@ function AcademicAppContent() {
                 exemptionsByStudent={dataset.exemptionsByStudent}
                 sequenceSheets={dataset.sequenceSheets}
                 currentTermInfo={dataset.currentTermInfo}
+                minorsCatalog={dataset.minorsCatalog}
+                minorRows={dataset.minorRows}
                 onSelectStudent={(student: Student) => {
                   handleSelectStudent(student);
                   setActiveView('pathway');
@@ -556,6 +560,7 @@ function AcademicAppContent() {
           sequenceSheets={dataset.sequenceSheets}
           students={dataset.students}
           sheetCode={sheetResult.sheetCode}
+          minorsCatalog={dataset.minorsCatalog}
           isOjtEnabled={isOjtEnabled}
           onToggleOjt={(val) => setIsOjtEnabled(val !== undefined ? val : !isOjtEnabled)}
           onClose={() => {

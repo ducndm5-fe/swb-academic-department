@@ -190,6 +190,8 @@ export function buildDataset(
       termOrder: 2026 * 12 + 9,
       fileName: 'Tong_Hop_Lop_Fall_2026_Half1.xlsx',
     },
+    minorRows: [],
+    minorsCatalog: [],
   };
 }
 
@@ -245,6 +247,8 @@ export async function loadDefaultSampleDataset(): Promise<DatasetState> {
         termOrder: 2026 * 12 + 9,
         fileName: 'Tong_Hop_Lop_Fall_2026_Half1.xlsx',
       },
+      minorRows: [],
+      minorsCatalog: [],
     };
   }
 }

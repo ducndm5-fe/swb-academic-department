@@ -43,8 +43,8 @@ import {
   isVovCourse,
 } from '../../utils/coursePlanning';
 import {
-  DCO_MINOR_COURSES,
-  ensureDcoCoursesInCatalog,
+  getMinorDesignCoursesFromCatalog,
+  syncMinorCoursesIntoCatalog,
 } from '../../utils/minorRules';
 import {
   addedRecordToCustomCourse,
@@ -174,10 +174,15 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
   const effectiveCourseCatalog = useMemo(() => {
     const merged = new Map(dataset.courseCatalog);
     syncAddedCoursesIntoCatalog(merged, addedCourses);
-    ensureDcoCoursesInCatalog(merged);
+    syncMinorCoursesIntoCatalog(merged, dataset.minorRows);
     ensureVovCoursesInCatalog(merged, dataset.allTranscripts, dataset.exemptions);
     return merged;
-  }, [dataset.courseCatalog, addedCourses, dataset.allTranscripts, dataset.exemptions]);
+  }, [dataset.courseCatalog, dataset.minorRows, addedCourses, dataset.allTranscripts, dataset.exemptions]);
+
+  const minorDesignCourses = useMemo(
+    () => getMinorDesignCoursesFromCatalog(dataset.minorsCatalog),
+    [dataset.minorsCatalog]
+  );
 
   const vovColumnsSeed = useMemo(
     () =>
@@ -193,11 +198,11 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
   const unitProgramMap = useMemo(
     () =>
       buildUnitProgramMap(dataset.sequenceSheets, {
-        minorDesignCodes: DCO_MINOR_COURSES.map((d) => d.code),
+        minorDesignCodes: minorDesignCourses.map((d) => d.code),
         vovCodes: vovColumnsSeed.map((v) => v.code),
         addedCourses,
       }),
-    [dataset.sequenceSheets, vovColumnsSeed, addedCourses]
+    [dataset.sequenceSheets, minorDesignCourses, vovColumnsSeed, addedCourses]
   );
 
   const detectedIntake = useMemo(
@@ -266,8 +271,8 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
 
       const existingCodes = new Set(plannedList.map((p) => p.code.toUpperCase()));
 
-      // Include Minor Design (MN-MMDESV)
-      for (const dco of DCO_MINOR_COURSES) {
+      // Include Minor Design (MN-MMDESV) dynamically from Minor sheet
+      for (const dco of minorDesignCourses) {
         const code = dco.code.toUpperCase();
         if (!existingCodes.has(code)) {
           plannedList.push({
@@ -470,6 +475,7 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
       dataset.exemptionsByStudent,
       detectedIntake.order,
       unitProgramMap,
+      minorDesignCourses,
     ]
   );
 

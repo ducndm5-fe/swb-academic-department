@@ -10,7 +10,12 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { CourseInfo, SheetMapping, AddedCourseRecord } from '../types';
+import {
+  CourseInfo,
+  SheetMapping,
+  AddedCourseRecord,
+  RecognizedMinorDefinition,
+} from '../types';
 import {
   extractCoursePlanningMatrixData,
   isCellTicked,
@@ -25,6 +30,7 @@ interface CoursePlanningMatrixSectionProps {
   courseCatalog: Map<string, CourseInfo>;
   onSelectCourse: (courseCode: string) => void;
   currentTermOverride?: string;
+  minorsCatalog?: RecognizedMinorDefinition[];
 }
 
 export const CoursePlanningMatrixSection: React.FC<CoursePlanningMatrixSectionProps> = ({
@@ -32,6 +38,7 @@ export const CoursePlanningMatrixSection: React.FC<CoursePlanningMatrixSectionPr
   courseCatalog,
   onSelectCourse,
   currentTermOverride,
+  minorsCatalog,
 }) => {
   // 1. Added courses from Supabase/localStorage pool
   const [addedCoursesPool, setAddedCoursesPool] = useState<AddedCourseRecord[]>([]);
@@ -57,9 +64,10 @@ export const CoursePlanningMatrixSection: React.FC<CoursePlanningMatrixSectionPr
       courseCatalog,
       addedCoursesPool,
       [],
-      currentTermOverride
+      currentTermOverride,
+      minorsCatalog
     );
-  }, [sequenceSheets, courseCatalog, addedCoursesPool, currentTermOverride]);
+  }, [sequenceSheets, courseCatalog, addedCoursesPool, currentTermOverride, minorsCatalog]);
 
   const { allTerms, currentTerm, lastTerm, rows } = matrixData;
 

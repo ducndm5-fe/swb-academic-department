@@ -1,7 +1,32 @@
 import React, { useState, useMemo } from 'react';
-import { Search, GraduationCap, Layers, CheckCircle2, Calendar, Clock, FileSpreadsheet, RotateCw, AlertCircle } from 'lucide-react';
-import { CourseInfo, Student, StudentTranscriptProfile, SheetMapping, TranscriptEntry, ExemptionEntry, CurrentTermInfo } from '../types';
-import { RECOGNIZED_MINORS_CATALOG } from '../utils/minorRules';
+import {
+  Search,
+  GraduationCap,
+  Layers,
+  CheckCircle2,
+  Calendar,
+  Clock,
+  FileSpreadsheet,
+  RotateCw,
+  AlertCircle,
+  ArrowRightLeft,
+} from 'lucide-react';
+import {
+  CourseInfo,
+  Student,
+  StudentTranscriptProfile,
+  SheetMapping,
+  TranscriptEntry,
+  ExemptionEntry,
+  CurrentTermInfo,
+  RecognizedMinorDefinition,
+  MinorUnitRow,
+} from '../types';
+import {
+  getRuntimeMinorsCatalog,
+  isBusStudent,
+  getMinorSlotsForStudent,
+} from '../utils/minorRules';
 import { deriveEffectiveTerms } from './PathwayMatrix';
 import { normalizeTermToIntakeCode, resolveDefaultIntakeCode } from '../utils/mappingRules';
 import { formatSemester } from '../utils/formatSemester';
@@ -23,6 +48,8 @@ interface CourseCatalogViewProps {
   onSelectStudent?: (student: Student) => void;
   sequenceSheets?: Map<string, SheetMapping>;
   currentTermInfo?: CurrentTermInfo;
+  minorsCatalog?: RecognizedMinorDefinition[];
+  minorRows?: MinorUnitRow[];
 }
 
 export type TranscriptStatusType = 'Pass' | 'Đang học' | 'Fail' | 'Chưa học';
@@ -40,22 +67,16 @@ function computeTranscriptStatus(
   cleanCode: string,
   profile: StudentTranscriptProfile
 ): TranscriptStatusType {
-  // 1. Pass / Transfer / Passed
   if (profile.completedUnits.has(cleanCode)) {
     return 'Pass';
   }
-
-  // 2. Currently Studying / Enrolled
   if (profile.studyingUnits.has(cleanCode)) {
     return 'Đang học';
   }
-
-  // 3. Previously Failed and not yet passed/re-enrolled
   if (profile.failedUnits.has(cleanCode)) {
     return 'Fail';
   }
 
-  // 4. Double check transcripts array in case of status naming nuances
   const records = profile.transcripts.filter(
     (t) => t.unit_code.trim().toUpperCase() === cleanCode
   );
@@ -103,38 +124,80 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
   onSelectStudent,
   sequenceSheets = new Map(),
   currentTermInfo,
+  minorsCatalog,
 }) => {
   const [facultyFilter, setFacultyFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedReportMinorCode, setSelectedReportMinorCode] = useState<string | null>(null);
+  const [minorPathFilter, setMinorPathFilter] = useState<'AUTO' | 'ALL' | 'BUS' | 'NON_BUS'>('AUTO');
+
+  const effectiveMinorsCatalog = useMemo(() => {
+    return minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : getRuntimeMinorsCatalog();
+  }, [minorsCatalog]);
+
+  const minorCodeSet = useMemo(() => {
+    return new Set(effectiveMinorsCatalog.map((m) => m.code.toUpperCase()));
+  }, [effectiveMinorsCatalog]);
+
+  const minorUnitCodeSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of effectiveMinorsCatalog) {
+      for (const c of m.courses) {
+        set.add(c.code.toUpperCase());
+      }
+    }
+    return set;
+  }, [effectiveMinorsCatalog]);
+
+  const studentIsBus = useMemo(() => {
+    if (!selectedStudent) return null;
+    return isBusStudent(selectedStudent, currentSheetMapping?.sheetCode || null);
+  }, [selectedStudent, currentSheetMapping]);
+
+  const activeMinorFilterMode: 'ALL' | 'BUS' | 'NON_BUS' = useMemo(() => {
+    if (minorPathFilter === 'AUTO') {
+      if (studentIsBus === true) return 'BUS';
+      if (studentIsBus === false) return 'NON_BUS';
+      return 'ALL';
+    }
+    return minorPathFilter;
+  }, [minorPathFilter, studentIsBus]);
 
   const courses = useMemo(() => Array.from(courseCatalog.values()), [courseCatalog]);
 
   const addedCount = useMemo(() => {
-    return courses.filter((c) => c.isAdded || c.sourceType === 'off_sequence' || c.faculty === 'Added').length;
-  }, [courses]);
+    return courses.filter(
+      (c) =>
+        (c.isAdded || c.faculty === 'Added') &&
+        !minorCodeSet.has((c.faculty || '').toUpperCase())
+    ).length;
+  }, [courses, minorCodeSet]);
 
   const faculties = useMemo(() => {
     const set = new Set<string>();
     courses.forEach((c) => {
-      if (c.faculty && c.faculty !== 'Added' && c.faculty !== 'MN-MMDESV') {
+      if (c.faculty && c.faculty !== 'Added') {
         set.add(c.faculty);
       }
     });
-    const standard = ['CS', 'BUS', 'MCMN', 'MN-MMDESV'];
-    const other = Array.from(set).filter((f) => !standard.includes(f)).sort();
-    return [...standard, ...other, 'Added'];
-  }, [courses]);
+    const standard = ['CS', 'BUS', 'MCMN'];
+    const minorFaculties = Array.from(set)
+      .filter((f) => minorCodeSet.has(f.toUpperCase()))
+      .sort();
+    const other = Array.from(set)
+      .filter((f) => !standard.includes(f) && !minorCodeSet.has(f.toUpperCase()))
+      .sort();
+    return [...standard, ...minorFaculties, ...other, 'Added'];
+  }, [courses, minorCodeSet]);
 
   const filteredCourses = useMemo(() => {
     return courses.filter((c) => {
       if (facultyFilter !== 'ALL') {
         if (facultyFilter === 'Added') {
-          if (!c.isAdded && c.sourceType !== 'off_sequence' && c.faculty !== 'Added') {
-            return false;
-          }
-        } else if (facultyFilter === 'MN-MMDESV') {
-          if (c.faculty !== 'MN-MMDESV' && !c.code.startsWith('DCO')) {
+          if (
+            (!c.isAdded && c.sourceType !== 'off_sequence' && c.faculty !== 'Added') ||
+            minorCodeSet.has((c.faculty || '').toUpperCase())
+          ) {
             return false;
           }
         } else if (c.faculty !== facultyFilter) {
@@ -151,7 +214,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
       }
       return true;
     });
-  }, [courses, facultyFilter, searchQuery]);
+  }, [courses, facultyFilter, searchQuery, minorCodeSet]);
 
   // Compute 9-term sequence for the student if available
   const effectiveTerms = useMemo(() => {
@@ -169,10 +232,19 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
     return deriveEffectiveTerms(block, isOjtEnabled !== false);
   }, [currentSheetMapping, currentIntakeCode, isOjtEnabled, selectedStudent]);
 
-  /**
-   * Evaluates if a course belongs to student's core/major/elective pathway
-   * and returns its placement and transcript status
-   */
+  const studentMandatorySet = useMemo(() => {
+    const set = new Set<string>();
+    for (const term of effectiveTerms) {
+      for (const c of term.courses) {
+        const clean = (c || '').trim().toUpperCase();
+        if (clean && clean !== 'ELECTIVE') {
+          set.add(clean);
+        }
+      }
+    }
+    return set;
+  }, [effectiveTerms]);
+
   const getCoursePathwayStatus = (courseCode: string): CoursePathwayInfo | null => {
     if (!selectedStudent || !studentProfile) {
       return null;
@@ -181,7 +253,6 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
     const clean = courseCode.trim().toUpperCase();
     const transcriptStatus = computeTranscriptStatus(clean, studentProfile);
 
-    // 1. Check if course is explicitly in effectiveTerms on the 9-term matrix
     for (let tIdx = 0; tIdx < effectiveTerms.length; tIdx++) {
       const term = effectiveTerms[tIdx];
       const match = term.courses.some((c) => c.trim().toUpperCase() === clean);
@@ -194,7 +265,6 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
       }
     }
 
-    // 2. Check student transcripts (Pass, Transfer, Studying)
     const trans = studentProfile.transcripts.find(
       (t) => t.unit_code.trim().toUpperCase() === clean
     );
@@ -227,7 +297,6 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
       }
     }
 
-    // 3. Check student elective units taken
     const elective = studentProfile.electiveUnitsTaken.find(
       (e) => e.unit_code.trim().toUpperCase() === clean
     );
@@ -306,8 +375,6 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
               const count =
                 fac === 'Added'
                   ? addedCount
-                  : fac === 'MN-MMDESV'
-                  ? courses.filter((c) => c.faculty === 'MN-MMDESV' || c.code.startsWith('DCO')).length
                   : courses.filter((c) => c.faculty === fac).length;
 
               return (
@@ -342,257 +409,459 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-hairline/70">
-              {filteredCourses.map((c, i) => (
-                <tr
-                  key={i}
-                  onClick={() => onSelectCourse(c.code)}
-                  className="hover:bg-surface-subtle/60 cursor-pointer transition-colors"
-                >
-                  <td className="py-2.5 px-4 text-center font-semibold text-ink-secondary">
-                    {c.faculty}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono font-bold text-ink-primary">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span>{c.code}</span>
-                      {(c.isAdded || c.sourceType === 'off_sequence') && (
-                        <StatusBadge variant="warning" className="font-sans">
-                          Added
-                        </StatusBadge>
-                      )}
-                      {(c.faculty === 'MN-MMDESV' || c.code.startsWith('DCO')) && (
-                        <StatusBadge variant="ne" className="font-sans">
-                          Minor
-                        </StatusBadge>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <span className="bg-surface-subtle text-ink-secondary border border-border-hairline px-2 py-0.5 rounded-[var(--radius-sm)] font-medium">
-                      {c.type}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-4 font-semibold text-ink-primary">
-                    {c.name}
-                  </td>
-                  <td className="py-2.5 px-3 text-right font-mono text-ink-secondary tabular-nums">
-                    {c.cps} CPS
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <code className="font-mono text-ink-secondary bg-surface-subtle border border-border-hairline px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px]">
-                      {c.requisites && c.requisites.trim() && c.requisites.trim().toUpperCase() !== '#N/A'
-                        ? c.requisites
-                        : 'None'}
-                    </code>
-                  </td>
-                </tr>
-              ))}
+              {filteredCourses.map((c, i) => {
+                const isMinorCourse =
+                  minorUnitCodeSet.has(c.code.toUpperCase()) ||
+                  minorCodeSet.has((c.faculty || '').toUpperCase());
+
+                return (
+                  <tr
+                    key={i}
+                    onClick={() => onSelectCourse(c.code)}
+                    className="hover:bg-surface-subtle/60 cursor-pointer transition-colors"
+                  >
+                    <td className="py-2.5 px-4 text-center font-semibold text-ink-secondary">
+                      {c.faculty}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-ink-primary">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>{c.code}</span>
+                        {(c.isAdded || (c.sourceType === 'off_sequence' && !minorCodeSet.has((c.faculty || '').toUpperCase()))) && (
+                          <StatusBadge variant="warning" className="font-sans">
+                            Added
+                          </StatusBadge>
+                        )}
+                        {isMinorCourse && (
+                          <StatusBadge variant="ne" className="font-sans">
+                            Minor
+                          </StatusBadge>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className="bg-surface-subtle text-ink-secondary border border-border-hairline px-2 py-0.5 rounded-[var(--radius-sm)] font-medium">
+                        {c.type}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 font-semibold text-ink-primary">
+                      {c.name}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-ink-secondary tabular-nums">
+                      {c.cps} CPS
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <code className="font-mono text-ink-secondary bg-surface-subtle border border-border-hairline px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px]">
+                        {c.requisites && c.requisites.trim() && c.requisites.trim().toUpperCase() !== '#N/A'
+                          ? c.requisites
+                          : 'None'}
+                      </code>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* 2. Recognized Minors Section (Swinburne Vietnam) */}
+      {/* 2. Recognized Minors Section (Driven dynamically by sheet Minor) */}
       <section className="space-y-6 pt-2">
         <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-hairline">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-hairline">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="p-1.5 rounded-[var(--radius-md)] bg-status-ne-bg text-status-ne border border-status-ne-border">
                   <Layers className="w-5 h-5" />
                 </span>
                 <h2 className="text-base font-bold text-ink-primary tracking-tight">
                   Minor được công nhận (Swinburne Vietnam)
                 </h2>
+                <StatusBadge variant="ne" mono>
+                  {effectiveMinorsCatalog.length} minors (sheet Minor)
+                </StatusBadge>
               </div>
               <p className="text-xs text-ink-muted mt-1 italic">
-                Sinh viên mọi ngành có thể đăng ký minor qua slot Elective (và Overload nếu được duyệt).
+                Đọc động từ sheet Minor trong course_sequence_mapping.xlsx · Hỗ trợ lộ trình BUS vs Non-BUS và môn thay thế (Replacement / Phasing out).
               </p>
             </div>
 
-            {selectedStudent ? (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline text-xs">
-                <span className="text-ink-muted font-medium">Đối chiếu SV:</span>
-                <span className="font-mono font-bold text-ink-primary">{selectedStudent.student_code}</span>
-                <span className="text-ink-secondary">· {selectedStudent.full_name}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Path filter: Theo SV / Tất cả / BUS / Non-BUS */}
+              <div className="inline-flex items-center gap-1 p-1 bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] text-xs">
+                {[
+                  {
+                    id: 'AUTO' as const,
+                    label: selectedStudent
+                      ? `Theo SV (${studentIsBus ? 'BUS' : 'Non-BUS'})`
+                      : 'Tất cả dòng',
+                  },
+                  ...(selectedStudent ? [{ id: 'ALL' as const, label: 'Tất cả dòng' }] : []),
+                  { id: 'BUS' as const, label: 'Lộ trình BUS' },
+                  { id: 'NON_BUS' as const, label: 'Lộ trình Non-BUS' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMinorPathFilter(opt.id)}
+                    className={`px-2.5 py-1 rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap ${
+                      minorPathFilter === opt.id
+                        ? 'bg-surface text-ink-primary font-semibold shadow-(--shadow-card)'
+                        : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline text-xs text-ink-muted">
-                <span>Chưa chọn sinh viên để đối chiếu lộ trình</span>
-              </div>
-            )}
+
+              {selectedStudent ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline text-xs">
+                  <span className="text-ink-muted font-medium">Đối chiếu SV:</span>
+                  <span className="font-mono font-bold text-ink-primary">{selectedStudent.student_code}</span>
+                  <span className="text-ink-secondary">· {selectedStudent.full_name}</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline text-xs text-ink-muted">
+                  <span>Chưa chọn sinh viên để đối chiếu lộ trình</span>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="mt-6 space-y-6">
-            {RECOGNIZED_MINORS_CATALOG.map((minor) => {
-              const totalCPS = minor.courses.reduce((sum, c) => sum + c.cps, 0);
+          {effectiveMinorsCatalog.length === 0 ? (
+            <div className="mt-6 p-8 text-center text-xs text-ink-muted bg-surface-subtle rounded-[var(--radius-lg)] border border-border-hairline">
+              Chưa có dữ liệu từ sheet <code className="font-mono font-bold">Minor</code> trong file mapping. Vui lòng nạp file <code className="font-mono">course_sequence_mapping.xlsx</code> có sheet Minor.
+            </div>
+          ) : (
+            <div className="mt-6 space-y-6">
+              {effectiveMinorsCatalog.map((minor) => {
+                // Determine applicable active/replacement slots for current filter
+                const busSheetStudent: Student | null =
+                  activeMinorFilterMode === 'BUS'
+                    ? ({ course_intake: 'BUS', major_intake: 'BUS', status: 'INTAKE COURSE', student_login: '', full_name: '', student_code: '', intake_course: '' } as Student)
+                    : activeMinorFilterMode === 'NON_BUS'
+                    ? ({ course_intake: 'CS', major_intake: 'CS', status: 'INTAKE COURSE', student_login: '', full_name: '', student_code: '', intake_course: '' } as Student)
+                    : selectedStudent || null;
 
-              return (
-                <div
-                  key={minor.code}
-                  className="rounded-[var(--radius-lg)] border border-border-hairline overflow-hidden shadow-(--shadow-card) bg-surface"
-                >
-                  {/* Table Header / Title */}
-                  <div className="px-4 py-3 bg-surface-subtle/70 border-b border-border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="w-2 h-2 rounded-full bg-status-ne" />
-                      <h3 className="text-sm font-bold text-ink-primary">
-                        {minor.title}
-                      </h3>
-                      <StatusBadge variant="ne" mono>
-                        {minor.courses.length} môn · {totalCPS} CPS
-                      </StatusBadge>
+                const effectiveFilterSheet =
+                  activeMinorFilterMode === 'BUS'
+                    ? 'BUS-BA'
+                    : activeMinorFilterMode === 'NON_BUS'
+                    ? 'CS-AI'
+                    : currentSheetMapping?.sheetCode || null;
+
+                const activeSlotsForView =
+                  activeMinorFilterMode === 'ALL'
+                    ? minor.slots
+                    : getMinorSlotsForStudent(
+                        minor,
+                        busSheetStudent,
+                        effectiveFilterSheet,
+                        activeMinorFilterMode === 'BUS' || activeMinorFilterMode === 'NON_BUS'
+                          ? minorPathFilter === 'AUTO'
+                            ? studentMandatorySet
+                            : undefined
+                          : undefined
+                      );
+
+                const activePrimarySet = new Set(activeSlotsForView.map((s) => s.primaryCode));
+                const activeLegacySet = new Set(
+                  activeSlotsForView.flatMap((s) => s.legacyCodes)
+                );
+
+                // Rows to display in table
+                const displayedCourses = minor.courses.filter((c) => {
+                  if (activeMinorFilterMode === 'ALL') return true;
+                  return (
+                    activePrimarySet.has(c.code.toUpperCase()) ||
+                    activeLegacySet.has(c.code.toUpperCase())
+                  );
+                });
+
+                const slotCount = activeSlotsForView.length;
+                const totalCPS = activeSlotsForView.reduce(
+                  (sum, s) => sum + (s.primaryRow.cps || 12.5),
+                  0
+                );
+
+                return (
+                  <div
+                    key={minor.code}
+                    className="rounded-[var(--radius-lg)] border border-border-hairline overflow-hidden shadow-(--shadow-card) bg-surface"
+                  >
+                    {/* Table Header / Title */}
+                    <div className="px-4 py-3 bg-surface-subtle/70 border-b border-border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="w-2 h-2 rounded-full bg-status-ne" />
+                        <h3 className="text-sm font-bold text-ink-primary">
+                          {minor.title}
+                        </h3>
+                        <StatusBadge variant="ne" mono>
+                          {slotCount} slot · {totalCPS} CPS
+                        </StatusBadge>
+                        {activeMinorFilterMode !== 'ALL' && (
+                          <StatusBadge
+                            variant={activeMinorFilterMode === 'BUS' ? 'warning' : 'studying'}
+                          >
+                            {activeMinorFilterMode === 'BUS' ? 'Path: BUS' : 'Path: Non-BUS'}
+                          </StatusBadge>
+                        )}
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedReportMinorCode(minor.code)}
+                        className="text-status-ne border-status-ne-border hover:bg-status-ne-bg self-start sm:self-auto"
+                        title={`Xem danh sách sinh viên đã hoàn thành hoặc đang học ít nhất 1 môn của ${minor.code}`}
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        <span>Báo cáo tiến độ</span>
+                      </Button>
                     </div>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedReportMinorCode(minor.code)}
-                      className="text-status-ne border-status-ne-border hover:bg-status-ne-bg self-start sm:self-auto"
-                      title={`Xem danh sách sinh viên đã hoàn thành hoặc đang học ít nhất 1 môn của ${minor.code}`}
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      <span>Báo cáo tiến độ</span>
-                    </Button>
-                  </div>
+                    {/* Table */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead className="bg-surface-subtle/80 border-b border-border-hairline text-ink-secondary font-semibold">
+                          <tr>
+                            <th className="py-2.5 px-3 text-center w-16 whitespace-nowrap">STT</th>
+                            <th className="py-2.5 px-3 w-32 whitespace-nowrap">Mã môn</th>
+                            <th className="py-2.5 px-4 min-w-[200px]">Tên môn</th>
+                            <th className="py-2.5 px-3 min-w-[140px]">Vai trò / Trạng thái</th>
+                            <th className="py-2.5 px-3 text-center w-24 whitespace-nowrap">Path</th>
+                            <th className="py-2.5 px-3 text-right w-20 whitespace-nowrap">CPS</th>
+                            <th className="py-2.5 px-4 min-w-[180px]">Tiên quyết</th>
+                            <th className="py-2.5 px-4 min-w-[160px] whitespace-nowrap">Trên lộ trình SV</th>
+                            <th className="py-2.5 px-4 min-w-[220px]">Ghi chú nghiệp vụ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border-hairline/70">
+                          {displayedCourses.map((c, idx) => {
+                            const pathwayStatus = getCoursePathwayStatus(c.code);
+                            const isPhasingOut = c.status.toLowerCase() === 'phasing out';
+                            const isReplacement = c.status.toLowerCase() === 'replacement';
 
-                  {/* Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left border-collapse">
-                      <thead className="bg-surface-subtle/80 border-b border-border-hairline text-ink-secondary font-semibold">
-                        <tr>
-                          <th className="py-2.5 px-3 text-center w-28 whitespace-nowrap">
-                            STT (gợi ý)
-                          </th>
-                          <th className="py-2.5 px-3 w-28 whitespace-nowrap">Mã</th>
-                          <th className="py-2.5 px-4 min-w-[220px]">Tên</th>
-                          <th className="py-2.5 px-3 text-right w-20 whitespace-nowrap">CPS</th>
-                          <th className="py-2.5 px-4 min-w-[200px]">Tiên quyết</th>
-                          <th className="py-2.5 px-4 min-w-[200px] whitespace-nowrap">Trên lộ trình SV</th>
-                          <th className="py-2.5 px-4 min-w-[240px]">Gợi ý sắp xếp</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border-hairline/70">
-                        {minor.courses.map((c) => {
-                          const pathwayStatus = getCoursePathwayStatus(c.code);
+                            return (
+                              <tr
+                                key={`${minor.code}-${c.code}-${idx}`}
+                                onClick={() => onSelectCourse(c.code)}
+                                className={`cursor-pointer transition-colors ${
+                                  isPhasingOut
+                                    ? 'bg-slate-300/80 hover:bg-slate-300 text-slate-700'
+                                    : 'hover:bg-surface-subtle/60'
+                                }`}
+                              >
+                                <td className="py-3 px-3 text-center font-mono tabular-nums font-bold text-ink-secondary">
+                                  <span
+                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-full border text-xs ${
+                                      isPhasingOut
+                                        ? 'bg-slate-400/50 border-slate-500/50 text-slate-800'
+                                        : 'bg-surface-subtle border-border-hairline text-ink-primary'
+                                    }`}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                </td>
 
-                          return (
-                            <tr
-                              key={c.code}
-                              onClick={() => onSelectCourse(c.code)}
-                              className="hover:bg-surface-subtle/60 cursor-pointer transition-colors"
-                            >
-                              {/* STT (theo thứ tự học gợi ý) */}
-                              <td className="py-3 px-3 text-center font-mono tabular-nums font-bold text-ink-secondary">
-                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-surface-subtle border border-border-hairline text-ink-primary text-xs">
-                                  {c.stt}
-                                </span>
-                              </td>
+                                <td className="py-3 px-3 font-mono font-bold text-ink-primary">
+                                  <div className="flex flex-col gap-1">
+                                    <span
+                                      className={
+                                        isPhasingOut
+                                          ? 'text-slate-700 line-through decoration-slate-600 decoration-[1.5px]'
+                                          : 'text-brand-red hover:underline'
+                                      }
+                                    >
+                                      {c.code}
+                                    </span>
+                                    {c.replacesCode && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-normal text-status-completed">
+                                        <ArrowRightLeft className="w-2.5 h-2.5" />
+                                        thay {c.replacesCode}
+                                      </span>
+                                    )}
+                                    {c.replacedByCode && (
+                                      <span
+                                        className={`inline-flex items-center gap-1 text-[10px] font-medium ${
+                                          isPhasingOut ? 'text-slate-700' : 'text-status-warning'
+                                        }`}
+                                      >
+                                        → {c.replacedByCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
 
-                              {/* Mã môn */}
-                              <td className="py-3 px-3 font-mono font-bold text-ink-primary">
-                                <span className="text-brand-red hover:underline">
-                                  {c.code}
-                                </span>
-                              </td>
+                                <td
+                                  className={`py-3 px-4 font-semibold ${
+                                    isPhasingOut ? 'text-slate-700' : 'text-ink-primary'
+                                  }`}
+                                >
+                                  {c.name}
+                                </td>
 
-                              {/* Tên môn */}
-                              <td className="py-3 px-4 font-semibold text-ink-primary">
-                                {c.name}
-                              </td>
-
-                              {/* CPS */}
-                              <td className="py-3 px-3 text-right font-mono text-ink-secondary tabular-nums font-medium">
-                                {c.cps} CPS
-                              </td>
-
-                              {/* Tiên quyết */}
-                              <td className="py-3 px-4">
-                                <code className="font-mono text-ink-secondary bg-surface-subtle border border-border-hairline px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] inline-block">
-                                  {c.requisites}
-                                </code>
-                              </td>
-
-                              {/* Trên lộ trình SV & Trạng thái học tập */}
-                              <td className="py-3 px-4">
-                                {pathwayStatus === null ? (
-                                  <span className="text-ink-muted font-mono text-base font-bold pl-3">—</span>
-                                ) : (
+                                <td className="py-3 px-3">
                                   <div className="flex flex-col items-start gap-1">
-                                    {/* Dòng 1: Vị trí trên path */}
-                                    {pathwayStatus.isOnPathway ? (
-                                      <StatusBadge
-                                        variant="completed"
-                                        icon={<CheckCircle2 className="w-3 h-3" />}
-                                      >
-                                        Thuộc lộ trình
-                                      </StatusBadge>
-                                    ) : (
-                                      <StatusBadge variant="ne">
-                                        Ngoài lộ trình (Minor)
-                                      </StatusBadge>
-                                    )}
+                                    <StatusBadge
+                                      variant={
+                                        c.role.toLowerCase().includes('bus-required')
+                                          ? 'warning'
+                                          : c.role.toLowerCase().includes('alternative')
+                                          ? 'elective'
+                                          : 'neutral'
+                                      }
+                                    >
+                                      {c.role}
+                                    </StatusBadge>
+                                    <StatusBadge
+                                      variant={
+                                        isReplacement
+                                          ? 'completed'
+                                          : isPhasingOut
+                                          ? 'neutral'
+                                          : 'studying'
+                                      }
+                                      className={
+                                        isPhasingOut
+                                          ? 'bg-slate-700! text-slate-100! border-slate-700!'
+                                          : ''
+                                      }
+                                    >
+                                      {c.status}
+                                    </StatusBadge>
+                                  </div>
+                                </td>
 
-                                    {/* Dòng 2: Trạng thái transcript */}
-                                    {pathwayStatus.transcriptStatus === 'Pass' && (
-                                      <StatusBadge
-                                        variant="completed"
-                                        icon={<CheckCircle2 className="w-3 h-3" />}
-                                      >
-                                        Pass
+                                <td className="py-3 px-3 text-center">
+                                  <div className="flex items-center justify-center gap-1 flex-wrap">
+                                    {c.pathBus && (
+                                      <StatusBadge variant="warning" mono>
+                                        BUS
                                       </StatusBadge>
                                     )}
-                                    {pathwayStatus.transcriptStatus === 'Đang học' && (
-                                      <StatusBadge
-                                        variant="studying"
-                                        icon={<RotateCw className="w-3 h-3" />}
-                                      >
-                                        Đang học
-                                      </StatusBadge>
-                                    )}
-                                    {pathwayStatus.transcriptStatus === 'Fail' && (
-                                      <StatusBadge
-                                        variant="failed"
-                                        icon={<AlertCircle className="w-3 h-3" />}
-                                      >
-                                        Fail
-                                      </StatusBadge>
-                                    )}
-                                    {pathwayStatus.transcriptStatus === 'Chưa học' && (
-                                      <StatusBadge
-                                        variant="neutral"
-                                        icon={<Clock className="w-3 h-3" />}
-                                      >
-                                        Chưa học
+                                    {c.pathNonBus && (
+                                      <StatusBadge variant="studying" mono>
+                                        Non-BUS
                                       </StatusBadge>
                                     )}
                                   </div>
-                                )}
-                              </td>
+                                </td>
 
-                              {/* Gợi ý sắp xếp */}
-                              <td className="py-3 px-4">
-                                {pathwayStatus?.isOnPathway ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-semibold bg-status-completed-bg text-status-completed border border-status-completed-border font-mono tabular-nums">
-                                    <Calendar className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{pathwayStatus.termDisplay}</span>
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium bg-surface-subtle text-ink-primary border border-border-hairline">
-                                    <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                                    <span>{c.outsideArrangement}</span>
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                                <td
+                                  className={`py-3 px-3 text-right font-mono tabular-nums font-medium ${
+                                    isPhasingOut ? 'text-slate-700' : 'text-ink-secondary'
+                                  }`}
+                                >
+                                  {c.cps} CPS
+                                </td>
+
+                                <td className="py-3 px-4">
+                                  <code
+                                    className={`font-mono border px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] inline-block ${
+                                      isPhasingOut
+                                        ? 'bg-slate-200/85 border-slate-400/70 text-slate-700'
+                                        : 'bg-surface-subtle border-border-hairline text-ink-secondary'
+                                    }`}
+                                  >
+                                    {c.requisites}
+                                  </code>
+                                </td>
+
+                                <td className="py-3 px-4">
+                                  {pathwayStatus === null ? (
+                                    <span
+                                      className={`font-mono text-base font-bold pl-3 ${
+                                        isPhasingOut ? 'text-slate-600' : 'text-ink-muted'
+                                      }`}
+                                    >
+                                      —
+                                    </span>
+                                  ) : (
+                                    <div className="flex flex-col items-start gap-1">
+                                      {pathwayStatus.isOnPathway ? (
+                                        <StatusBadge
+                                          variant="completed"
+                                          icon={<CheckCircle2 className="w-3 h-3" />}
+                                        >
+                                          Thuộc lộ trình
+                                        </StatusBadge>
+                                      ) : (
+                                        <StatusBadge variant="ne">
+                                          Ngoài lộ trình (Minor)
+                                        </StatusBadge>
+                                      )}
+
+                                      {pathwayStatus.transcriptStatus === 'Pass' && (
+                                        <StatusBadge
+                                          variant="completed"
+                                          icon={<CheckCircle2 className="w-3 h-3" />}
+                                        >
+                                          Pass
+                                        </StatusBadge>
+                                      )}
+                                      {pathwayStatus.transcriptStatus === 'Đang học' && (
+                                        <StatusBadge
+                                          variant="studying"
+                                          icon={<RotateCw className="w-3 h-3" />}
+                                        >
+                                          Đang học
+                                        </StatusBadge>
+                                      )}
+                                      {pathwayStatus.transcriptStatus === 'Fail' && (
+                                        <StatusBadge
+                                          variant="failed"
+                                          icon={<AlertCircle className="w-3 h-3" />}
+                                        >
+                                          Fail
+                                        </StatusBadge>
+                                      )}
+                                      {pathwayStatus.transcriptStatus === 'Chưa học' && (
+                                        <StatusBadge
+                                          variant="neutral"
+                                          icon={<Clock className="w-3 h-3" />}
+                                        >
+                                          Chưa học
+                                        </StatusBadge>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+
+                                <td className="py-3 px-4">
+                                  {pathwayStatus?.isOnPathway ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-semibold bg-status-completed-bg text-status-completed border border-status-completed-border font-mono tabular-nums">
+                                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{pathwayStatus.termDisplay}</span>
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium border ${
+                                        isPhasingOut
+                                          ? 'bg-slate-200/85 text-slate-700 border-slate-400/70'
+                                          : 'bg-surface-subtle text-ink-primary border-border-hairline'
+                                      }`}
+                                    >
+                                      <Clock
+                                        className={`w-3.5 h-3.5 shrink-0 ${
+                                          isPhasingOut ? 'text-slate-600' : 'text-ink-muted'
+                                        }`}
+                                      />
+                                      <span>{c.outsideArrangement}</span>
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -602,6 +871,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
         courseCatalog={courseCatalog}
         onSelectCourse={onSelectCourse}
         currentTermOverride={currentTermInfo?.termCode}
+        minorsCatalog={effectiveMinorsCatalog}
       />
 
       {/* Modal Báo cáo tiến độ Minor */}
@@ -614,6 +884,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
           transcriptsByStudent={transcriptsByStudent}
           exemptionsByStudent={exemptionsByStudent}
           courseCatalog={courseCatalog}
+          minorsCatalog={effectiveMinorsCatalog}
           onSelectStudent={onSelectStudent}
         />
       )}
