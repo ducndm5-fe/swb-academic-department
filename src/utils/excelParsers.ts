@@ -391,7 +391,7 @@ export function enrichStudentsWithExcelInfo(students: Student[], rows: any[][]):
     return idx >= 0 && idx < row.length ? String(row[idx] ?? '').trim() : '';
   };
 
-  const infoMap = new Map<string, { curriculum?: string; address?: string; phone?: string; major?: string }>();
+  const infoMap = new Map<string, { curriculum?: string; address?: string; phone?: string; major?: string; email?: string; personalEmail?: string }>();
 
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
@@ -402,6 +402,8 @@ export function enrichStudentsWithExcelInfo(students: Student[], rows: any[][]):
         address: getCol(row, 'address'),
         phone: getCol(row, 'phone_student'),
         major: getCol(row, 'major'),
+        email: getCol(row, 'email'),
+        personalEmail: getCol(row, 'personal_email'),
       });
     }
   }
@@ -413,6 +415,8 @@ export function enrichStudentsWithExcelInfo(students: Student[], rows: any[][]):
       if (info.address && !s.address) s.address = info.address;
       if (info.phone && !s.phone_student) s.phone_student = info.phone;
       if (!s.major_intake && info.major) s.major_intake = info.major;
+      if (info.email && !s.email) s.email = info.email;
+      if (info.personalEmail && !s.personal_email) s.personal_email = info.personalEmail;
     }
   }
 }

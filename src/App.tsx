@@ -16,6 +16,7 @@ import { RescheduleView } from './components/reschedule/RescheduleView';
 import { ClassArrangementView } from './components/classArrangement/ClassArrangementView';
 import { ExamDocumentsView } from './components/examDocuments/ExamDocumentsView';
 import { LecturerReportView } from './components/lecturerReport/LecturerReportView';
+import { AttendanceReviewView } from './components/AttendanceReviewView';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
 import { FileUploadSection } from './components/FileUploadSection';
@@ -34,6 +35,7 @@ import {
   TermKey,
 } from './utils/supabaseLoader';
 import { invalidateRescheduleCache } from './utils/reschedule/scheduleLoader';
+import { invalidateAttendanceReviewCache } from './utils/attendanceReview';
 import { buildStudentTranscriptProfile } from './utils/studentProfile';
 import {
   mapMajorToSheet,
@@ -83,6 +85,7 @@ function AcademicAppContent() {
   const [hasVisitedClassArrangement, setHasVisitedClassArrangement] = useState<boolean>(false);
   const [hasVisitedExamDocuments, setHasVisitedExamDocuments] = useState<boolean>(false);
   const [hasVisitedLecturerReport, setHasVisitedLecturerReport] = useState<boolean>(false);
+  const [hasVisitedAttendanceReview, setHasVisitedAttendanceReview] = useState<boolean>(false);
 
   useEffect(() => {
     if (activeView === 'reschedule') {
@@ -93,6 +96,8 @@ function AcademicAppContent() {
       setHasVisitedExamDocuments(true);
     } else if (activeView === 'lecturer_report') {
       setHasVisitedLecturerReport(true);
+    } else if (activeView === 'attendance_review') {
+      setHasVisitedAttendanceReview(true);
     }
   }, [activeView]);
 
@@ -120,6 +125,7 @@ function AcademicAppContent() {
     setDataset((prev) => ({ ...prev, isLoading: true }));
     invalidateAvailableTermsCache();
     invalidateRescheduleCache();
+    invalidateAttendanceReviewCache();
     try {
       const data = await loadDatasetFromSupabase(targetTerm);
       setDataset(data);
@@ -542,6 +548,22 @@ function AcademicAppContent() {
                 <ExamDocumentsView
                   dataset={dataset}
                   onOpenSupabaseHub={() => setIsSupabaseHubOpen(true)}
+                />
+              </div>
+            )}
+
+            {/* TAB 9: Attendance Review */}
+            {(hasVisitedAttendanceReview || activeView === 'attendance_review') && (
+              <div
+                className={activeView === 'attendance_review' ? 'block' : 'hidden'}
+                aria-hidden={activeView !== 'attendance_review'}
+              >
+                <AttendanceReviewView
+                  dataset={dataset}
+                  onSelectStudent={(student: Student) => {
+                    handleSelectStudent(student);
+                    setActiveView('pathway');
+                  }}
                 />
               </div>
             )}

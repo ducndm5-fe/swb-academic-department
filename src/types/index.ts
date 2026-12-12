@@ -265,7 +265,7 @@ export interface DatasetState {
   minorsCatalog?: RecognizedMinorDefinition[];
 }
 
-export type ActiveTab = 'landing' | 'pathway' | 'student_list' | 'ne_plan' | 'transcript' | 'catalog' | 'failed' | 'planning' | 'reschedule' | 'class_arrangement' | 'exam_documents' | 'lecturer_report';
+export type ActiveTab = 'landing' | 'pathway' | 'student_list' | 'ne_plan' | 'transcript' | 'catalog' | 'failed' | 'planning' | 'reschedule' | 'class_arrangement' | 'exam_documents' | 'lecturer_report' | 'attendance_review';
 
 export interface NEPlanRecord {
   id: string;

@@ -20,6 +20,7 @@ import {
   FileCheck2,
   Home,
   Presentation,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from './AuthGate';
 import { ActiveTab } from '../types';
@@ -108,6 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'class_arrangement', label: 'Class arrangement', icon: <LayoutGrid className="w-[18px] h-[18px] shrink-0" /> },
     { id: 'exam_documents', label: 'Exam documents', icon: <FileCheck2 className="w-[18px] h-[18px] shrink-0" /> },
     { id: 'lecturer_report', label: 'Lecturer report', icon: <Presentation className="w-[18px] h-[18px] shrink-0" /> },
+    { id: 'attendance_review', label: 'Attendance review', icon: <ClipboardCheck className="w-[18px] h-[18px] shrink-0" /> },
   ];
 
   const activeNavItem = navItems.find((item) => item.id === activeView);

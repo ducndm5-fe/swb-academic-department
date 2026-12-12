@@ -404,7 +404,7 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     // B. std_inf (SECURITY: No cccd!) - Student profile info
     fetchTableAll<any>(
       'std_inf',
-      'student_code, curriculum, major, address, phone_student, course, full_name, email, personal_email'
+      'student_code, student_code_au, curriculum, major, address, phone_student, course, full_name, email, personal_email'
     ),
 
     // C. aca_trans - All transcript records across terms (2829 rows)
@@ -486,24 +486,38 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
   }
 
   // 4. Enrich students with std_inf
-  const stdInfMap = new Map<string, { curriculum?: string; address?: string; phone?: string; major?: string; fullName?: string; email?: string; personalEmail?: string }>();
+  type StdInfEntry = {
+    curriculum?: string;
+    address?: string;
+    phone?: string;
+    major?: string;
+    fullName?: string;
+    email?: string;
+    personalEmail?: string;
+  };
+  const stdInfMap = new Map<string, StdInfEntry>();
+  const stdInfAuMap = new Map<string, StdInfEntry>();
+
   for (const info of rawStdInf) {
     const code = String(info.student_code || '').trim().toUpperCase();
-    if (code) {
-      stdInfMap.set(code, {
-        curriculum: info.curriculum ? String(info.curriculum).trim() : undefined,
-        address: info.address ? String(info.address).trim() : undefined,
-        phone: info.phone_student ? String(info.phone_student).trim() : undefined,
-        major: info.major ? String(info.major).trim() : undefined,
-        fullName: info.full_name ? String(info.full_name).trim() : undefined,
-        email: info.email ? String(info.email).trim() : undefined,
-        personalEmail: info.personal_email ? String(info.personal_email).trim() : undefined,
-      });
-    }
+    const auCode = String(info.student_code_au || '').trim().toUpperCase();
+    const entry: StdInfEntry = {
+      curriculum: info.curriculum ? String(info.curriculum).trim() : undefined,
+      address: info.address ? String(info.address).trim() : undefined,
+      phone: info.phone_student ? String(info.phone_student).trim() : undefined,
+      major: info.major ? String(info.major).trim() : undefined,
+      fullName: info.full_name ? String(info.full_name).trim() : undefined,
+      email: info.email ? String(info.email).trim() : undefined,
+      personalEmail: info.personal_email ? String(info.personal_email).trim() : undefined,
+    };
+    if (code) stdInfMap.set(code, entry);
+    if (auCode) stdInfAuMap.set(auCode, entry);
   }
 
   for (const s of students) {
-    const info = stdInfMap.get(s.student_code.toUpperCase());
+    const info =
+      stdInfMap.get(s.student_code.toUpperCase()) ||
+      (s.student_code_au ? stdInfAuMap.get(s.student_code_au.trim().toUpperCase()) : undefined);
     if (info) {
       if (info.curriculum && !s.curriculum) s.curriculum = info.curriculum;
       if (info.address && !s.address) s.address = info.address;
