@@ -29,6 +29,7 @@ import {
   exportFailedRecordsToCSV,
 } from '../utils/failedCourses';
 import { formatSemester } from '../utils/formatSemester';
+import { getStatusLabel, isWaitingForConditions } from '../utils/mappingRules';
 import { Button, StatusBadge } from './ui';
 
 interface FailedStudentsViewProps {
@@ -64,6 +65,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'CURRENTLY_STUDYING' | 'PASSED_LATER'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [onlyEnrolled, setOnlyEnrolled] = useState<boolean>(true); // default true: filter out Graduated / Dropped out
+  const [includeWaitingConditions, setIncludeWaitingConditions] = useState<boolean>(false); // default false: exclude Waiting for conditions
   const [onlyCoreAndMajorPending, setOnlyCoreAndMajorPending] = useState<boolean>(false);
 
   // View mode: 'list' (each row is 1 fail) vs 'grouped' (grouped by course code)
@@ -104,9 +106,31 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
     return Array.from(set).sort();
   }, [dataset.students]);
 
+  // Base enrollment scope (exclude Graduated/DO & Waiting for conditions when toggled off)
+  const baseScopeRecords = useMemo(() => {
+    return allFailedRecords.filter((r) => {
+      if (onlyEnrolled) {
+        const st = (r.studentStatus || '').trim().toLowerCase();
+        if (
+          st.includes('graduated') ||
+          st === 'do' ||
+          st.startsWith('do ') ||
+          st.startsWith('do-') ||
+          st.includes('dropped out')
+        ) {
+          return false;
+        }
+      }
+      if (!includeWaitingConditions && isWaitingForConditions(r.studentStatus)) {
+        return false;
+      }
+      return true;
+    });
+  }, [allFailedRecords, onlyEnrolled, includeWaitingConditions]);
+
   // Filter records
   const filteredRecords = useMemo(() => {
-    return allFailedRecords.filter((r) => {
+    return baseScopeRecords.filter((r) => {
       // 1. Fail semester filter
       if (failSemesterFilter !== 'ALL') {
         if (r.failSemester.toLowerCase() !== failSemesterFilter.toLowerCase()) {
@@ -140,15 +164,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
         }
       }
 
-      // 5. Only enrolled students (exclude GRADUATED, DO)
-      if (onlyEnrolled) {
-        const st = (r.studentStatus || '').toLowerCase();
-        if (st.includes('graduated') || st.includes('do') || st === 'dropped out') {
-          return false;
-        }
-      }
-
-      // 6. Only CORE / MAJOR pending retake
+      // 5. Only CORE / MAJOR pending retake
       if (onlyCoreAndMajorPending) {
         if (r.retakeStatus !== 'PENDING') return false;
         const cat = (r.category || '').toUpperCase();
@@ -157,7 +173,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
         }
       }
 
-      // 7. Search query
+      // 6. Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchName = r.fullName.toLowerCase().includes(q);
@@ -171,12 +187,11 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
       return true;
     });
   }, [
-    allFailedRecords,
+    baseScopeRecords,
     failSemesterFilter,
     categoryFilter,
     majorFilter,
     statusFilter,
-    onlyEnrolled,
     onlyCoreAndMajorPending,
     searchQuery,
   ]);
@@ -419,7 +434,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
                   : 'text-ink-secondary hover:text-ink-primary'
               }`}
             >
-              Tất cả ({allFailedRecords.length})
+              Tất cả ({baseScopeRecords.length})
             </button>
             <button
               type="button"
@@ -431,7 +446,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-status-failed" />
-              <span>Chưa hoàn thành ({allFailedRecords.filter((r) => r.retakeStatus === 'PENDING').length})</span>
+              <span>Chưa hoàn thành ({baseScopeRecords.filter((r) => r.retakeStatus === 'PENDING').length})</span>
             </button>
             <button
               type="button"
@@ -443,7 +458,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-status-studying" />
-              <span>Đang học lại ({allFailedRecords.filter((r) => r.retakeStatus === 'CURRENTLY_STUDYING').length})</span>
+              <span>Đang học lại ({baseScopeRecords.filter((r) => r.retakeStatus === 'CURRENTLY_STUDYING').length})</span>
             </button>
             <button
               type="button"
@@ -455,7 +470,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-status-completed" />
-              <span>Đã Pass lại ({allFailedRecords.filter((r) => r.retakeStatus === 'PASSED_LATER').length})</span>
+              <span>Đã Pass lại ({baseScopeRecords.filter((r) => r.retakeStatus === 'PASSED_LATER').length})</span>
             </button>
           </div>
 
@@ -469,6 +484,16 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
                 className="w-4 h-4 accent-brand-red rounded-[var(--radius-sm)] border-border-hairline focus:ring-brand-red/30"
               />
               <span className="text-xs font-medium">Chỉ SV còn theo học (bỏ Graduated / DO)</span>
+            </label>
+
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeWaitingConditions}
+                onChange={(e) => setIncludeWaitingConditions(e.target.checked)}
+                className="w-4 h-4 accent-brand-red rounded-[var(--radius-sm)] border-border-hairline focus:ring-brand-red/30"
+              />
+              <span className="text-xs font-medium">Bao gồm Waiting for conditions</span>
             </label>
 
             <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -612,7 +637,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
               Hiển thị <strong className="text-ink-primary font-mono tabular-nums">{filteredRecords.length} lượt</strong> ·
-              Mốc tính mở lại tương lai so với kỳ: <strong className="font-mono text-brand-red font-bold">{currentSemester}</strong>
+              Mốc tính mở lại tương lai so với kỳ: <strong className="font-mono text-brand-red font-bold">{formatSemester(currentSemester)}</strong>
             </p>
           </div>
 
@@ -700,7 +725,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
                       {/* 2. Status SV */}
                       <td className="py-3 px-3 whitespace-nowrap">
                         <StatusBadge variant="neutral">
-                          {r.studentStatus}
+                          {getStatusLabel(r.studentStatus)}
                         </StatusBadge>
                       </td>
 
@@ -983,7 +1008,7 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
           </div>
           <div>
             <span>Đang xem:</span>{' '}
-            <strong className="text-ink-primary font-mono tabular-nums">{filteredRecords.length}</strong> / {allFailedRecords.length} lượt fail
+            <strong className="text-ink-primary font-mono tabular-nums">{filteredRecords.length}</strong> / {baseScopeRecords.length} lượt fail
           </div>
         </div>
       </div>

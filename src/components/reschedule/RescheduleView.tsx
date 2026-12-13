@@ -32,6 +32,7 @@ import {
   getSlotTimeRange,
   normalizeIdentifier,
 } from '../../utils/reschedule/dateUtils';
+import { formatTermOptionMmmYy } from '../../utils/examDocuments/helpers';
 import { useAuth } from '../AuthGate';
 import { RescheduleRequestForm } from './RescheduleRequestForm';
 import { SmartSuggestions } from './SmartSuggestions';
@@ -401,7 +402,7 @@ export const RescheduleView: React.FC<RescheduleViewProps> = ({
               <option value="ALL">Tất cả học kỳ</option>
               {availableTerms.map((t) => (
                 <option key={t.key} value={t.key}>
-                  {t.label}
+                  {formatTermOptionMmmYy(t)}
                 </option>
               ))}
             </select>

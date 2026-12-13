@@ -13,7 +13,7 @@ import {
   FailedCourseRecord,
   ExemptionEntry,
 } from '../types';
-import { mapMajorToSheet } from './mappingRules';
+import { getStatusLabel, mapMajorToSheet } from './mappingRules';
 import { evaluatePrerequisites } from './prerequisiteEngine';
 import { formatSemester } from './formatSemester';
 
@@ -485,6 +485,12 @@ export function buildFailedCourseRecords(
   });
 }
 
+function formatUpcomingExportTerm(raw: string): string {
+  if (!raw) return '';
+  if (raw.includes('Không') || raw.includes('Đang mở')) return raw;
+  return formatSemester(raw) || raw;
+}
+
 /**
  * Exports the filtered failed records to an Excel (.xlsx) file
  */
@@ -492,20 +498,21 @@ export function exportFailedRecordsToExcel(
   records: FailedCourseRecord[],
   currentSemester: string
 ) {
+  const formattedSem = formatSemester(currentSemester) || currentSemester;
   const exportData = records.map((r, idx) => ({
     STT: idx + 1,
     'Mã SV': r.studentCode,
     'Họ và tên': r.fullName,
     Username: r.login,
-    'Trạng thái SV': r.studentStatus,
+    'Trạng thái SV': getStatusLabel(r.studentStatus),
     'Ngành học': r.major,
     'Mã môn': r.courseCode,
     'Tên môn học': r.courseName,
     'Phân loại (Category)': r.category,
     'Điểm số': r.mark,
-    'Kỳ thi rớt': r.failSemester,
+    'Kỳ thi rớt': formatSemester(r.failSemester) || r.failSemester,
     'Số lần ĐK': r.enrollmentCount,
-    'Kỳ mở gần nhất sắp tới': r.upcomingTerm,
+    'Kỳ mở gần nhất sắp tới': formatUpcomingExportTerm(r.upcomingTerm),
     'Tình trạng xử lý': r.retakeStatusLabel,
     'Đủ ĐK học lại': r.isEligibleToRetake ? 'YES' : 'NO',
     'Lý do ĐK': r.eligibilityReason,
@@ -515,7 +522,7 @@ export function exportFailedRecordsToExcel(
   const ws = XLSX.utils.json_to_sheet(exportData);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'SV Fail Mon');
-  XLSX.writeFile(wb, `Swinburne_SV_Fail_Mon_${currentSemester}.xlsx`);
+  XLSX.writeFile(wb, `Swinburne_SV_Fail_Mon_${formattedSem}.xlsx`);
 }
 
 /**
@@ -525,6 +532,7 @@ export function exportFailedRecordsToCSV(
   records: FailedCourseRecord[],
   currentSemester: string
 ) {
+  const formattedSem = formatSemester(currentSemester) || currentSemester;
   const headers = [
     'STT',
     'Mã SV',
@@ -555,15 +563,15 @@ export function exportFailedRecordsToCSV(
     r.studentCode,
     r.fullName,
     r.login,
-    r.studentStatus,
+    getStatusLabel(r.studentStatus),
     r.major,
     r.courseCode,
     r.courseName,
     r.category,
     r.mark,
-    r.failSemester,
+    formatSemester(r.failSemester) || r.failSemester,
     r.enrollmentCount,
-    r.upcomingTerm,
+    formatUpcomingExportTerm(r.upcomingTerm),
     r.retakeStatusLabel,
     r.isEligibleToRetake ? 'YES' : 'NO',
     r.eligibilityReason,
@@ -578,7 +586,7 @@ export function exportFailedRecordsToCSV(
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
-  link.setAttribute('download', `Swinburne_SV_Fail_Mon_${currentSemester}.csv`);
+  link.setAttribute('download', `Swinburne_SV_Fail_Mon_${formattedSem}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

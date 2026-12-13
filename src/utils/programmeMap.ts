@@ -10,6 +10,7 @@ import { Student, CourseInfo, SheetMapping } from '../types';
 import { parseSemToOrder } from './failedCourses';
 import { mapMajorToSheet, normalizeTermToIntakeCode, getStatusLabel } from './mappingRules';
 import { isOjtCourse } from './ojtRules';
+import { formatSemester } from './formatSemester';
 import * as XLSX from 'xlsx';
 
 export interface ProgrammeMapItem {
@@ -345,7 +346,7 @@ export function exportProgrammeMapToExcel(
         rows.push({
           'Course': sec.courseTitle,
           'Cohort Key': cohort.cohortKey,
-          'Intake': cohort.intakeCode,
+          'Intake': formatSemester(cohort.intakeCode) || cohort.intakeCode,
           'Major': cohort.majorFullName,
           'Students': studentsInCohort.length,
           'No.': item.no,
@@ -361,14 +362,14 @@ export function exportProgrammeMapToExcel(
         studentRows.push({
           'Cohort Key': cohort.cohortKey,
           'Course': sec.courseTitle,
-          'Intake': cohort.intakeCode,
+          'Intake': formatSemester(cohort.intakeCode) || cohort.intakeCode,
           'Major': cohort.majorFullName,
           'No.': idx + 1,
           'Student ID': stu.student_code,
           'Full Name': stu.full_name,
           'Login': stu.student_login,
           'Status': getStatusLabel(stu.status),
-          'Intake Course': stu.intake_course || stu.intake || '',
+          'Intake Course': formatSemester(stu.intake_course || stu.intake) || '',
           'Earned CPS': stu.total_credit_complete ?? '',
         });
       });
@@ -415,7 +416,7 @@ export function exportProgrammeMapToExcel(
     XLSX.utils.book_append_sheet(workbook, studentSheet, 'Cohort Students');
   }
 
-  const safeTerm = termLabel.replace(/[^a-zA-Z0-9]/g, '_');
+  const safeTerm = (formatSemester(termLabel) || termLabel).replace(/[^a-zA-Z0-9_-]/g, '_');
   const suffix = onlyWithStudents ? '_With_Students' : '_Full';
   XLSX.writeFile(workbook, `Programme_Map_${safeTerm}${suffix}.xlsx`);
 }
@@ -434,7 +435,7 @@ export function exportCohortStudentsToExcel(
     'Cohort': cohort.cohortKey,
     'Course': courseTitle,
     'Major': cohort.majorFullName,
-    'Intake': cohort.intakeCode,
+    'Intake': formatSemester(cohort.intakeCode) || cohort.intakeCode,
     'Student ID': stu.student_code,
     'Full Name': stu.full_name,
     'Login': stu.student_login,
@@ -464,7 +465,7 @@ export function exportCohortStudentsToExcel(
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, cohort.cohortKey.slice(0, 31));
-  const safeTerm = termLabel.replace(/[^a-zA-Z0-9]/g, '_');
+  const safeTerm = (formatSemester(termLabel) || termLabel).replace(/[^a-zA-Z0-9_-]/g, '_');
   const safeCohort = cohort.cohortKey.replace(/[^a-zA-Z0-9_-]/g, '_');
   XLSX.writeFile(workbook, `Cohort_${safeCohort}_${safeTerm}_Students.xlsx`);
 }

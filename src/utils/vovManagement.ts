@@ -11,6 +11,7 @@ import * as XLSX from 'xlsx';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { DatasetState, ExemptionEntry, Student, TranscriptEntry } from '../types';
 import { formatSemester } from './formatSemester';
+import { getStatusLabel } from './mappingRules';
 
 export const VOV_EXEMPTIONS_LOCAL_STORAGE_KEY = 'swn_vov_exemptions_v1';
 export const VOV_EVIDENCE_BUCKET = 'vov-evidence';
@@ -1068,7 +1069,7 @@ export function buildStudentVovSummaries(
       setIfHigher(vovCode, {
         code: vovCode,
         status: st,
-        semester: t.subject_semester || '',
+        semester: t.subject_semester ? formatSemester(t.subject_semester) : '',
         mark: t.mark || '',
         sourceLabel: 'Transcript',
       });
@@ -1089,10 +1090,11 @@ export function buildStudentVovSummaries(
 
     for (const code of coverage.exemptedVovCodes) {
       const ex = coverage.exemptionByCode.get(code);
+      const rawExSem = ex ? [ex.semester, ex.year].filter(Boolean).join(' ') : '';
       setIfHigher(code, {
         code,
         status: 'Exempt',
-        semester: ex ? [ex.semester, ex.year].filter(Boolean).join(' ') : '',
+        semester: rawExSem ? formatSemester(rawExSem) : '',
         sourceLabel: 'Exemption Sheet',
       });
     }
@@ -1100,14 +1102,15 @@ export function buildStudentVovSummaries(
     if (coverage.isFullVovExempt) {
       for (const stdCode of STANDARD_VOV_LEVELS) {
         if (levelStatuses[stdCode].status !== 'Pass') {
+          const rawGenericSem = coverage.genericExemption
+            ? [coverage.genericExemption.semester, coverage.genericExemption.year]
+                .filter(Boolean)
+                .join(' ')
+            : '';
           setIfHigher(stdCode, {
             code: stdCode,
             status: 'Exempt',
-            semester: coverage.genericExemption
-              ? [coverage.genericExemption.semester, coverage.genericExemption.year]
-                  .filter(Boolean)
-                  .join(' ')
-              : '',
+            semester: rawGenericSem ? formatSemester(rawGenericSem) : '',
             sourceLabel: 'Exemption Sheet',
           });
         }
@@ -1336,7 +1339,7 @@ export function exportVovManagementExcel(
       s.fullName,
       s.majorDisplay,
       s.intakeDisplay,
-      s.studentStatus,
+      getStatusLabel(s.studentStatus),
       s.trackLabel,
       statusLabelVi(s.levelStatuses.VOV101.status),
       statusLabelVi(s.levelStatuses.VOV201.status),

@@ -190,13 +190,14 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
       if (norm) {
         intakeSet.add(norm);
       } else if (s.intake_course) {
-        intakeSet.add(s.intake_course.trim());
+        const formatted = formatSemester(s.intake_course.trim());
+        if (formatted) intakeSet.add(formatted);
       }
     }
     // Also include intakes from sequence sheets if available
     for (const sheet of dataset.sequenceSheets.values()) {
       for (const intake of Object.keys(sheet.intakes)) {
-        intakeSet.add(intake);
+        intakeSet.add(formatSemester(intake) || intake);
       }
     }
     return Array.from(intakeSet).sort((a, b) => {
@@ -381,7 +382,8 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
       // Intake filter
       if (selectedIntake !== 'ALL') {
         const norm = normalizeTermToIntakeCode(student.intake_course) || normalizeTermToIntakeCode(student.intake);
-        if (norm !== selectedIntake && student.intake_course?.trim() !== selectedIntake) {
+        const formattedRaw = formatSemester(student.intake_course?.trim() || student.intake?.trim() || '');
+        if (norm !== selectedIntake && formattedRaw !== selectedIntake && student.intake_course?.trim() !== selectedIntake) {
           return false;
         }
       }
@@ -529,7 +531,7 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
         'No.': idx + 1,
         'Std. ID': s.student_code,
         'Full name': s.full_name,
-        'Status': s.status || '—',
+        'Status': getStatusLabel(s.status) || '—',
         'Major': s.major_intake || s.course_intake || '—',
         'CPS (done+studying)': row ? row.cpsDisplay : '0 + 0 = 0',
         'Studied': row ? row.studiedStr : '—',
@@ -554,7 +556,8 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Student List');
 
-    const fileName = `Student_List_${selectedIntake !== 'ALL' ? selectedIntake : 'All'}_${Date.now()}.xlsx`;
+    const safeIntake = selectedIntake !== 'ALL' ? (formatSemester(selectedIntake) || selectedIntake) : 'All';
+    const fileName = `Student_List_${safeIntake}_${Date.now()}.xlsx`;
     XLSX.writeFile(workbook, fileName);
   };
 
@@ -1022,7 +1025,7 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
 
                         {/* 5. Intake course */}
                         <td className="py-2.5 px-3 font-mono text-ink-primary whitespace-nowrap">
-                          {normalizeTermToIntakeCode(student.intake_course) || student.intake_course}
+                          {normalizeTermToIntakeCode(student.intake_course) || formatSemester(student.intake_course || student.intake)}
                         </td>
 
                         {/* 6. Current Term */}
@@ -1390,7 +1393,7 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
 
                         {/* 6. Intake course (Frozen 6/7) */}
                         <td className={`py-2.5 px-3 font-mono text-ink-primary whitespace-nowrap sticky left-[564px] z-10 w-[100px] min-w-[100px] max-w-[100px] ${stickyBg}`}>
-                          {normalizeTermToIntakeCode(student.intake_course) || student.intake_course}
+                          {normalizeTermToIntakeCode(student.intake_course) || formatSemester(student.intake_course || student.intake)}
                         </td>
 
                         {/* 7. Status Badge (Frozen 7/7 - Border Divider) */}

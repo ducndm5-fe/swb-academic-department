@@ -1247,7 +1247,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
     setClosedCourses(refreshed.records);
     const closedCode = closeModalCourse.code;
     setCloseModalCourse(null);
-    showToast(`Đã đóng môn ${closedCode} cho kỳ ${formatSemester(selectedTerm.label || activeTermCode)} (${activeTermCode}).`);
+    showToast(`Đã đóng môn ${closedCode} cho kỳ ${formatSemester(selectedTerm.label || activeTermCode)}.`);
   };
 
   // Confirm re-opening a closed subject for the active organization term
@@ -1273,7 +1273,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
     setClosedCourses(refreshed.records);
     const reopenedCode = reopenModalCourse.code;
     setReopenModalCourse(null);
-    showToast(`Đã mở lại môn ${reopenedCode} cho kỳ ${formatSemester(selectedTerm.label || activeTermCode)} (${activeTermCode}).`);
+    showToast(`Đã mở lại môn ${reopenedCode} cho kỳ ${formatSemester(selectedTerm.label || activeTermCode)}.`);
   };
 
   return (
@@ -2901,7 +2901,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             <Ban className="w-4 h-4 shrink-0" />
                             <span>
                               Môn <strong>{activeSelectedCourse.code}</strong> đang ở trạng thái <strong>CLOSED</strong> cho kỳ{' '}
-                              <strong className="font-mono">{formatSemester(selectedTerm.label || activeTermCode)} ({activeTermCode})</strong> — đã được ẩn khỏi Matrix, Xuất Ma trận (.xlsx) và Programme Map.
+                              <strong className="font-mono">{formatSemester(selectedTerm.label || activeTermCode)}</strong> — đã được ẩn khỏi Matrix, Xuất Ma trận (.xlsx) và Programme Map.
                             </span>
                           </div>
                           <Button
@@ -3520,7 +3520,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
               <div className="flex items-center gap-2">
                 <GraduationCap className="w-5 h-5 text-brand-red" />
                 <h2 className="text-lg font-bold text-ink-primary uppercase tracking-tight">
-                  Programme Map – {selectedTerm.label} ({formatSemester(selectedTerm.dateCode)})
+                  Programme Map – {formatSemester(selectedTerm.dateCode || selectedTerm.label)}
                 </h2>
               </div>
               <p className="text-xs text-ink-muted mt-1">
@@ -3684,7 +3684,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
               <Info className="w-8 h-8 text-ink-muted mx-auto mb-2" />
               <div className="font-semibold text-ink-primary">
                 {programmeMapSections.length === 0
-                  ? `No units scheduled on roadmap for ${selectedTerm.label}`
+                  ? `No units scheduled on roadmap for ${formatSemester(selectedTerm.dateCode || selectedTerm.label)}`
                   : 'No cohorts match the current filters'}
               </div>
               <div className="text-xs text-ink-muted mt-1">
@@ -4463,7 +4463,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
         }
         subtitle={
           closeModalCourse
-            ? `${closeModalCourse.name} · Kỳ tổ chức: ${formatSemester(selectedTerm.label || activeTermCode)} (${activeTermCode})`
+            ? `${closeModalCourse.name} · Kỳ tổ chức: ${formatSemester(selectedTerm.label || activeTermCode)}`
             : undefined
         }
         footer={
@@ -4504,7 +4504,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
               <div>
                 <span className="text-ink-muted">Kỳ tổ chức áp dụng: </span>
                 <strong className="font-mono text-brand-red">
-                  {formatSemester(selectedTerm.label || activeTermCode)} ({activeTermCode})
+                  {formatSemester(selectedTerm.label || activeTermCode)}
                 </strong>
               </div>
             </div>
@@ -4512,12 +4512,12 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
             <div className="p-3.5 rounded-[var(--radius-lg)] bg-status-warning-bg/70 border border-status-warning-border text-status-warning space-y-1.5">
               <div className="font-bold flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Tác động khi đóng môn trong kỳ {activeTermCode}:</span>
+                <span>Tác động khi đóng môn trong kỳ {formatSemester(selectedTerm.label || activeTermCode)}:</span>
               </div>
               <ul className="list-disc pl-5 space-y-1 text-ink-primary">
                 <li><strong>Matrix (Student × Course)</strong> sẽ không còn cột môn {closeModalCourse.code}.</li>
                 <li><strong>Xuất toàn bộ Ma trận (.xlsx)</strong> sẽ không còn cột môn {closeModalCourse.code}.</li>
-                <li><strong>Programme Map</strong> sẽ không liệt kê môn {closeModalCourse.code} cho mọi cohort trong kỳ {activeTermCode}.</li>
+                <li><strong>Programme Map</strong> sẽ không liệt kê môn {closeModalCourse.code} cho mọi cohort trong kỳ {formatSemester(selectedTerm.label || activeTermCode)}.</li>
                 <li><strong>Danh sách môn (Class Roster)</strong> vẫn giữ môn này với nhãn <strong>CLOSED</strong> để bạn có thể <strong>Re-open</strong> bất kỳ lúc nào.</li>
                 <li>Không xóa dữ liệu gốc trong Subj. List, sequence mapping, transcript hay các kỳ tổ chức khác.</li>
               </ul>
@@ -4554,7 +4554,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
         }
         subtitle={
           reopenModalCourse
-            ? `${reopenModalCourse.name} · Kỳ tổ chức: ${formatSemester(selectedTerm.label || activeTermCode)} (${activeTermCode})`
+            ? `${reopenModalCourse.name} · Kỳ tổ chức: ${formatSemester(selectedTerm.label || activeTermCode)}`
             : undefined
         }
         footer={
@@ -4588,7 +4588,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
           <div className="space-y-3 text-xs">
             <p className="text-ink-primary leading-relaxed">
               Mở lại môn <strong className="font-mono">{reopenModalCourse.code}</strong> ({reopenModalCourse.name}) cho kỳ{' '}
-              <strong className="font-mono">{formatSemester(selectedTerm.label || activeTermCode)} ({activeTermCode})</strong>?
+              <strong className="font-mono">{formatSemester(selectedTerm.label || activeTermCode)}</strong>?
               Môn này sẽ hiển thị trở lại trong <strong>Matrix</strong>, <strong>Xuất Ma trận (.xlsx)</strong> và <strong>Programme Map</strong> của kỳ này.
             </p>
 

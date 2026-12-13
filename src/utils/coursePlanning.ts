@@ -1826,16 +1826,18 @@ export async function exportCoursePlanningToExcel(
   termLabel: string,
   intakeLatestCode: string
 ): Promise<void> {
+  const formattedTerm = formatSemester(termLabel) || termLabel;
+  const formattedIntake = formatSemester(intakeLatestCode) || intakeLatestCode;
   const { workbook } = buildCoursePlanningExcelWorkbook(
     columns,
     rows,
-    termLabel,
-    intakeLatestCode,
-    formatTermToShortCode(termLabel)
+    formattedTerm,
+    formattedIntake,
+    formatSemester(termLabel) || formatTermToShortCode(termLabel)
   );
   await downloadExcelJSWorkbook(
     workbook,
-    `Swinburne_Ke_Hoach_To_Chuc_Mon_${termLabel}_Intake_${intakeLatestCode}.xlsx`
+    `Swinburne_Ke_Hoach_To_Chuc_Mon_${formattedTerm}_Intake_${formattedIntake}.xlsx`
   );
 }
 
@@ -1847,6 +1849,7 @@ export function exportSingleCourseRosterToExcel(
   rows: PlanningStudentRow[],
   termLabel: string
 ) {
+  const formattedTerm = formatSemester(termLabel) || termLabel;
   const eligibleStudents = rows
     .filter((r) => {
       const cell = r.cells.get(course.code);
@@ -1856,7 +1859,7 @@ export function exportSingleCourseRosterToExcel(
       const cell = r.cells.get(course.code)!;
       return {
         'STT': idx + 1,
-        'Kỳ tổ chức': termLabel,
+        'Kỳ tổ chức': formattedTerm,
         'Mã môn': course.code,
         'Tên môn học': course.name,
         'Mã SV': r.student.student_code,
@@ -1891,7 +1894,7 @@ export function exportSingleCourseRosterToExcel(
       const cell = r.cells.get(course.code)!;
       return {
         'STT': idx + 1,
-        'Kỳ tổ chức': termLabel,
+        'Kỳ tổ chức': formattedTerm,
         'Mã môn': course.code,
         'Tên môn học': course.name,
         'Mã SV': r.student.student_code,
@@ -1925,7 +1928,7 @@ export function exportSingleCourseRosterToExcel(
       const cell = r.cells.get(course.code)!;
       return {
         'STT': idx + 1,
-        'Kỳ tổ chức': termLabel,
+        'Kỳ tổ chức': formattedTerm,
         'Mã môn': course.code,
         'Tên môn học': course.name,
         'Mã SV': r.student.student_code,
@@ -1965,7 +1968,7 @@ export function exportSingleCourseRosterToExcel(
     XLSX.utils.book_append_sheet(wb, wsIneligible, `Chua_Du_DK_NO`);
   }
 
-  XLSX.writeFile(wb, `Danh_Sach_Lop_${course.code}_${termLabel}.xlsx`);
+  XLSX.writeFile(wb, `Danh_Sach_Lop_${course.code}_${formattedTerm}.xlsx`);
 }
 
 /**
@@ -1977,6 +1980,7 @@ export function exportSingleCourseRosterToCsv(
   termLabel: string,
   filterMode: 'YES' | 'ELECTIVE' | 'RETAKE' | 'NO' | 'ALL' = 'YES'
 ) {
+  const formattedTerm = formatSemester(termLabel) || termLabel;
   const filteredRows = rows.filter((r) => {
     const cell = r.cells.get(course.code);
     if (!cell) return false;
@@ -2013,7 +2017,7 @@ export function exportSingleCourseRosterToCsv(
     const cell = r.cells.get(course.code)!;
     return [
       idx + 1,
-      `"${termLabel}"`,
+      `"${formattedTerm}"`,
       `"${course.code}"`,
       `"${(course.name || '').replace(/"/g, '""')}"`,
       `"${r.student.student_code}"`,
@@ -2037,7 +2041,7 @@ export function exportSingleCourseRosterToCsv(
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `Danh_Sach_Lop_${course.code}_${termLabel}_${filterMode}.csv`;
+  link.download = `Danh_Sach_Lop_${course.code}_${formattedTerm}_${filterMode}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -2121,6 +2125,7 @@ export function exportCourseListToExcel(
     { wch: 35 }, // unique_intake
   ];
 
+  const formattedTerm = formatSemester(termLabel) || termLabel;
   XLSX.utils.book_append_sheet(wb, ws, 'Danh_Sach_Mon');
-  XLSX.writeFile(wb, `Danhsach_mon_tochuc_${termLabel}.xlsx`);
+  XLSX.writeFile(wb, `Danhsach_mon_tochuc_${formattedTerm}.xlsx`);
 }

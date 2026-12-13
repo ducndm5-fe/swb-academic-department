@@ -478,6 +478,9 @@ export function buildCoursePlanningExcelWorkbook(
   intakeLatestCode: string,
   termShortCode: string
 ): CoursePlanningExcelBuildResult {
+  const formattedTermLabel = formatSemester(termLabel) || termLabel;
+  const formattedIntakeLatest = formatSemester(intakeLatestCode) || intakeLatestCode;
+  const formattedTermShort = formatSemester(termShortCode) || termShortCode;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Academic Planning System';
   workbook.created = new Date();
@@ -1152,7 +1155,7 @@ export function buildCoursePlanningExcelWorkbook(
       if (!cell || cell.status === 'IRRELEVANT') continue;
 
       const rowVals: Array<string | number> = [
-        termLabel,
+        formattedTermLabel,
         c.code,
         c.name,
         c.faculty,
@@ -1165,12 +1168,12 @@ export function buildCoursePlanningExcelWorkbook(
         formatSemester(r.student.intake_course || r.student.intake) || '—',
         formatSemester(cell.planDone || r.planDone) || '—',
         cell.isCurrentRightPathway
-          ? `${cell.currentOccur || termShortCode} (right pathway)`
-          : cell.currentOccur || termShortCode,
+          ? `${formatSemester(cell.currentOccur || formattedTermShort)} (right pathway)`
+          : formatSemester(cell.currentOccur || formattedTermShort),
         cell.soonestAfter && cell.soonestAfter !== '—'
           ? cell.isSoonestRightPathway
-            ? `${cell.soonestAfter} (right pathway)`
-            : cell.soonestAfter
+            ? `${formatSemester(cell.soonestAfter)} (right pathway)`
+            : formatSemester(cell.soonestAfter)
           : '—',
         r.cpsDisplay ||
           (r.studyingCPS ? `${r.earnedCPS} + ${r.studyingCPS}` : `${r.earnedCPS}`),
@@ -1276,7 +1279,7 @@ export function buildCoursePlanningExcelWorkbook(
     }
 
     const rowVals: Array<string | number> = [
-      termLabel,
+      formattedTermLabel,
       c.code,
       c.name,
       c.faculty,
@@ -1328,7 +1331,7 @@ export function buildCoursePlanningExcelWorkbook(
   wsLegend.getColumn(3).width = 58;
 
   const titleRow = wsLegend.addRow([
-    `COURSE PLANNING MATRIX LEGEND (${termLabel} · Intake Latest ${intakeLatestCode})`,
+    `COURSE PLANNING MATRIX LEGEND (${formattedTermLabel} · Intake Latest ${formattedIntakeLatest})`,
   ]);
   titleRow.height = 24;
   wsLegend.mergeCells(1, 1, 1, 3);

@@ -1068,7 +1068,7 @@ export const NEPlanView: React.FC<NEPlanViewProps> = ({
                 >
                   {availableIntakes.map((itk) => (
                     <option key={itk} value={itk}>
-                      Intake {itk} ({formatSemester(itk)})
+                      Intake {formatSemester(itk)}
                     </option>
                   ))}
                 </select>
@@ -1475,7 +1475,7 @@ export const NEPlanView: React.FC<NEPlanViewProps> = ({
                     <StatusBadge variant="completed">NE Plan Active</StatusBadge>
                   </div>
                   <p className="text-xs text-ink-secondary mt-0.5">
-                    {currentMajor.nameVi} • Planned Intake: <strong className="font-mono text-ink-primary">{selectedIntakeCode}</strong> ({formatSemester(selectedIntakeCode)})
+                    {currentMajor.nameVi} • Planned Intake: <strong className="font-mono text-ink-primary">{formatSemester(selectedIntakeCode)}</strong>
                   </p>
                 </div>
               </div>

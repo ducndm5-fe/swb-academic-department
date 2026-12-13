@@ -51,6 +51,7 @@ import {
   upsertVovExemption,
 } from '../utils/vovManagement';
 import { compareSemesters } from '../utils/formatSemester';
+import { getStatusLabel } from '../utils/mappingRules';
 import { useAuth } from './AuthGate';
 import { Button, EmptyState, ModalShell, StatusBadge } from './ui';
 
@@ -872,7 +873,7 @@ export const VovManagementView: React.FC<VovManagementViewProps> = ({
           </div>
           <div
             className="mt-1 text-[11px] text-ink-secondary truncate"
-            title={selectedStudentStatuses.join(', ')}
+            title={selectedStudentStatuses.map((st) => getStatusLabel(st)).join(', ')}
           >
             {selectedStudentStatuses.length === VOV_ELIGIBLE_STUDENT_STATUSES.length
               ? '5 nhóm trạng thái quy định'
@@ -1095,8 +1096,8 @@ export const VovManagementView: React.FC<VovManagementViewProps> = ({
                               }}
                               className="rounded border-border-hairline text-brand-red focus:ring-brand-red/30 w-3.5 h-3.5 shrink-0 cursor-pointer"
                             />
-                            <span className="truncate" title={st}>
-                              {st}
+                            <span className="truncate" title={getStatusLabel(st)}>
+                              {getStatusLabel(st)}
                             </span>
                           </span>
                           <span className="font-mono tabular-nums text-[11px] text-ink-muted shrink-0">
@@ -1220,7 +1221,7 @@ export const VovManagementView: React.FC<VovManagementViewProps> = ({
                             {item.majorDisplay}
                           </div>
                           <div className="text-[11px] text-ink-muted mt-0.5">
-                            {item.intakeDisplay} · {item.studentStatus}
+                            {item.intakeDisplay} · {getStatusLabel(item.studentStatus)}
                           </div>
                         </td>
 
