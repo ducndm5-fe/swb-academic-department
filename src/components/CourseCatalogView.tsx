@@ -33,6 +33,7 @@ import { formatSemester } from '../utils/formatSemester';
 import { MinorProgressReportModal } from './MinorProgressReportModal';
 import { CoursePlanningMatrixSection } from './CoursePlanningMatrixSection';
 import { Button, StatusBadge } from './ui';
+import { inferCourseLevel } from '../utils/courseLevel';
 
 interface CourseCatalogViewProps {
   courseCatalog: Map<string, CourseInfo>;
@@ -402,6 +403,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
               <tr>
                 <th className="py-2.5 px-4 w-16 text-center">Khoa</th>
                 <th className="py-2.5 px-3">Mã môn</th>
+                <th className="py-2.5 px-2 text-center w-16">Level</th>
                 <th className="py-2.5 px-3">Phân loại</th>
                 <th className="py-2.5 px-4">Tên môn học</th>
                 <th className="py-2.5 px-3 text-right">Tín chỉ</th>
@@ -413,6 +415,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                 const isMinorCourse =
                   minorUnitCodeSet.has(c.code.toUpperCase()) ||
                   minorCodeSet.has((c.faculty || '').toUpperCase());
+                const courseLevel = c.level ?? inferCourseLevel(c.code);
 
                 return (
                   <tr
@@ -437,6 +440,15 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                           </StatusBadge>
                         )}
                       </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-center font-mono">
+                      {courseLevel ? (
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-surface-subtle border border-border-hairline text-[11px] font-bold text-ink-secondary">
+                          Lv.{courseLevel}
+                        </span>
+                      ) : (
+                        <span className="text-ink-muted">—</span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       <span className="bg-surface-subtle text-ink-secondary border border-border-hairline px-2 py-0.5 rounded-[var(--radius-sm)] font-medium">

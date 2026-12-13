@@ -30,6 +30,7 @@ import {
 } from '../types';
 import { normalizeTermToIntakeCode } from './mappingRules';
 import { parseExcelSubjectList, parseExcelSequenceSheet, parseExcelMinorSheet } from './excelParsers';
+import { parseCourseLevel } from './courseLevel';
 import { isGCOrVOVCourse } from './studentProfile';
 import { setRuntimeMinorsCatalog, syncMinorCoursesIntoCatalog } from './minorRules';
 import { populateCatalogWithAddedCourses } from './addedCoursesService';
@@ -275,6 +276,7 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealthReport> {
     { name: 'std_list', label: 'Danh sách sinh viên theo lớp (std_list)' },
     { name: 'lecturer', label: 'Danh sách giảng viên (lecturer)' },
     { name: 'class_arrangement', label: 'Phương án xếp lớp học kỳ mới (class_arrangement)' },
+    { name: 'vov_exemptions', label: 'Quản lý miễn giảm & bằng chứng VOV (vov_exemptions)' },
   ];
 
   const tableResults: SupabaseTableHealth[] = [];
@@ -775,6 +777,7 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
         name: String(r.name || '').trim(),
         cps: cpsVal,
         requisites: String(r.requisites || 'None').trim(),
+        level: parseCourseLevel(r.level, code),
       });
     }
     loadedSheets.push(`Supabase: subject_list (${courseCatalog.size} môn)`);
@@ -866,12 +869,27 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
       const buf = await res.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
 
-      if (courseCatalog.size === 0) {
-        const subjSheet = wb.SheetNames.find((n) => n.toLowerCase().includes('subj'));
-        if (subjSheet) {
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[subjSheet], { header: 1, defval: '' }) as any[][];
-          courseCatalog = parseExcelSubjectList(rows);
+      const subjSheet = wb.SheetNames.find((n) => n.toLowerCase().includes('subj'));
+      if (subjSheet) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[subjSheet], { header: 1, defval: '' }) as any[][];
+        const excelCatalog = parseExcelSubjectList(rows);
+        if (courseCatalog.size === 0) {
+          courseCatalog = excelCatalog;
           loadedSheets.push(`Fallback: Subj. List (${courseCatalog.size} môn từ Excel mẫu)`);
+        } else {
+          // Overlay explicit `level` and normalized `requisites` from updated course_sequence_mapping.xlsx
+          for (const [code, excelCourse] of excelCatalog.entries()) {
+            const existing = courseCatalog.get(code);
+            if (existing) {
+              courseCatalog.set(code, {
+                ...existing,
+                level: excelCourse.level ?? existing.level,
+                requisites: excelCourse.requisites || existing.requisites,
+              });
+            } else {
+              courseCatalog.set(code, excelCourse);
+            }
+          }
         }
       }
 

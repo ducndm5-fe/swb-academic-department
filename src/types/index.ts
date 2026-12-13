@@ -97,6 +97,7 @@ export interface CourseInfo {
   name: string;               // Cloud Computing Architecture
   cps: number;                // 12.5
   requisites: string;         // (P) 50 cps
+  level?: number;             // 1..4 (from Subj. List `level` column or inferred from code)
   isAdded?: boolean;          // true if manually Added off-sequence course
   sourceType?: 'off_sequence' | 'sequence' | 'standard' | string;
 }
@@ -175,12 +176,22 @@ export interface SheetMapping {
 }
 
 export interface PrerequisiteCriterion {
-  type: 'CPS' | 'UNIT' | 'CONCURRENT' | 'OTHER';
+  type:
+    | 'CPS'
+    | 'LEVEL_CPS'
+    | 'UNIT'
+    | 'CONCURRENT'
+    | 'EXCLUSION'
+    | 'ANTIREQ'
+    | 'ASSUMED_KNOWLEDGE'
+    | 'OTHER';
   label: string;
   requiredValue: string | number;
   currentValue: string | number;
   isSatisfied: boolean;
   statusNote?: string;
+  level?: number;
+  blockedUnits?: string[];
 }
 
 export interface EligibilityEvaluation {
@@ -194,6 +205,9 @@ export interface EligibilityEvaluation {
   earnedCPS?: number;
   studyingCPS?: number;
   effectiveCPS?: number;
+  levelEarnedCPS?: Record<number, number>;
+  levelStudyingCPS?: Record<number, number>;
+  assumedKnowledgeNotes?: string[];
 }
 
 export interface PreTermFailEntry {
@@ -265,7 +279,7 @@ export interface DatasetState {
   minorsCatalog?: RecognizedMinorDefinition[];
 }
 
-export type ActiveTab = 'landing' | 'pathway' | 'student_list' | 'ne_plan' | 'transcript' | 'catalog' | 'failed' | 'planning' | 'reschedule' | 'class_arrangement' | 'exam_documents' | 'lecturer_report' | 'attendance_review';
+export type ActiveTab = 'landing' | 'pathway' | 'student_list' | 'ne_plan' | 'transcript' | 'catalog' | 'failed' | 'planning' | 'reschedule' | 'class_arrangement' | 'exam_documents' | 'lecturer_report' | 'attendance_review' | 'vov_management';
 
 export interface NEPlanRecord {
   id: string;

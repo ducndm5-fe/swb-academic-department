@@ -17,6 +17,7 @@ import { ClassArrangementView } from './components/classArrangement/ClassArrange
 import { ExamDocumentsView } from './components/examDocuments/ExamDocumentsView';
 import { LecturerReportView } from './components/lecturerReport/LecturerReportView';
 import { AttendanceReviewView } from './components/AttendanceReviewView';
+import { VovManagementView } from './components/VovManagementView';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
 import { FileUploadSection } from './components/FileUploadSection';
@@ -86,6 +87,7 @@ function AcademicAppContent() {
   const [hasVisitedExamDocuments, setHasVisitedExamDocuments] = useState<boolean>(false);
   const [hasVisitedLecturerReport, setHasVisitedLecturerReport] = useState<boolean>(false);
   const [hasVisitedAttendanceReview, setHasVisitedAttendanceReview] = useState<boolean>(false);
+  const [hasVisitedVovManagement, setHasVisitedVovManagement] = useState<boolean>(false);
 
   useEffect(() => {
     if (activeView === 'reschedule') {
@@ -98,6 +100,8 @@ function AcademicAppContent() {
       setHasVisitedLecturerReport(true);
     } else if (activeView === 'attendance_review') {
       setHasVisitedAttendanceReview(true);
+    } else if (activeView === 'vov_management') {
+      setHasVisitedVovManagement(true);
     }
   }, [activeView]);
 
@@ -559,6 +563,22 @@ function AcademicAppContent() {
                 aria-hidden={activeView !== 'attendance_review'}
               >
                 <AttendanceReviewView
+                  dataset={dataset}
+                  onSelectStudent={(student: Student) => {
+                    handleSelectStudent(student);
+                    setActiveView('pathway');
+                  }}
+                />
+              </div>
+            )}
+
+            {/* TAB 10: VOV Management */}
+            {(hasVisitedVovManagement || activeView === 'vov_management') && (
+              <div
+                className={activeView === 'vov_management' ? 'block' : 'hidden'}
+                aria-hidden={activeView !== 'vov_management'}
+              >
+                <VovManagementView
                   dataset={dataset}
                   onSelectStudent={(student: Student) => {
                     handleSelectStudent(student);

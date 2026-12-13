@@ -30,7 +30,7 @@ import {
   getExpectedOjtCode,
   getExpectedOjtConfig,
 } from './ojtRules';
-import { evaluatePrerequisites } from './prerequisiteEngine';
+import { parseRequisiteClauses, RequisiteAstNode } from './prerequisiteEngine';
 
 export type PathwayGraduationStatus = 'Hoàn thành' | 'Đúng tiến độ' | 'Có nguy cơ' | 'Trễ hạn';
 
@@ -458,57 +458,41 @@ function scheduleFutureCourses(params: {
     remainingFixed: PendingFixedCourse[]
   ): boolean => {
     const rawReq = (courseCatalog.get(item.code)?.requisites || '').trim();
-    if (!rawReq || rawReq.toLowerCase() === 'none' || rawReq.toLowerCase() === 'no') {
+    const clauses = parseRequisiteClauses(rawReq);
+    if (clauses.length === 0) {
       return true;
     }
 
     const remainingCodes = new Set(remainingFixed.map((r) => r.code));
 
-    // Check (Concurrent-Req) clauses: satisfied if unit is completed, studying in t, or NOT in remainingFixed
-    const concurrentRegex = /\(Concurrent-Req\)\s+([A-Za-z0-9\sORor]+?)(?=(?:\s+AND\s+|\s*\(P\)|\s*\(Concurrent-Req\)|\s*$))/gi;
-    let cm: RegExpExecArray | null;
-    while ((cm = concurrentRegex.exec(rawReq)) !== null) {
-      const units = cm[1].trim().split(/\s+(?:OR|or)\s+/).map((u) => u.trim().toUpperCase());
-      const anySatisfied = units.some((u) => simCompleted.has(u) || studyingInT.has(u));
-      const anyPendingInCurriculum = units.some((u) => remainingCodes.has(u));
-      if (!anySatisfied && anyPendingInCurriculum) {
-        return false;
+    const evalCurriculumAst = (node: RequisiteAstNode, allowConcurrent: boolean): boolean => {
+      if (node.kind === 'CPS' || node.kind === 'TEXT') {
+        // Standalone CPS / Level-CPS / degree text clauses are governed by curriculum mapping
+        return true;
       }
-    }
+      if (node.kind === 'UNIT') {
+        const u = node.code.toUpperCase();
+        if (simCompleted.has(u) || (allowConcurrent && studyingInT.has(u))) {
+          return true;
+        }
+        // Only block if this prerequisite unit is pending in the student's own remainingFixed
+        return !remainingCodes.has(u);
+      }
+      if (node.kind === 'OR') {
+        return node.children.some((c) => evalCurriculumAst(c, allowConcurrent));
+      }
+      // AND
+      return node.children.every((c) => evalCurriculumAst(c, allowConcurrent));
+    };
 
-    // Strip Concurrent-Req and (P) prefixes, then evaluate AND clauses
-    const workingText = rawReq
-      .replace(/\(Concurrent-Req\)\s+[A-Za-z0-9\sORor]+?(?=(?:\s+AND\s+|\s*\(P\)|\s*\(Concurrent-Req\)|\s*$))/gi, '')
-      .replace(/\(P\)\s*/gi, '')
-      .replace(/^(?:\s*AND\s*)+/i, '')
-      .replace(/(?:\s*AND\s*)+$/i, '')
-      .replace(/\s+AND\s+AND\s+/gi, ' AND ')
-      .trim();
-
-    if (!workingText) return true;
-
-    const andClauses = workingText.split(/\s+AND\s+/i);
-    for (const rawClause of andClauses) {
-      const clause = rawClause.trim().replace(/^\(|\)$/g, '').trim();
-      if (!clause) continue;
-      // Ignore standalone CPS / degree text clauses here; curriculum mapping already enforces level/CPS progression
-      if (/^\d+(?:\.\d+)?\s*cps$/i.test(clause)) continue;
-      if (/Bachelor\s+of|Media\s+and\s+Communication/i.test(clause)) continue;
-
-      const orParts = clause.split(/\s+OR\s+/i).map((p) => p.trim().replace(/^\(|\)$/g, '').trim());
-      const unitParts = orParts
-        .filter((p) => !/^\d+(?:\.\d+)?\s*cps$/i.test(p))
-        .map((p) => p.toUpperCase().replace(/^\(P\)\s*/i, '').trim())
-        .filter((p) => /^[A-Z]{2,5}\d{4,5}$/.test(p));
-
-      if (unitParts.length === 0) continue;
-
-      const anyCompleted = unitParts.some((u) => simCompleted.has(u));
-      if (anyCompleted) continue;
-
-      // Only block if at least one prerequisite unit in this clause is actually pending in the student's own remainingFixed
-      const anyPendingInCurriculum = unitParts.some((u) => remainingCodes.has(u));
-      if (anyPendingInCurriculum) {
+    for (const clause of clauses) {
+      if (clause.tag === 'AK' || clause.tag === 'E' || clause.tag === 'A') {
+        // Assumed knowledge does not block; exclusions/anti-reqs are not scheduled concurrently on fixed sequence
+        continue;
+      }
+      if (!clause.ast) continue;
+      const allowConcurrent = clause.tag === 'CONCURRENT';
+      if (!evalCurriculumAst(clause.ast, allowConcurrent)) {
         return false;
       }
     }

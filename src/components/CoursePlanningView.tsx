@@ -55,6 +55,7 @@ import {
   CourseInfo,
   ClosedCourseRecord,
 } from '../types';
+import { inferCourseLevel } from '../utils/courseLevel';
 import {
   DEFAULT_OPERATIONAL_STATUSES,
   getStatusLabel,
@@ -1142,6 +1143,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
         faculty,
         requisites,
         cps,
+        level: inferCourseLevel(code),
         type: 'Elective',
         isAdded: true,
         sourceType: 'off_sequence',

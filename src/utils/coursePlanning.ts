@@ -42,6 +42,7 @@ import { evaluatePrerequisites } from './prerequisiteEngine';
 import { parseSemToOrder } from './failedCourses';
 import { formatSemester } from './formatSemester';
 import { isGCOrVOVCourse } from './studentProfile';
+import { extractVovCodesFromText, extractVovExemptionCoverage, normalizeVovCode } from './vovManagement';
 import {
   buildCoursePlanningExcelWorkbook,
   downloadExcelJSWorkbook,
@@ -1181,17 +1182,37 @@ export function evaluateCoursePlanningMatrix(
           earnedCPS += ex.number_credit;
         }
       } else {
-        const alreadyPassed = completedUnits.has(exCode);
-        const alreadyInMap = exemptRealMap.has(exCode);
-        if (!alreadyInMap) exemptRealMap.set(exCode, ex);
+        const isVovEx =
+          isVovCourse(exCode) ||
+          isVovCourse(ex.subject_name) ||
+          /\bVOV/i.test(ex.note || '') ||
+          /VOVINAM/i.test(ex.note || '');
+        const vovCodes = isVovEx
+          ? extractVovCodesFromText(`${exCode} ${ex.subject_name || ''} ${ex.note || ''}`)
+          : [];
+        if (vovCodes.length > 0) {
+          for (const targetExCode of vovCodes) {
+            const alreadyInMap = exemptRealMap.has(targetExCode);
+            if (!alreadyInMap) exemptRealMap.set(targetExCode, ex);
+            completedUnits.add(targetExCode);
+          }
+        } else {
+          const normalizedVov = isVovCourse(exCode)
+            ? normalizeVovCode(exCode, ex.subject_name)
+            : null;
+          const targetExCode = normalizedVov || exCode;
+          const alreadyPassed = completedUnits.has(targetExCode);
+          const alreadyInMap = exemptRealMap.has(targetExCode);
+          if (!alreadyInMap) exemptRealMap.set(targetExCode, ex);
 
-        // Mark as completed unit (so it satisfies prereqs & removes retake demand)
-        completedUnits.add(exCode);
+          // Mark as completed unit (so it satisfies prereqs & removes retake demand)
+          completedUnits.add(targetExCode);
 
-        // Do not double count CPS if already passed in transcript or repeated in exemptions
-        if (!alreadyPassed && !alreadyInMap && ex.number_credit > 0) {
-          if (!exCode.startsWith('GC') && !exCode.startsWith('VOV')) {
-            earnedCPS += ex.number_credit;
+          // Do not double count CPS if already passed in transcript or repeated in exemptions
+          if (!alreadyPassed && !alreadyInMap && ex.number_credit > 0) {
+            if (!targetExCode.startsWith('GC') && !targetExCode.startsWith('VOV')) {
+              earnedCPS += ex.number_credit;
+            }
           }
         }
       }
@@ -1231,29 +1252,15 @@ export function evaluateCoursePlanningMatrix(
     // Compute terms containing OJT on student's pathway
     const ojtOrders = getStudentOjtTermOrders(student, sequenceSheets, majorSheetCode);
 
-    // Precompute student-level Vovinam completion & exemption flags:
-    // 1. Exempted from VOV (any VOV exemption in `exemption` table or transcript Exemption) -> skip all VOV
+    // Precompute student-level Vovinam completion & exemption flags (consistent with VOV Management):
+    // 1. Generic / full VOV exemption -> exempt all VOV columns;
+    //    Specific 1-level exemption (e.g. VOV101 only) -> exempt ONLY that specific level!
     // 2. Passed 3 VOV levels (2-3-4 track: VOV201+VOV301+VOV401, or 1-2-3 track: VOV101+VOV201+VOV301,
     //    or legacy VOV102+VOV201+VOV301, or >= 3 distinct VOV units passed) -> skip all VOV
-    const isVovExemptionEntry = (ex: ExemptionEntry): boolean => {
-      const code = (ex.subject_code || '').trim().toUpperCase();
-      const name = (ex.subject_name || '').trim().toUpperCase();
-      const note = (ex.note || '').trim().toUpperCase();
-      return (
-        code.startsWith('VOV') ||
-        name.includes('VOVINAM') ||
-        /\bVOV\b/.test(name) ||
-        note.includes('VOVINAM') ||
-        note.includes('MIỄN VÕ') ||
-        note.includes('MIEN VO')
-      );
-    };
-
-    const hasTranscriptVovExemption = Array.from(transcriptExemptUnits).some((u) =>
-      isVovCourse(u)
-    );
-    const firstVovExemption = studentExemptions.find(isVovExemptionEntry);
-    const isStudentExemptedVov = hasTranscriptVovExemption || Boolean(firstVovExemption);
+    const vovCoverage = extractVovExemptionCoverage(studentExemptions, transcriptExemptUnits);
+    const isStudentExemptedAllVov = vovCoverage.isFullVovExempt;
+    const firstVovExemption =
+      vovCoverage.genericExemption || vovCoverage.vovExemptionEntries[0];
 
     const completedVovUnits = new Set<string>();
     for (const u of completedUnits) {
@@ -1342,8 +1349,16 @@ export function evaluateCoursePlanningMatrix(
 
       // Priority 1: Already completed (Exemption vs Pass/Transfer)
       if (completedUnits.has(cCode)) {
-        const isExempt = exemptRealMap.has(cCode) || transcriptExemptUnits.has(cCode);
-        const exemptNote = exemptRealMap.get(cCode)?.note || '';
+        const isExempt =
+          exemptRealMap.has(cCode) ||
+          transcriptExemptUnits.has(cCode) ||
+          (isVovCourse(cCode) &&
+            (isStudentExemptedAllVov || vovCoverage.exemptedVovCodes.has(cCode as any)));
+        const exemptNote =
+          exemptRealMap.get(cCode)?.note ||
+          (isVovCourse(cCode)
+            ? vovCoverage.exemptionByCode.get(cCode as any)?.note || firstVovExemption?.note || ''
+            : '');
         studentCells.set(cCode, {
           status: isExempt ? 'EXEMPTED' : 'DONE',
           isEligible: false,
@@ -1392,8 +1407,11 @@ export function evaluateCoursePlanningMatrix(
       // - NEVER emit IRRELEVANT ('—') for any VOV cell: every student cell must have a clear status
       //   (EXEMPTED, DONE, STUDYING, YES / YES Học lại [Re-study], or NO)
       if (isVovCourse(cCode)) {
-        if (isStudentExemptedVov) {
-          const exemptNote = firstVovExemption?.note || '';
+        const isSpecificVovExempt = vovCoverage.exemptedVovCodes.has(cCode as any);
+        if (isStudentExemptedAllVov || isSpecificVovExempt) {
+          const matchedEx =
+            vovCoverage.exemptionByCode.get(cCode as any) || firstVovExemption;
+          const exemptNote = matchedEx?.note || '';
           studentCells.set(cCode, {
             status: 'EXEMPTED',
             isEligible: false,
@@ -1401,7 +1419,7 @@ export function evaluateCoursePlanningMatrix(
             reasonLabel: 'Pathway',
             isExempted: true,
             exemptionNote: exemptNote || undefined,
-            details: `Đã được miễn học phần Vovinam (${exemptNote || firstVovExemption?.subject_code || 'Exemption'})`,
+            details: `Đã được miễn học phần Vovinam (${exemptNote || matchedEx?.subject_code || 'Exemption'})`,
             planDone: studentPlanDone,
             soonestAfter: soonestAfterLabel,
             currentOccur: currentOccurCode,

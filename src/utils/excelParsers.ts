@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { normalizeTermToIntakeCode } from './mappingRules';
 import { isGCOrVOVCourse } from './studentProfile';
+import { parseCourseLevel } from './courseLevel';
 
 /**
  * Parses current term (season + year -> termCode, e.g. Fall_2026 -> Sep-26)
@@ -121,23 +122,54 @@ export function normalizeExcelTermHeader(val: any): string {
 
 /**
  * Parses Subj. List sheet from course_sequence_mapping.xlsx
+ * Reads explicit `level` column (1-4) first, falling back to inferCourseLevel(code).
  */
 export function parseExcelSubjectList(rows: any[][]): Map<string, CourseInfo> {
   const catalog = new Map<string, CourseInfo>();
   if (rows.length < 2) return catalog;
 
+  const headerRow = rows[0] || [];
+  let facultyIdx = 0;
+  let codeIdx = 1;
+  let typeIdx = 2;
+  let nameIdx = 3;
+  let cpsIdx = 4;
+  let requisitesIdx = 5;
+  let levelIdx = -1;
+
+  // Detect columns in the primary table only (stop before any side-by-side pivot summary table)
+  const seenHeaders = new Set<string>();
+  for (let i = 0; i < headerRow.length; i++) {
+    const h = String(headerRow[i] || '').trim().toLowerCase();
+    if (!h) continue;
+    if (seenHeaders.has(h) && (h === 'code' || h === 'falcuty' || h === 'faculty')) {
+      break;
+    }
+    seenHeaders.add(h);
+
+    if (h === 'faculty' || h === 'falcuty') facultyIdx = i;
+    else if (h === 'code' || h === 'unit_code' || h === 'mã môn') codeIdx = i;
+    else if (h === 'type') typeIdx = i;
+    else if (h === 'name' || h === 'unit_name') nameIdx = i;
+    else if (h === 'cps' || h === 'credit_points') cpsIdx = i;
+    else if (h === 'requisites' || h === 'requisite') requisitesIdx = i;
+    else if (h === 'level') levelIdx = i;
+  }
+
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
     if (!row || row.length < 2) continue;
 
-    const faculty = String(row[0] || '').trim();
-    const code = String(row[1] || '').trim().toUpperCase();
-    const type = String(row[2] || '').trim();
-    const name = String(row[3] || '').trim();
-    const cpsRaw = row[4];
+    const faculty = String(row[facultyIdx] || '').trim();
+    const code = String(row[codeIdx] || '').trim().toUpperCase();
+    const type = String(row[typeIdx] || '').trim();
+    const name = String(row[nameIdx] || '').trim();
+    const cpsRaw = row[cpsIdx];
     const isGcOrVov = isGCOrVOVCourse(code, type, name);
     const cps = isGcOrVov ? 0 : (typeof cpsRaw === 'number' ? cpsRaw : parseFloat(String(cpsRaw)) || 12.5);
-    const requisites = String(row[5] || '').trim();
+    const requisites = String(row[requisitesIdx] || '').trim();
+    const rawLevel = levelIdx >= 0 ? row[levelIdx] : undefined;
+    const level = parseCourseLevel(rawLevel, code);
 
     if (code && code !== 'CODE' && code !== 'MÃ MÔN') {
       catalog.set(code, {
@@ -147,6 +179,7 @@ export function parseExcelSubjectList(rows: any[][]): Map<string, CourseInfo> {
         name,
         cps,
         requisites: requisites || 'None',
+        level,
       });
     }
   }

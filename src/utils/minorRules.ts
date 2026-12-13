@@ -19,7 +19,8 @@ import {
   RecognizedMinorDefinition,
 } from '../types';
 import { parseSemToOrder } from './failedCourses';
-import { evaluatePrerequisites } from './prerequisiteEngine';
+import { computeLevelCPSFromUnits, evaluatePrerequisites } from './prerequisiteEngine';
+import { inferCourseLevel } from './courseLevel';
 import { mapMajorToSheet } from './mappingRules';
 
 export type {
@@ -270,6 +271,7 @@ export function syncMinorCoursesIntoCatalog(
         name: row.unit_name || code,
         cps: row.cps || 12.5,
         requisites: req || 'None',
+        level: inferCourseLevel(code),
         sourceType: 'off_sequence',
       });
     } else if (
@@ -279,7 +281,13 @@ export function syncMinorCoursesIntoCatalog(
         existing.requisites.trim().toUpperCase() === '#N/A' ||
         /Media\s+and\s+Communication/i.test(existing.requisites))
     ) {
-      catalog.set(code, { ...existing, requisites: req });
+      catalog.set(code, {
+        ...existing,
+        level: existing.level ?? inferCourseLevel(code),
+        requisites: req,
+      });
+    } else if (!existing.level) {
+      catalog.set(code, { ...existing, level: inferCourseLevel(code) });
     }
   }
   return catalog;
@@ -306,6 +314,7 @@ export function getMinorDesignCoursesFromCatalog(
         slot.primaryRow.requisites && slot.primaryRow.requisites.trim()
           ? slot.primaryRow.requisites.trim()
           : 'None',
+      level: inferCourseLevel(slot.primaryCode),
       faculty: 'MN-MMDESV',
       type: 'Elective-minor',
       sourceType: 'off_sequence',
@@ -783,7 +792,14 @@ export function evaluateMinorEligibility(
   );
   const currentRealCPS = profile.totalEarnedCPS;
   const currentStudyingCPS = profile.totalStudyingCPS;
-  const studentCtx = { student, sheetCode: studentMajorSheetCode };
+  const currentLevelEarnedCPS = computeLevelCPSFromUnits(profile.completedUnits, courseCatalog);
+  const currentLevelStudyingCPS = computeLevelCPSFromUnits(profile.studyingUnits, courseCatalog);
+  const studentCtx = {
+    student,
+    sheetCode: studentMajorSheetCode,
+    levelEarnedCPS: currentLevelEarnedCPS,
+    levelStudyingCPS: currentLevelStudyingCPS,
+  };
 
   const assignedSlots = new Map<string, MinorSlotAssignment>();
   const placedMinorCourses = new Map<string, number>();
@@ -902,6 +918,7 @@ export function evaluateMinorEligibility(
     return {
       projectedUnits: expandWithMinorEquivalents(rawUnits, equivalenceMap),
       projectedCPS: cps,
+      projectedLevelCPS: computeLevelCPSFromUnits(rawUnits, courseCatalog),
     };
   };
 
@@ -977,7 +994,13 @@ export function evaluateMinorEligibility(
 
     const term = effectiveTerms[tIdx];
     const termKOrder = parseSemToOrder(term.termName)?.order ?? (2026 * 12 + 9);
-    const { projectedUnits, projectedCPS } = getProjectedStateAtTerm(termKOrder);
+    const { projectedUnits, projectedCPS, projectedLevelCPS } = getProjectedStateAtTerm(termKOrder);
+    const projectedCtx = {
+      student,
+      sheetCode: studentMajorSheetCode,
+      levelEarnedCPS: projectedLevelCPS,
+      levelStudyingCPS: { 1: 0, 2: 0, 3: 0, 4: 0 },
+    };
 
     // STEP A: Process any accepted overloads for this term
     for (const [courseCode, overloadTermIdx] of acceptedOverloadsMap.entries()) {
@@ -992,7 +1015,7 @@ export function evaluateMinorEligibility(
           projectedCPS,
           courseCatalog,
           0,
-          studentCtx
+          projectedCtx
         );
 
         const isOffered = isCourseOfferedInTerm(
@@ -1072,7 +1095,7 @@ export function evaluateMinorEligibility(
         projectedCPS,
         courseCatalog,
         0,
-        studentCtx
+        projectedCtx
       );
 
       if (evalResult.isEligible) {
@@ -1251,7 +1274,12 @@ export function evaluateMinorEligibility(
         finalState.projectedCPS,
         courseCatalog,
         0,
-        studentCtx
+        {
+          student,
+          sheetCode: studentMajorSheetCode,
+          levelEarnedCPS: finalState.projectedLevelCPS,
+          levelStudyingCPS: { 1: 0, 2: 0, 3: 0, 4: 0 },
+        }
       );
 
       for (const crit of evalFinal.criteria) {

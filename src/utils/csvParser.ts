@@ -12,6 +12,7 @@ import {
 } from '../types';
 import { normalizeTermToIntakeCode } from './mappingRules';
 import { isGCOrVOVCourse } from './studentProfile';
+import { parseCourseLevel } from './courseLevel';
 
 /**
  * Parses raw CSV string to rows array
@@ -236,6 +237,15 @@ export function parseSubjectListCSV(csvText: string): Map<string, CourseInfo> {
   const catalog = new Map<string, CourseInfo>();
   if (rows.length < 2) return catalog;
 
+  const headerRow = rows[0] || [];
+  let levelIdx = -1;
+  for (let i = 0; i < Math.min(headerRow.length, 8); i++) {
+    if (String(headerRow[i] || '').trim().toLowerCase() === 'level') {
+      levelIdx = i;
+      break;
+    }
+  }
+
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (r.length < 5) continue;
@@ -246,6 +256,7 @@ export function parseSubjectListCSV(csvText: string): Map<string, CourseInfo> {
     const name = (r[3] || '').trim();
     const cps = parseFloat(r[4]) || 12.5;
     const requisites = (r[5] || '').trim();
+    const level = parseCourseLevel(levelIdx >= 0 ? r[levelIdx] : undefined, code);
 
     if (code && code !== 'CODE') {
       catalog.set(code, {
@@ -255,6 +266,7 @@ export function parseSubjectListCSV(csvText: string): Map<string, CourseInfo> {
         name,
         cps,
         requisites: requisites || 'None',
+        level,
       });
     }
   }

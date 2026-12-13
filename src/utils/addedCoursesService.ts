@@ -10,6 +10,7 @@
 
 import { supabase } from '../lib/supabase';
 import { AddedCourseRecord, CustomPlannedCourse, CourseInfo } from '../types';
+import { inferCourseLevel } from './courseLevel';
 
 export type { AddedCourseRecord };
 
@@ -195,6 +196,7 @@ export function syncAddedCoursesIntoCatalog(
       faculty: r.faculty || 'CS',
       cps: ('cps' in r ? Number(r.cps) : 12.5) || 12.5,
       requisites,
+      level: inferCourseLevel(r.code),
       type: ('type' in r ? r.type : 'Elective') || 'Elective',
       isAdded: true,
       sourceType: 'off_sequence',
