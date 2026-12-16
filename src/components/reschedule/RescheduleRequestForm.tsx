@@ -287,8 +287,8 @@ export const RescheduleRequestForm: React.FC<RescheduleRequestFormProps> = ({
               </div>
               <p className="text-ink-secondary mt-0.5">
                 {isSyncing
-                  ? 'Hệ thống đang đồng bộ bảng sched_list, std_list và course_list từ Supabase.'
-                  : 'Vui lòng chọn học kỳ khác hoặc bấm Đồng bộ lịch ở thanh công cụ phía trên.'}
+                  ? 'Syncing schedule…'
+                  : 'Pick another term or Sync.'}
               </p>
             </div>
           </div>

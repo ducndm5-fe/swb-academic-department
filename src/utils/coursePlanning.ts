@@ -46,6 +46,7 @@ import { extractVovCodesFromText, extractVovExemptionCoverage, normalizeVovCode 
 import {
   buildCoursePlanningExcelWorkbook,
   downloadExcelJSWorkbook,
+  ReflectionEnrollmentInput,
 } from './coursePlanningExcelStyle';
 
 export { getStatusLabel, STATUS_LABELS };
@@ -1684,7 +1685,7 @@ export function evaluateCoursePlanningMatrix(
                 String(c.statusNote || '').includes('giả định Pass'))
           );
           const studyingNote = hasStudyingPrereq ? ' [Môn/CPS tiên quyết đang học - tính như Pass]' : '';
-          const baseDetails = `Đủ điều kiện như Elective (không bắt buộc trên lộ trình SV)${studyingNote}`;
+          const baseDetails = `Elective-eligible (optional)${studyingNote}`;
           const delayNotes = computeDelayNotes();
           const details = delayNotes.length > 0
             ? `${baseDetails}. ${delayNotes.join('; ')}`
@@ -1824,7 +1825,8 @@ export async function exportCoursePlanningToExcel(
   columns: PlanningCourseColumn[],
   rows: PlanningStudentRow[],
   termLabel: string,
-  intakeLatestCode: string
+  intakeLatestCode: string,
+  reflectionInput?: ReflectionEnrollmentInput
 ): Promise<void> {
   const formattedTerm = formatSemester(termLabel) || termLabel;
   const formattedIntake = formatSemester(intakeLatestCode) || intakeLatestCode;
@@ -1833,11 +1835,13 @@ export async function exportCoursePlanningToExcel(
     rows,
     formattedTerm,
     formattedIntake,
-    formatSemester(termLabel) || formatTermToShortCode(termLabel)
+    formatSemester(termLabel) || formatTermToShortCode(termLabel),
+    reflectionInput
   );
+  const suffix = reflectionInput ? '_With_Reflection' : '';
   await downloadExcelJSWorkbook(
     workbook,
-    `Swinburne_Ke_Hoach_To_Chuc_Mon_${formattedTerm}_Intake_${formattedIntake}.xlsx`
+    `Swinburne_Ke_Hoach_To_Chuc_Mon_${formattedTerm}_Intake_${formattedIntake}${suffix}.xlsx`
   );
 }
 

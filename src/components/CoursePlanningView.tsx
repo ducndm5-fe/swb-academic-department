@@ -25,6 +25,7 @@ import {
   ExternalLink,
   Ban,
   RotateCcw,
+  Upload,
 } from 'lucide-react';
 import { Button, StatusBadge, ModalShell } from './ui';
 import { useAuth } from './AuthGate';
@@ -80,6 +81,11 @@ import {
 } from '../utils/minorRules';
 import { formatSemester, compareSemesters } from '../utils/formatSemester';
 import { parseSemToOrder } from '../utils/failedCourses';
+import {
+  parseReflectionExcelFile,
+  computeReflectionMatchPreview,
+  ParsedReflectionEnrollment,
+} from '../utils/reflectionEnrollment';
 import { getMajorDisplayName } from '../utils/mappingRules';
 import {
   generateProgrammeMap,
@@ -197,6 +203,14 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
   const [pmOnlyWithStudents, setPmOnlyWithStudents] = useState<boolean>(false);
   const [pmExportMenuOpen, setPmExportMenuOpen] = useState<boolean>(false);
   const pmExportMenuRef = useRef<HTMLDivElement | null>(null);
+  const [matrixExportMenuOpen, setMatrixExportMenuOpen] = useState<boolean>(false);
+  const matrixExportMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isReflectionModalOpen, setIsReflectionModalOpen] = useState<boolean>(false);
+  const [reflectionParsed, setReflectionParsed] = useState<ParsedReflectionEnrollment | null>(null);
+  const [reflectionError, setReflectionError] = useState<string>('');
+  const [isParsingReflection, setIsParsingReflection] = useState<boolean>(false);
+  const [isExportingReflection, setIsExportingReflection] = useState<boolean>(false);
+  const reflectionFileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedCohortModal, setSelectedCohortModal] = useState<{
     cohort: ProgrammeMapCohort;
     courseTitle: string;
@@ -349,6 +363,27 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [pmExportMenuOpen]);
+
+  // Close Matrix Export menu on outside click or Escape
+  useEffect(() => {
+    if (!matrixExportMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (matrixExportMenuRef.current && !matrixExportMenuRef.current.contains(e.target as Node)) {
+        setMatrixExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMatrixExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [matrixExportMenuOpen]);
 
   // Active selected course code for Roster View (persists across clicks, never triggers popup)
   const [selectedRosterCourseCode, setSelectedRosterCourseCode] = useState<string>('');
@@ -1209,7 +1244,56 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
 
   // Handler for full Excel Export (uses open-only columns & rows)
   const handleExportFullExcel = () => {
+    setMatrixExportMenuOpen(false);
     exportCoursePlanningToExcel(columns, rows, selectedTerm.label, activeIntakeCode);
+  };
+
+  const reflectionMatchPreview = useMemo(() => {
+    if (!reflectionParsed) return null;
+    return computeReflectionMatchPreview(reflectionParsed, rows, columns);
+  }, [reflectionParsed, rows, columns]);
+
+  const handleSelectReflectionFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReflectionError('');
+    setIsParsingReflection(true);
+    try {
+      const parsed = await parseReflectionExcelFile(file);
+      setReflectionParsed(parsed);
+    } catch (err: any) {
+      setReflectionParsed(null);
+      setReflectionError(err?.message || 'Không thể đọc file Excel đã chọn.');
+    } finally {
+      setIsParsingReflection(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDownloadWithReflection = async () => {
+    if (!reflectionParsed) return;
+    setIsExportingReflection(true);
+    setReflectionError('');
+    try {
+      await exportCoursePlanningToExcel(
+        columns,
+        rows,
+        selectedTerm.label,
+        activeIntakeCode,
+        {
+          enrollmentsByAuId: reflectionParsed.enrollmentsByAuId,
+          fileName: reflectionParsed.fileName,
+        }
+      );
+      setIsReflectionModalOpen(false);
+      showToast(
+        `Đã xuất file Excel kèm sheet Reflection (${reflectionMatchPreview?.matchedCellCount ?? 0} lượt enroll được đánh dấu 'x').`
+      );
+    } catch (err: any) {
+      setReflectionError(err?.message || 'Có lỗi khi tạo file Excel.');
+    } finally {
+      setIsExportingReflection(false);
+    }
   };
 
   // Handler for single course roster export
@@ -1308,14 +1392,68 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
               <span>Thêm môn ngoài lộ trình</span>
             </Button>
 
-            <Button
-              variant="primary"
-              size="md"
-              onClick={handleExportFullExcel}
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Xuất toàn bộ Ma trận (.xlsx)</span>
-            </Button>
+            <div className="relative" ref={matrixExportMenuRef}>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => setMatrixExportMenuOpen((prev) => !prev)}
+                aria-expanded={matrixExportMenuOpen}
+                aria-haspopup="menu"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Xuất toàn bộ Ma trận (.xlsx)</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    matrixExportMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </Button>
+
+              {matrixExportMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1.5 w-80 bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-overlay) py-1.5 z-40 animate-scaleUp"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleExportFullExcel}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-surface-subtle transition-colors flex items-start gap-2.5 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-brand-red shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-ink-primary">
+                        1. Download matrix
+                      </div>
+                      <div className="text-[11px] text-ink-muted mt-0.5">
+                        Xuất bộ sheet chuẩn (Planning_Matrix, Flat_List, Subject_Report, Note)
+                      </div>
+                    </div>
+                  </button>
+                  <div className="my-1 border-t border-border-hairline" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMatrixExportMenuOpen(false);
+                      setReflectionError('');
+                      setIsReflectionModalOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-surface-subtle transition-colors flex items-start gap-2.5 cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4 text-status-studying shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-ink-primary">
+                        2. Include reflection sheet
+                      </div>
+                      <div className="text-[11px] text-ink-muted mt-0.5">
+                        Upload Excel (Student ID, Study Package Code) → thêm tab Reflection
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1892,7 +2030,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                   <th
                     rowSpan={2}
                     className="p-3 font-bold border-b border-r border-border-hairline bg-surface-subtle sticky left-[600px] z-30 min-w-[85px] text-center text-ink-primary"
-                    title="CPS xét điều kiện: Đã tích lũy + Đang học (Studying giả định Pass)"
+                    title="CPS (earned + studying)"
                   >
                     <div>CPS</div>
                     <div className="text-[11px] font-normal text-ink-muted font-sans whitespace-nowrap">(Đã đạt + Học)</div>
@@ -1983,7 +2121,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             {(c.electiveCount || 0) > 0 && (
                               <span
                                 className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-status-studying-bg text-status-studying text-[11px]"
-                                title="Số lượng SV đủ ĐK theo hướng Elective / Tự chọn"
+                                title="# eligible (elective)"
                               >
                                 +{c.electiveCount} El
                               </span>
@@ -2319,7 +2457,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                                                 {isRetake && (
                                                   <span
                                                     className="text-[11px] font-sans font-bold text-status-warning mt-0.5 whitespace-nowrap"
-                                                    title="Sinh viên từng Fail môn này và đủ điều kiện học lại"
+                                                    title="Retake eligible (prior fail)"
                                                   >
                                                     Học lại
                                                   </span>
@@ -2343,7 +2481,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                                               key={c.code}
                                               onClick={() => setCourseDetailModalCourse(c)}
                                               className="p-2 text-center border-r border-status-studying-border bg-status-studying-bg/60 hover:bg-status-studying-bg transition-colors cursor-pointer"
-                                              title={`${cell.details || 'Đủ điều kiện như Elective (không bắt buộc trên lộ trình SV)'} · Bấm để xem chi tiết`}
+                                              title={`${cell.details || 'Elective-eligible (optional)'} · Bấm để xem chi tiết`}
                                             >
                                               <div className="inline-flex flex-col items-center">
                                                 <span className="px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-status-studying text-white font-bold text-[11px]">
@@ -2563,7 +2701,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                 size="sm"
                 onClick={() => exportCourseListToExcel(columns, selectedTerm.label, rows)}
                 className="w-full border-status-completed-border text-status-completed bg-status-completed-bg hover:bg-emerald-100/80"
-                title="Xuất file Excel tổng hợp danh sách môn đang mở kèm số lượng SV YES, Elective, Fail, đúng pathway và unique intake"
+                title="Export unit list + counts"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Xuất Excel danh sách môn ({columns.length})</span>
@@ -2877,7 +3015,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             variant="primary"
                             size="md"
                             onClick={() => handleExportCourseRoster(activeSelectedCourse, rosterRows)}
-                            title="Xuất file Excel gồm danh sách SV có kèm cột Treat"
+                            title="Export Excel (+ Treat)"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>Xuất Excel ({activeSelectedCourse.totalYesCount} SV)</span>
@@ -2887,7 +3025,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             variant="outline"
                             size="md"
                             onClick={() => exportSingleCourseRosterToCsv(activeSelectedCourse, rosterRows, selectedTerm.label, rosterFilterMode)}
-                            title="Xuất file CSV danh sách đang lọc có kèm cột Treat"
+                            title="Export CSV (+ Treat)"
                           >
                             <Download className="w-3.5 h-3.5 text-ink-muted" />
                             <span>Xuất CSV</span>
@@ -3097,7 +3235,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                         value={rosterTreatFilter}
                         onChange={(e) => setRosterTreatFilter(e.target.value as 'ALL' | 'Core' | 'Major' | 'Elective' | 'OJT' | 'VOV')}
                         className="bg-transparent text-xs font-bold text-ink-primary cursor-pointer focus:outline-none"
-                        title="Cách môn này được tính trên lộ trình của SV"
+                        title="Path treatment"
                       >
                         <option value="ALL">Tất cả Treat</option>
                         <option value="Core">Core</option>
@@ -3167,7 +3305,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             setRosterCpsSort('NONE');
                             setRosterPlanDoneSort((prev) => (prev === 'NONE' ? 'ASC' : prev === 'ASC' ? 'DESC' : 'NONE'));
                           }}
-                          title="Kỳ kết thúc lộ trình 9 kỳ theo intake của SV (Bấm để sắp xếp)"
+                          title="Plan end term"
                         >
                           <div className="inline-flex items-center justify-center gap-1">
                             <span>Plan done</span>
@@ -3218,7 +3356,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             setRosterTreatSort('NONE');
                             setRosterCpsSort((prev) => (prev === 'NONE' ? 'DESC' : prev === 'DESC' ? 'ASC' : 'NONE'));
                           }}
-                          title="CPS xét điều kiện: Đã tích lũy + Đang học (Studying giả định Pass). Bấm để sắp xếp."
+                          title="CPS (earned + studying)"
                         >
                           <div className="inline-flex flex-col items-center">
                             <div className="inline-flex items-center gap-1">
@@ -3238,7 +3376,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                             setRosterCpsSort('NONE');
                             setRosterTreatSort((prev) => (prev === 'NONE' ? 'ASC' : prev === 'ASC' ? 'DESC' : 'NONE'));
                           }}
-                          title="Cách môn này được tính trên lộ trình của SV (Bấm để sắp xếp)"
+                          title="Path treatment"
                         >
                           <div className="inline-flex items-center justify-center gap-1">
                             <span>Treat</span>
@@ -3376,40 +3514,40 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                                 {cell.treat === 'Core' ? (
                                   <StatusBadge
                                     variant="studying"
-                                    title="Cách môn này được tính trên lộ trình của SV: Môn core bắt buộc"
+                                    title="Core"
                                   >
                                     Core
                                   </StatusBadge>
                                 ) : cell.treat === 'Major' ? (
                                   <StatusBadge
                                     variant="elective"
-                                    title="Cách môn này được tính trên lộ trình của SV: Môn chuyên ngành bắt buộc"
+                                    title="Major"
                                   >
                                     Major
                                   </StatusBadge>
                                 ) : cell.treat === 'Elective' ? (
                                   <StatusBadge
                                     variant="warning"
-                                    title="Cách môn này được tính trên lộ trình của SV: Môn tự chọn / học chéo ngành"
+                                    title="Elective"
                                   >
                                     Elective
                                   </StatusBadge>
                                 ) : cell.treat === 'OJT' ? (
                                   <StatusBadge
                                     variant="warning"
-                                    title="Cách môn này được tính trên lộ trình của SV: Thực tập doanh nghiệp (OJT)"
+                                    title="OJT"
                                   >
                                     OJT
                                   </StatusBadge>
                                 ) : cell.treat === 'VOV' ? (
                                   <StatusBadge
                                     variant="exempt"
-                                    title="Cách môn này được tính trên lộ trình của SV: Học phần Vovinam (0 CPS)"
+                                    title="VOV"
                                   >
                                     VOV
                                   </StatusBadge>
                                 ) : (
-                                  <span className="text-ink-muted font-mono" title="Cách môn này được tính trên lộ trình của SV: Không xác định">—</span>
+                                  <span className="text-ink-muted font-mono" title="Unknown">—</span>
                                 )}
                               </td>
                               <td className="p-2.5">
@@ -3466,7 +3604,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                                     )
                                   ) : cell.status === 'ELECTIVE' ? (
                                     <span className="text-[11px] text-status-studying font-medium">
-                                      {cell.details.split('.')[0] || 'Đủ điều kiện như Elective (không bắt buộc trên lộ trình SV)'}
+                                      {cell.details.split('.')[0] || 'Elective-eligible (optional)'}
                                     </span>
                                   ) : cell.status === 'NO' ? (
                                     <span className="text-[11px] text-status-failed font-medium">
@@ -4600,6 +4738,162 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
             )}
           </div>
         )}
+      </ModalShell>
+
+      {/* Modal: Include Reflection Sheet (Upload Enrolled Student ID + Study Package Code) */}
+      <ModalShell
+        isOpen={isReflectionModalOpen}
+        onClose={() => {
+          if (!isExportingReflection) {
+            setIsReflectionModalOpen(false);
+          }
+        }}
+        maxWidthClass="max-w-lg"
+        icon={<FileSpreadsheet className="w-4 h-4 text-status-studying" />}
+        title="Include reflection sheet"
+        subtitle="Upload file Excel đối chiếu môn đã enroll (Student ID = Student ID AU)"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="md"
+              disabled={isExportingReflection}
+              onClick={() => setIsReflectionModalOpen(false)}
+            >
+              Đóng
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              disabled={!reflectionParsed || isParsingReflection}
+              loading={isExportingReflection}
+              onClick={handleDownloadWithReflection}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>
+                {isExportingReflection ? 'Đang tạo Excel...' : 'Download Matrix + Reflection'}
+              </span>
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-xs">
+          <div className="p-3 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline space-y-1.5 text-ink-secondary">
+            <p className="font-semibold text-ink-primary">
+              Cấu trúc file Excel tải lên (không quy định tên file):
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+              <li>
+                Cột 1: <strong className="font-mono text-ink-primary">Student ID</strong> (khớp với{' '}
+                <strong className="font-mono text-ink-primary">Student ID (AU)</strong>)
+              </li>
+              <li>
+                Cột 2: <strong className="font-mono text-ink-primary">Study Package Code</strong> (mã môn SV đã enroll)
+              </li>
+              <li>
+                Tab <strong className="font-mono text-ink-primary">Reflection</strong> giữ nguyên màu ma trận, xóa text trạng thái, điền{' '}
+                <strong className="font-mono text-ink-primary">x</strong> vào môn đã enroll, thêm cột{' '}
+                <strong className="font-mono text-ink-primary">Enrolled</strong> dùng hàm{' '}
+                <strong className="font-mono text-ink-primary">COUNTA</strong> bên phải cột{' '}
+                <strong className="font-mono text-ink-primary">Incl. Re-study</strong> và ghi chú các môn đăng ký không mở ở cột{' '}
+                <strong className="font-mono text-ink-primary">Note (Not Opened)</strong>.
+              </li>
+            </ul>
+          </div>
+
+          {/* File Picker */}
+          <div>
+            <input
+              ref={reflectionFileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleSelectReflectionFile}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => reflectionFileInputRef.current?.click()}
+              disabled={isParsingReflection || isExportingReflection}
+              className="w-full border-2 border-dashed border-border-hairline hover:border-brand-red/60 bg-surface hover:bg-surface-subtle/70 rounded-[var(--radius-lg)] p-5 text-center transition-colors cursor-pointer"
+            >
+              <Upload className="w-6 h-6 text-brand-red mx-auto mb-2" />
+              <div className="text-xs font-bold text-ink-primary">
+                {isParsingReflection
+                  ? 'Đang đọc file Excel...'
+                  : reflectionParsed
+                  ? `Đã chọn: ${reflectionParsed.fileName} (bấm để đổi file)`
+                  : 'Chọn file Excel (.xlsx, .xls, .csv)'}
+              </div>
+              <div className="text-[11px] text-ink-muted mt-1">
+                Sheet đầu tiên chứa 2 cột Student ID &amp; Study Package Code
+              </div>
+            </button>
+          </div>
+
+          {reflectionError && (
+            <div className="p-3 rounded-[var(--radius-md)] bg-status-failed-bg border border-status-failed-border text-status-failed flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{reflectionError}</span>
+            </div>
+          )}
+
+          {reflectionParsed && reflectionMatchPreview && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline">
+                  <div className="text-[11px] text-ink-muted">Lượt enroll đọc được</div>
+                  <div className="text-sm font-bold font-mono text-ink-primary mt-0.5">
+                    {reflectionParsed.totalPairs}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-status-completed-bg/60 border border-status-completed-border">
+                  <div className="text-[11px] text-status-completed">SV khớp AU ID</div>
+                  <div className="text-sm font-bold font-mono text-status-completed mt-0.5">
+                    {reflectionMatchPreview.matchedStudentCount}/{reflectionMatchPreview.totalMatrixStudents}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-[var(--radius-md)] bg-status-studying-bg/60 border border-status-studying-border">
+                  <div className="text-[11px] text-status-studying">Ô đánh dấu 'x'</div>
+                  <div className="text-sm font-bold font-mono text-status-studying mt-0.5">
+                    {reflectionMatchPreview.matchedCellCount}
+                  </div>
+                </div>
+              </div>
+
+              {(reflectionMatchPreview.unmatchedStudentIds.length > 0 ||
+                reflectionMatchPreview.unmatchedCourseCodes.length > 0) && (
+                <div className="p-3 rounded-[var(--radius-md)] bg-status-warning-bg border border-status-warning-border text-[11px] text-ink-primary space-y-1.5">
+                  {reflectionMatchPreview.unmatchedStudentIds.length > 0 && (
+                    <div>
+                      <strong className="text-status-warning">
+                        {reflectionMatchPreview.unmatchedStudentIds.length} Student ID
+                      </strong>{' '}
+                      không nằm trong danh sách SV đang lọc trên ma trận:{' '}
+                      <span className="font-mono text-ink-secondary">
+                        {reflectionMatchPreview.unmatchedStudentIds.slice(0, 8).join(', ')}
+                        {reflectionMatchPreview.unmatchedStudentIds.length > 8 ? '…' : ''}
+                      </span>
+                    </div>
+                  )}
+                  {reflectionMatchPreview.unmatchedCourseCodes.length > 0 && (
+                    <div>
+                      <strong className="text-status-warning">
+                        {reflectionMatchPreview.unmatchedCourseCodes.length} Study Package Code
+                      </strong>{' '}
+                      không có trong các cột môn đang mở của ma trận (sẽ được note vào cột{' '}
+                      <strong className="font-mono">Note (Not Opened)</strong> ở dòng từng SV trong sheet{' '}
+                      <strong className="font-mono">Reflection</strong>):{' '}
+                      <span className="font-mono text-ink-secondary">
+                        {reflectionMatchPreview.unmatchedCourseCodes.slice(0, 12).join(', ')}
+                        {reflectionMatchPreview.unmatchedCourseCodes.length > 12 ? '…' : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </ModalShell>
 
       {/* Floating Toast Notification */}

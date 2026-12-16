@@ -1695,7 +1695,7 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
               }`}
               title={
                 isOjtActive
-                  ? 'OJT đang BẬT: Giữ ô OJT (25 cps) trên ma trận. Bấm để chuyển sang lộ trình 2 môn Elective (2 × 12.5 cps) thay thế'
+                  ? 'OJT on (25 cps). Click → 2 electives.'
                   : 'OJT đang TẮT: Đã thay OJT bằng 2 môn Elective (12.5 cps) trên ma trận. Bấm để bật lại OJT'
               }
             >

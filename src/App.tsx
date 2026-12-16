@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthGate, useAuth } from './components/AuthGate';
 import { Sidebar } from './components/Sidebar';
+import { TAB_TO_PATH, pathToTab } from './navigation/routes';
 import { LandingView } from './components/LandingView';
 import { StudentSearch } from './components/StudentSearch';
 import { StudentProfileCard } from './components/StudentProfileCard';
@@ -80,8 +82,25 @@ function AcademicAppContent() {
     minorsCatalog: [],
   });
 
-  // Active navigation view (default to landing portal on entry)
-  const [activeView, setActiveView] = useState<ActiveTab>('landing');
+  // Active navigation view synchronized with React Router URL
+  const location = useLocation();
+  const navigate = useNavigate();
+  const matchedTab = pathToTab(location.pathname);
+  const activeView: ActiveTab = matchedTab ?? 'landing';
+
+  useEffect(() => {
+    if (matchedTab === null) {
+      navigate(TAB_TO_PATH.landing, { replace: true });
+    }
+  }, [matchedTab, navigate]);
+
+  const goToTab = useCallback(
+    (tab: ActiveTab) => {
+      navigate(TAB_TO_PATH[tab]);
+    },
+    [navigate]
+  );
+
   const [hasVisitedReschedule, setHasVisitedReschedule] = useState<boolean>(false);
   const [hasVisitedClassArrangement, setHasVisitedClassArrangement] = useState<boolean>(false);
   const [hasVisitedExamDocuments, setHasVisitedExamDocuments] = useState<boolean>(false);
@@ -272,8 +291,6 @@ function AcademicAppContent() {
         studentCount={dataset.studentCount}
         transcriptCount={dataset.transcriptCount}
         isLoaded={dataset.isLoaded}
-        activeView={activeView}
-        setActiveView={setActiveView}
         pendingFailCount={pendingFailCount}
         onOpenUpload={() => setIsUploadOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
@@ -393,9 +410,9 @@ function AcademicAppContent() {
                     <EmptyState
                       icon={<AlertCircle className="w-5 h-5 text-status-warning" />}
                       title={`Student outside Target Group (${getStatusLabel(selectedStudent.status)})`}
-                      description="This student does not belong to the standard operating cohort (INTAKE COURSE, DEFER, Waiting for B2, Waiting for conditions). The 9-term pathway matrix is not applied. You can view their academic transcript and basic records."
+                      description="Outside target cohort. No 9-term matrix. View transcript only."
                       action={
-                        <Button variant="primary" size="md" onClick={() => setActiveView('transcript')}>
+                        <Button variant="primary" size="md" onClick={() => goToTab('transcript')}>
                           View Academic Transcript
                         </Button>
                       }
@@ -405,7 +422,7 @@ function AcademicAppContent() {
                   <EmptyState
                     icon={<GraduationCap className="w-6 h-6 text-ink-muted" />}
                     title="No student selected"
-                    description="Please search by student name or student ID in the search bar above to display the 9-term pathway matrix."
+                    description="Search name/ID to view pathway."
                   />
                 )}
               </div>
@@ -485,7 +502,7 @@ function AcademicAppContent() {
                 minorRows={dataset.minorRows}
                 onSelectStudent={(student: Student) => {
                   handleSelectStudent(student);
-                  setActiveView('pathway');
+                  goToTab('pathway');
                 }}
               />
             )}
@@ -496,10 +513,10 @@ function AcademicAppContent() {
                 dataset={dataset}
                 onSelectStudent={(student: Student) => {
                   handleSelectStudent(student);
-                  setActiveView('pathway');
+                  goToTab('pathway');
                 }}
                 onSelectCourse={handleSelectCourse}
-                onSwitchToPathway={() => setActiveView('pathway')}
+                onSwitchToPathway={() => goToTab('pathway')}
               />
             )}
 
@@ -509,7 +526,7 @@ function AcademicAppContent() {
                 dataset={dataset}
                 onSelectStudent={(student: Student) => {
                   handleSelectStudent(student);
-                  setActiveView('pathway');
+                  goToTab('pathway');
                 }}
                 onSelectCourse={handleSelectCourse}
                 onUpdateCourseCatalog={(updatedCatalog) => {
@@ -566,7 +583,7 @@ function AcademicAppContent() {
                   dataset={dataset}
                   onSelectStudent={(student: Student) => {
                     handleSelectStudent(student);
-                    setActiveView('pathway');
+                    goToTab('pathway');
                   }}
                 />
               </div>
@@ -582,7 +599,7 @@ function AcademicAppContent() {
                   dataset={dataset}
                   onSelectStudent={(student: Student) => {
                     handleSelectStudent(student);
-                    setActiveView('pathway');
+                    goToTab('pathway');
                   }}
                 />
               </div>
@@ -632,7 +649,7 @@ function AcademicAppContent() {
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         title="Data Source & Backup Upload"
-        subtitle="Manage Supabase term sync or load an Excel workbook"
+        subtitle="Sync Supabase or load Excel"
         icon={<Database className="w-4 h-4" />}
         maxWidthClass="max-w-3xl"
       >

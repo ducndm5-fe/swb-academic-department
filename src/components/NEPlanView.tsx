@@ -1639,12 +1639,12 @@ export const NEPlanView: React.FC<NEPlanViewProps> = ({
                   <span className="font-semibold text-ink-primary">
                     {customPlanTerms !== null
                       ? 'Ma trận đã chỉnh sửa bằng kéo-thả (Custom Drag & Drop Layout)'
-                      : 'Ma trận lộ trình tự động theo khung chuẩn'}
+                      : 'Standard pathway grid'}
                   </span>
                   <span aria-hidden="true" className="text-ink-muted">·</span>
                   <span className={hasUnsavedChanges ? 'text-status-warning font-semibold' : 'text-status-completed font-medium'}>
                     {hasUnsavedChanges
-                      ? 'Chưa lưu thay đổi vào database'
+                      ? 'Unsaved changes'
                       : lastSavedAt
                       ? `Đã đồng bộ (${dbSource === 'supabase' ? 'Supabase' : 'Local'})`
                       : 'Sẵn sàng lưu vào Supabase'}

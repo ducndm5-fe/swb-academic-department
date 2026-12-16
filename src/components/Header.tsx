@@ -29,8 +29,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: React.ReactNode }[] = [
     { id: 'pathway', label: 'Pathway matrix', icon: <GraduationCap className="w-4 h-4" /> },
-    { id: 'transcript', label: 'Academic transcript', icon: <FileText className="w-4 h-4" /> },
-    { id: 'catalog', label: 'Course catalog & Prerequisites', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'transcript', label: 'Transcript', icon: <FileText className="w-4 h-4" /> },
+    { id: 'catalog', label: 'Catalog & prereqs', icon: <BookOpen className="w-4 h-4" /> },
     {
       id: 'failed',
       label: 'Failed students',

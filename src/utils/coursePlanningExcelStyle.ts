@@ -7,6 +7,7 @@ import {
 import { getStatusLabel } from './mappingRules';
 import { parseSemToOrder } from './failedCourses';
 import { formatSemester } from './formatSemester';
+import { normalizeStudentAuId } from './reflectionEnrollment';
 
 export type CourseGroupKey =
   | 'BUSINESS'
@@ -87,6 +88,11 @@ interface MatrixMajorGroup {
   totalYesSum: number;
   retakeYesSum: number;
   courseYesCounts: Map<string, number>;
+}
+
+export interface ReflectionEnrollmentInput {
+  enrollmentsByAuId: Map<string, Set<string>>;
+  fileName?: string;
 }
 
 export interface CoursePlanningExcelBuildResult {
@@ -471,12 +477,853 @@ function autoFitSheetColumns(
   });
 }
 
+function columnNumberToExcelLetter(colNumber: number): string {
+  let n = colNumber;
+  let result = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    result = String.fromCharCode(65 + rem) + result;
+    n = Math.floor((n - 1) / 26);
+  }
+  return result || 'A';
+}
+
+interface IndexedCourseColumn {
+  col: PlanningCourseColumn;
+  idx: number;
+  group: CourseGroupKey;
+}
+
+function applyFiveRowMatrixHeader(
+  ws: ExcelJS.Worksheet,
+  fixedLeftConfigs: Array<{
+    header: string;
+    width: number;
+    headerFillArgb?: string;
+    headerFontArgb?: string;
+  }>,
+  indexedCols: IndexedCourseColumn[]
+): void {
+  const fixedColsCount = fixedLeftConfigs.length;
+
+  fixedLeftConfigs.forEach((cfg, i) => {
+    ws.getColumn(i + 1).width = cfg.width;
+  });
+
+  const row1 = ws.getRow(1);
+  const row2 = ws.getRow(2);
+  const row3 = ws.getRow(3);
+  const row4 = ws.getRow(4);
+  const row5 = ws.getRow(5);
+
+  const maxNameLen = indexedCols.reduce(
+    (max, item) => Math.max(max, (item.col.name || '').length),
+    0
+  );
+  const maxReqLen = indexedCols.reduce(
+    (max, item) => Math.max(max, (item.col.requisites || 'None').length),
+    0
+  );
+
+  row1.height = 22;
+  row2.height = 19;
+  row3.height = 18;
+  row4.height = Math.min(44, Math.max(28, Math.ceil(maxNameLen / 13) * 11 + 6));
+  row5.height = Math.min(44, Math.max(22, Math.ceil(maxReqLen / 13) * 11 + 6));
+
+  fixedLeftConfigs.forEach((cfg, idx) => {
+    const colIdx = idx + 1;
+    ws.mergeCells(1, colIdx, 5, colIdx);
+    const cell = row1.getCell(colIdx);
+    cell.value = cfg.header;
+    cell.font = {
+      name: 'Arial',
+      size: 9,
+      bold: true,
+      color: { argb: cfg.headerFontArgb || 'FF1F2937' },
+    };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: cfg.headerFillArgb || 'FFE5E7EB' },
+    };
+    cell.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
+
+    for (let r = 1; r <= 5; r++) {
+      ws.getRow(r).getCell(colIdx).border = {
+        top: THIN_GRAY_BORDER_SIDE,
+        left: THIN_GRAY_BORDER_SIDE,
+        bottom: r === 5 ? MEDIUM_DIVIDER_BORDER_SIDE : THIN_GRAY_BORDER_SIDE,
+        right:
+          colIdx === fixedColsCount
+            ? MEDIUM_DIVIDER_BORDER_SIDE
+            : THIN_GRAY_BORDER_SIDE,
+      };
+    }
+  });
+
+  interface GroupSpan {
+    group: CourseGroupKey;
+    startCol: number;
+    endCol: number;
+    count: number;
+  }
+  const groupSpans: GroupSpan[] = [];
+  let activeSpan: GroupSpan | null = null;
+
+  indexedCols.forEach((item, idx) => {
+    const colIdx = fixedColsCount + 1 + idx;
+    const isAdded = item.group === 'ADDED';
+
+    const excelCol = ws.getColumn(colIdx);
+    excelCol.width = 12;
+    excelCol.outlineLevel = 1;
+
+    if (!activeSpan || activeSpan.group !== item.group) {
+      if (activeSpan) groupSpans.push(activeSpan);
+      activeSpan = {
+        group: item.group,
+        startCol: colIdx,
+        endCol: colIdx,
+        count: 1,
+      };
+    } else {
+      activeSpan.endCol = colIdx;
+      activeSpan.count += 1;
+    }
+
+    const c2 = row2.getCell(colIdx);
+    c2.value = item.col.code;
+    c2.font = {
+      name: 'Arial',
+      size: 9,
+      bold: true,
+      color: { argb: isAdded ? 'FF5B21B6' : 'FF111827' },
+    };
+    c2.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: isAdded ? 'FFF5F3FF' : 'FFF3F4F6' },
+    };
+    c2.alignment = { horizontal: 'center', vertical: 'middle' };
+    c2.border = STANDARD_BORDER;
+
+    const roleMeta = formatCourseRoleLabel(item.col);
+    const c3 = row3.getCell(colIdx);
+    c3.value = roleMeta.label;
+    c3.font = {
+      name: 'Arial',
+      size: 8.5,
+      bold: true,
+      color: { argb: roleMeta.fontArgb },
+    };
+    c3.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: roleMeta.fillArgb },
+    };
+    c3.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
+    c3.border = STANDARD_BORDER;
+
+    const c4 = row4.getCell(colIdx);
+    c4.value = item.col.name;
+    c4.font = {
+      name: 'Arial',
+      size: 8,
+      bold: true,
+      color: { argb: isAdded ? 'FF5B21B6' : 'FF374151' },
+    };
+    c4.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: isAdded ? 'FFF5F3FF' : 'FFF9FAFB' },
+    };
+    c4.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
+    c4.border = STANDARD_BORDER;
+
+    const reqText = (item.col.requisites || '').trim() || 'None';
+    const isNoneReq = reqText.toLowerCase() === 'none';
+    const c5 = row5.getCell(colIdx);
+    c5.value = reqText;
+    c5.font = {
+      name: 'Arial',
+      size: 8,
+      italic: isNoneReq,
+      color: {
+        argb: isNoneReq ? 'FF6B7280' : isAdded ? 'FF5B21B6' : 'FF374151',
+      },
+    };
+    c5.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: isAdded ? 'FFF5F3FF' : 'FFFFFFFF' },
+    };
+    c5.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
+    c5.border = {
+      top: THIN_GRAY_BORDER_SIDE,
+      left: THIN_GRAY_BORDER_SIDE,
+      bottom: MEDIUM_DIVIDER_BORDER_SIDE,
+      right: THIN_GRAY_BORDER_SIDE,
+    };
+  });
+  if (activeSpan) groupSpans.push(activeSpan);
+
+  for (const span of groupSpans) {
+    if (span.endCol > span.startCol) {
+      ws.mergeCells(1, span.startCol, 1, span.endCol);
+    }
+    const styleCfg = COURSE_GROUP_STYLES[span.group];
+    const headerCell = row1.getCell(span.startCol);
+    headerCell.value = `${span.group} (${span.count} units)`;
+    headerCell.font = {
+      name: 'Arial',
+      size: 9,
+      bold: true,
+      color: { argb: styleCfg.fontArgb },
+    };
+    headerCell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: styleCfg.fillArgb },
+    };
+    headerCell.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
+
+    for (let colIdx = span.startCol; colIdx <= span.endCol; colIdx++) {
+      row1.getCell(colIdx).border = {
+        top: THIN_GRAY_BORDER_SIDE,
+        bottom: THIN_GRAY_BORDER_SIDE,
+        left:
+          colIdx === span.startCol
+            ? MEDIUM_DIVIDER_BORDER_SIDE
+            : THIN_GRAY_BORDER_SIDE,
+        right:
+          colIdx === span.endCol
+            ? MEDIUM_DIVIDER_BORDER_SIDE
+            : THIN_GRAY_BORDER_SIDE,
+      };
+    }
+  }
+}
+
+function buildReflectionWorksheet(
+  workbook: ExcelJS.Workbook,
+  majorGroups: MatrixMajorGroup[],
+  indexedCols: IndexedCourseColumn[],
+  reflectionInput: ReflectionEnrollmentInput
+): void {
+  const REFLECTION_FIXED_COLS = FIXED_LEFT_COLS_COUNT + 2; // 11 columns (adds Enrolled + Note (Not Opened))
+  const ENROLLED_COL_IDX = 10; // Col J
+  const NOTE_COL_IDX = 11; // Col K
+  const ENROLLED_COL_LETTER = columnNumberToExcelLetter(ENROLLED_COL_IDX);
+  const NOTE_COL_LETTER = columnNumberToExcelLetter(NOTE_COL_IDX);
+  const maxCoursesAllowed = MAX_EXCEL_COLUMNS - REFLECTION_FIXED_COLS;
+  const reflectionIndexedCols = indexedCols.slice(0, maxCoursesAllowed);
+  const reflectionColumns = reflectionIndexedCols.map((item) => item.col);
+  const openCourseCodeSet = new Set(
+    reflectionColumns.map((c) => c.code.trim().toUpperCase())
+  );
+
+  const wsReflection = workbook.addWorksheet('Reflection');
+  wsReflection.properties.outlineLevelRow = 3;
+  wsReflection.properties.outlineLevelCol = 2;
+  wsReflection.properties.outlineProperties = {
+    summaryBelow: false,
+    summaryRight: false,
+  };
+  wsReflection.views = [
+    {
+      state: 'frozen',
+      xSplit: 4,
+      ySplit: 5,
+      showGridLines: true,
+    },
+  ];
+
+  const reflectionLeftConfigs: Array<{
+    header: string;
+    width: number;
+    headerFillArgb?: string;
+    headerFontArgb?: string;
+  }> = [
+    { header: 'No.', width: 6 },
+    { header: 'Student ID (VN)', width: 15 },
+    { header: 'Student ID (AU)', width: 15 },
+    { header: 'Full Name', width: 24 },
+    { header: 'Status', width: 16 },
+    { header: 'Major', width: 22 },
+    { header: 'CPS (Earned + Studying)', width: 15 },
+    { header: 'Total YES', width: 12 },
+    { header: 'Incl. Re-study', width: 13 },
+    {
+      header: 'Enrolled',
+      width: 11,
+      headerFillArgb: 'FFDBEAFE',
+      headerFontArgb: 'FF1E3A8A',
+    },
+    {
+      header: 'Note (Not Opened)',
+      width: 24,
+      headerFillArgb: 'FFFEF3C7',
+      headerFontArgb: 'FF92400E',
+    },
+  ];
+
+  applyFiveRowMatrixHeader(
+    wsReflection,
+    reflectionLeftConfigs,
+    reflectionIndexedCols
+  );
+
+  const hasCourses = reflectionColumns.length > 0;
+  const firstCourseColLetter = columnNumberToExcelLetter(REFLECTION_FIXED_COLS + 1);
+  const lastCourseColLetter = columnNumberToExcelLetter(
+    REFLECTION_FIXED_COLS + reflectionColumns.length
+  );
+
+  let currentRowNum = 6;
+  let runningStt = 1;
+
+  const majorRowNums: number[] = [];
+  let grandTotalEnrolled = 0;
+  let grandTotalUnopenedStudents = 0;
+  const grandCourseEnrolledCounts = new Array<number>(reflectionColumns.length).fill(0);
+
+  for (const majorGroup of majorGroups) {
+    // Level 1 Row: Major (outlineLevel = 0)
+    const majorRow = wsReflection.getRow(currentRowNum++);
+    majorRow.outlineLevel = 0;
+    majorRow.height = 20;
+    majorRowNums.push(majorRow.number);
+
+    wsReflection.mergeCells(majorRow.number, 1, majorRow.number, 4);
+    const majorLabelCell = majorRow.getCell(1);
+    majorLabelCell.value = majorGroup.majorHeaderText;
+    majorLabelCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+    for (let c = 1; c <= REFLECTION_FIXED_COLS; c++) {
+      const cell = majorRow.getCell(c);
+      cell.font = {
+        name: 'Arial',
+        size: 9,
+        bold: true,
+        color: {
+          argb:
+            c === ENROLLED_COL_IDX
+              ? 'FF1E3A8A'
+              : c === NOTE_COL_IDX
+              ? 'FF92400E'
+              : 'FF111827',
+        },
+      };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: {
+          argb:
+            c === ENROLLED_COL_IDX
+              ? 'FFDBEAFE'
+              : c === NOTE_COL_IDX
+              ? 'FFFEF3C7'
+              : 'FFE5E7EB',
+        },
+      };
+      cell.border = {
+        top: THIN_GRAY_BORDER_SIDE,
+        bottom: THIN_GRAY_BORDER_SIDE,
+        left: THIN_GRAY_BORDER_SIDE,
+        right:
+          c === REFLECTION_FIXED_COLS
+            ? MEDIUM_DIVIDER_BORDER_SIDE
+            : THIN_GRAY_BORDER_SIDE,
+      };
+    }
+
+    majorRow.getCell(7).value = '';
+    majorRow.getCell(7).alignment = { horizontal: 'center', vertical: 'middle' };
+    majorRow.getCell(8).value = majorGroup.totalYesSum;
+    majorRow.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
+    majorRow.getCell(9).value = majorGroup.retakeYesSum;
+    majorRow.getCell(9).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const intakeRowNums: number[] = [];
+    let majorEnrolledSum = 0;
+    let majorUnopenedStudentsSum = 0;
+    const majorCourseEnrolledCounts = new Array<number>(reflectionColumns.length).fill(0);
+
+    for (const intakeGroup of majorGroup.intakes) {
+      // Level 2 Row: Intake (outlineLevel = 1)
+      const intakeRow = wsReflection.getRow(currentRowNum++);
+      intakeRow.outlineLevel = 1;
+      intakeRow.height = 19;
+      intakeRowNums.push(intakeRow.number);
+
+      wsReflection.mergeCells(intakeRow.number, 1, intakeRow.number, 4);
+      const intakeLabelCell = intakeRow.getCell(1);
+      intakeLabelCell.value = `${intakeGroup.intakeLabel} (${intakeGroup.rows.length} students)`;
+      intakeLabelCell.alignment = {
+        horizontal: 'left',
+        vertical: 'middle',
+        indent: 1,
+      };
+
+      for (let c = 1; c <= REFLECTION_FIXED_COLS; c++) {
+        const cell = intakeRow.getCell(c);
+        cell.font = {
+          name: 'Arial',
+          size: 9,
+          bold: true,
+          color: {
+            argb:
+              c === ENROLLED_COL_IDX
+                ? 'FF1E3A8A'
+                : c === NOTE_COL_IDX
+                ? 'FF92400E'
+                : 'FF374151',
+          },
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: {
+            argb:
+              c === ENROLLED_COL_IDX
+                ? 'FFEFF6FF'
+                : c === NOTE_COL_IDX
+                ? 'FFFFFBEB'
+                : 'FFF3F4F6',
+          },
+        };
+        cell.border = {
+          top: THIN_GRAY_BORDER_SIDE,
+          bottom: THIN_GRAY_BORDER_SIDE,
+          left: THIN_GRAY_BORDER_SIDE,
+          right:
+            c === REFLECTION_FIXED_COLS
+              ? MEDIUM_DIVIDER_BORDER_SIDE
+              : THIN_GRAY_BORDER_SIDE,
+        };
+      }
+
+      intakeRow.getCell(7).value = '';
+      intakeRow.getCell(7).alignment = { horizontal: 'center', vertical: 'middle' };
+      intakeRow.getCell(8).value = intakeGroup.totalYesSum;
+      intakeRow.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
+      intakeRow.getCell(9).value = intakeGroup.retakeYesSum;
+      intakeRow.getCell(9).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      const firstStudentRowNum = currentRowNum;
+      let intakeEnrolledSum = 0;
+      let intakeUnopenedStudentsSum = 0;
+      const intakeCourseEnrolledCounts = new Array<number>(reflectionColumns.length).fill(0);
+
+      for (const r of intakeGroup.rows) {
+        const svRow = wsReflection.getRow(currentRowNum++);
+        svRow.outlineLevel = 2;
+
+        const cpsVal =
+          r.cpsDisplay ||
+          (r.studyingCPS ? `${r.earnedCPS} + ${r.studyingCPS}` : r.earnedCPS);
+
+        const leftValues: Array<string | number> = [
+          runningStt++,
+          r.student.student_code,
+          r.student.student_code_au || '',
+          r.student.full_name,
+          getStatusLabel(r.student.status),
+          r.student.major_intake || r.student.course_intake || '',
+          cpsVal,
+          r.totalYesCount,
+          r.retakeYesCount,
+        ];
+
+        leftValues.forEach((val, idx) => {
+          const colIdx = idx + 1;
+          const cell = svRow.getCell(colIdx);
+          cell.value = val;
+          cell.font = {
+            name: 'Arial',
+            size: 9,
+            bold: colIdx === 2 || colIdx === 8,
+            color: { argb: 'FF111827' },
+          };
+          cell.alignment = {
+            horizontal:
+              colIdx === 1 || colIdx === 7 || colIdx === 8 || colIdx === 9
+                ? 'center'
+                : 'left',
+            vertical: 'middle',
+          };
+          cell.border = STANDARD_BORDER;
+        });
+
+        const studentAuId = normalizeStudentAuId(r.student.student_code_au);
+        const enrolledSet = studentAuId
+          ? reflectionInput.enrollmentsByAuId.get(studentAuId)
+          : undefined;
+
+        let rowEnrolledCount = 0;
+
+        reflectionColumns.forEach((col, idx) => {
+          const colIdx = REFLECTION_FIXED_COLS + 1 + idx;
+          const cellResult = r.cells.get(col.code);
+          const styled = getMatrixCellStyleAndText(cellResult);
+          const isEnrolled = Boolean(
+            enrolledSet && enrolledSet.has(col.code.trim().toUpperCase())
+          );
+
+          if (isEnrolled) {
+            rowEnrolledCount++;
+            intakeCourseEnrolledCounts[idx]++;
+          }
+
+          const cell = svRow.getCell(colIdx);
+          // Keep non-enrolled cells strictly null so COUNTA counts only 'x' cells
+          cell.value = isEnrolled ? 'x' : null;
+          cell.font = {
+            name: 'Arial',
+            size: 9,
+            bold: isEnrolled ? true : styled.bold,
+            color: {
+              argb: styled.fillArgb ? styled.fontArgb : 'FF111827',
+            },
+          };
+          if (styled.fillArgb) {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: styled.fillArgb },
+            };
+          }
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          cell.border = STANDARD_BORDER;
+        });
+
+        intakeEnrolledSum += rowEnrolledCount;
+
+        // Col 10 (right of Incl. Re-study): live COUNTA across open course cells
+        const enrolledCountCell = svRow.getCell(ENROLLED_COL_IDX);
+        enrolledCountCell.value = hasCourses
+          ? {
+              formula: `COUNTA(${firstCourseColLetter}${svRow.number}:${lastCourseColLetter}${svRow.number})`,
+              result: rowEnrolledCount,
+            }
+          : 0;
+        enrolledCountCell.font = {
+          name: 'Arial',
+          size: 9,
+          bold: rowEnrolledCount > 0,
+          color: { argb: rowEnrolledCount > 0 ? 'FF1E3A8A' : 'FF6B7280' },
+        };
+        enrolledCountCell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: rowEnrolledCount > 0 ? 'FFEFF6FF' : 'FFFFFFFF' },
+        };
+        enrolledCountCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        enrolledCountCell.border = STANDARD_BORDER;
+
+        // Col 11: Note courses enrolled by student that are NOT open in matrix
+        const unopenedCodes = enrolledSet
+          ? Array.from(enrolledSet)
+              .filter((code) => !openCourseCodeSet.has(code))
+              .sort()
+          : [];
+        const hasUnopened = unopenedCodes.length > 0;
+        if (hasUnopened) {
+          intakeUnopenedStudentsSum++;
+        }
+        const noteText = hasUnopened ? unopenedCodes.join(', ') : null;
+        svRow.height = noteText
+          ? Math.max(17, Math.ceil(noteText.length / 22) * 12 + 5)
+          : 17;
+
+        const noteCell = svRow.getCell(NOTE_COL_IDX);
+        noteCell.value = noteText;
+        noteCell.font = {
+          name: 'Arial',
+          size: 8.5,
+          bold: hasUnopened,
+          color: { argb: hasUnopened ? 'FF92400E' : 'FF9CA3AF' },
+        };
+        if (hasUnopened) {
+          noteCell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FFFEF3C7' },
+          };
+        }
+        noteCell.alignment = {
+          horizontal: 'left',
+          vertical: 'middle',
+          wrapText: true,
+        };
+        noteCell.border = {
+          top: THIN_GRAY_BORDER_SIDE,
+          bottom: THIN_GRAY_BORDER_SIDE,
+          left: THIN_GRAY_BORDER_SIDE,
+          right: MEDIUM_DIVIDER_BORDER_SIDE,
+        };
+      }
+
+      const lastStudentRowNum = currentRowNum - 1;
+      majorEnrolledSum += intakeEnrolledSum;
+      majorUnopenedStudentsSum += intakeUnopenedStudentsSum;
+
+      // Populate Intake Row Enrolled total, Unopened SV count, & per-course COUNTIF("x")
+      const intakeEnrolledCell = intakeRow.getCell(ENROLLED_COL_IDX);
+      intakeEnrolledCell.value =
+        lastStudentRowNum >= firstStudentRowNum
+          ? {
+              formula: `SUM(${ENROLLED_COL_LETTER}${firstStudentRowNum}:${ENROLLED_COL_LETTER}${lastStudentRowNum})`,
+              result: intakeEnrolledSum,
+            }
+          : 0;
+      intakeEnrolledCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+      const intakeNoteCell = intakeRow.getCell(NOTE_COL_IDX);
+      intakeNoteCell.value =
+        lastStudentRowNum >= firstStudentRowNum
+          ? {
+              formula: `COUNTA(${NOTE_COL_LETTER}${firstStudentRowNum}:${NOTE_COL_LETTER}${lastStudentRowNum})`,
+              result: intakeUnopenedStudentsSum,
+            }
+          : null;
+      intakeNoteCell.numFmt = '#,##0" SV";;""';
+      intakeNoteCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+      reflectionColumns.forEach((_, idx) => {
+        const colIdx = REFLECTION_FIXED_COLS + 1 + idx;
+        const colLetter = columnNumberToExcelLetter(colIdx);
+        const cnt = intakeCourseEnrolledCounts[idx];
+        majorCourseEnrolledCounts[idx] += cnt;
+
+        const cell = intakeRow.getCell(colIdx);
+        cell.value =
+          lastStudentRowNum >= firstStudentRowNum
+            ? {
+                formula: `COUNTIF(${colLetter}${firstStudentRowNum}:${colLetter}${lastStudentRowNum},"x")`,
+                result: cnt,
+              }
+            : null;
+        cell.numFmt = '#,##0;;""';
+        cell.font = {
+          name: 'Arial',
+          size: 9,
+          bold: true,
+          color: { argb: cnt > 0 ? 'FF1E3A8A' : 'FF9CA3AF' },
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFF3F4F6' },
+        };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = STANDARD_BORDER;
+      });
+    }
+
+    grandTotalEnrolled += majorEnrolledSum;
+    grandTotalUnopenedStudents += majorUnopenedStudentsSum;
+
+    // Populate Major Row Enrolled total, Unopened SV sum, & per-course SUM over intake rows
+    const majorEnrolledCell = majorRow.getCell(ENROLLED_COL_IDX);
+    if (intakeRowNums.length > 0) {
+      const refs = intakeRowNums.map((rNum) => `${ENROLLED_COL_LETTER}${rNum}`).join(',');
+      majorEnrolledCell.value = {
+        formula: `SUM(${refs})`,
+        result: majorEnrolledSum,
+      };
+    } else {
+      majorEnrolledCell.value = 0;
+    }
+    majorEnrolledCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const majorNoteCell = majorRow.getCell(NOTE_COL_IDX);
+    if (intakeRowNums.length > 0) {
+      const refs = intakeRowNums.map((rNum) => `${NOTE_COL_LETTER}${rNum}`).join(',');
+      majorNoteCell.value = {
+        formula: `SUM(${refs})`,
+        result: majorUnopenedStudentsSum,
+      };
+    } else {
+      majorNoteCell.value = null;
+    }
+    majorNoteCell.numFmt = '#,##0" SV";;""';
+    majorNoteCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    reflectionColumns.forEach((_, idx) => {
+      const colIdx = REFLECTION_FIXED_COLS + 1 + idx;
+      const colLetter = columnNumberToExcelLetter(colIdx);
+      const cnt = majorCourseEnrolledCounts[idx];
+      grandCourseEnrolledCounts[idx] += cnt;
+
+      const cell = majorRow.getCell(colIdx);
+      if (intakeRowNums.length > 0) {
+        const refs = intakeRowNums.map((rNum) => `${colLetter}${rNum}`).join(',');
+        cell.value = {
+          formula: `SUM(${refs})`,
+          result: cnt,
+        };
+      } else {
+        cell.value = null;
+      }
+      cell.numFmt = '#,##0;;""';
+      cell.font = {
+        name: 'Arial',
+        size: 9,
+        bold: true,
+        color: { argb: cnt > 0 ? 'FF1E3A8A' : 'FF9CA3AF' },
+      };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE5E7EB' },
+      };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = STANDARD_BORDER;
+    });
+  }
+
+  // Bottom Summary Row: TOTAL (Enrolled)
+  const summaryEnrolledRow = wsReflection.getRow(currentRowNum++);
+  summaryEnrolledRow.outlineLevel = 0;
+  summaryEnrolledRow.height = 20;
+  wsReflection.mergeCells(
+    summaryEnrolledRow.number,
+    1,
+    summaryEnrolledRow.number,
+    4
+  );
+  summaryEnrolledRow.getCell(1).value = 'TOTAL (Enrolled / Reflection)';
+  summaryEnrolledRow.getCell(6).value = 'Total Enrolled (x):';
+
+  const summaryEnrolledTotalCell = summaryEnrolledRow.getCell(ENROLLED_COL_IDX);
+  if (majorRowNums.length > 0) {
+    const refs = majorRowNums.map((rNum) => `${ENROLLED_COL_LETTER}${rNum}`).join(',');
+    summaryEnrolledTotalCell.value = {
+      formula: `SUM(${refs})`,
+      result: grandTotalEnrolled,
+    };
+  } else {
+    summaryEnrolledTotalCell.value = 0;
+  }
+
+  const summaryNoteTotalCell = summaryEnrolledRow.getCell(NOTE_COL_IDX);
+  if (majorRowNums.length > 0) {
+    const refs = majorRowNums.map((rNum) => `${NOTE_COL_LETTER}${rNum}`).join(',');
+    summaryNoteTotalCell.value = {
+      formula: `SUM(${refs})`,
+      result: grandTotalUnopenedStudents,
+    };
+  } else {
+    summaryNoteTotalCell.value = 0;
+  }
+  summaryNoteTotalCell.numFmt = '#,##0" SV"';
+
+  for (let c = 1; c <= REFLECTION_FIXED_COLS; c++) {
+    const cell = summaryEnrolledRow.getCell(c);
+    cell.font = {
+      name: 'Arial',
+      size: 9,
+      bold: true,
+      color: {
+        argb:
+          c === ENROLLED_COL_IDX
+            ? 'FF1E3A8A'
+            : c === NOTE_COL_IDX
+            ? 'FF92400E'
+            : 'FF111827',
+      },
+    };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: {
+        argb:
+          c === ENROLLED_COL_IDX
+            ? 'FFDBEAFE'
+            : c === NOTE_COL_IDX
+            ? 'FFFEF3C7'
+            : 'FFF2F2F2',
+      },
+    };
+    cell.alignment = {
+      horizontal: c === 1 || c === 6 ? 'left' : 'center',
+      vertical: 'middle',
+    };
+    cell.border = {
+      top: MEDIUM_DIVIDER_BORDER_SIDE,
+      bottom: MEDIUM_DIVIDER_BORDER_SIDE,
+      left: THIN_GRAY_BORDER_SIDE,
+      right:
+        c === REFLECTION_FIXED_COLS
+          ? MEDIUM_DIVIDER_BORDER_SIDE
+          : THIN_GRAY_BORDER_SIDE,
+    };
+  }
+
+  reflectionColumns.forEach((_, idx) => {
+    const colIdx = REFLECTION_FIXED_COLS + 1 + idx;
+    const colLetter = columnNumberToExcelLetter(colIdx);
+    const cnt = grandCourseEnrolledCounts[idx];
+    const cell = summaryEnrolledRow.getCell(colIdx);
+    if (majorRowNums.length > 0) {
+      const refs = majorRowNums.map((rNum) => `${colLetter}${rNum}`).join(',');
+      cell.value = {
+        formula: `SUM(${refs})`,
+        result: cnt,
+      };
+    } else {
+      cell.value = 0;
+    }
+    cell.font = {
+      name: 'Arial',
+      size: 9,
+      bold: true,
+      color: { argb: cnt > 0 ? 'FF1E3A8A' : 'FF6B7280' },
+    };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFF2F2F2' },
+    };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = {
+      top: MEDIUM_DIVIDER_BORDER_SIDE,
+      bottom: MEDIUM_DIVIDER_BORDER_SIDE,
+      left: THIN_GRAY_BORDER_SIDE,
+      right: THIN_GRAY_BORDER_SIDE,
+    };
+  });
+}
+
 export function buildCoursePlanningExcelWorkbook(
   columns: PlanningCourseColumn[],
   rows: PlanningStudentRow[],
   termLabel: string,
   intakeLatestCode: string,
-  termShortCode: string
+  termShortCode: string,
+  reflectionInput?: ReflectionEnrollmentInput
 ): CoursePlanningExcelBuildResult {
   const formattedTermLabel = formatSemester(termLabel) || termLabel;
   const formattedIntakeLatest = formatSemester(intakeLatestCode) || intakeLatestCode;
@@ -548,228 +1395,7 @@ export function buildCoursePlanningExcelWorkbook(
     { header: 'Incl. Re-study', width: 13 },
   ];
 
-  fixedLeftConfigs.forEach((cfg, i) => {
-    wsMatrix.getColumn(i + 1).width = cfg.width;
-  });
-
-  // Build 5-row header:
-  // Row 1: Faculty Group | Row 2: Course Code | Row 3: Core/Major | Row 4: Course Name | Row 5: Prerequisites
-  const row1 = wsMatrix.getRow(1);
-  const row2 = wsMatrix.getRow(2);
-  const row3 = wsMatrix.getRow(3);
-  const row4 = wsMatrix.getRow(4);
-  const row5 = wsMatrix.getRow(5);
-
-  const maxNameLen = boundedIndexedCols.reduce(
-    (max, item) => Math.max(max, (item.col.name || '').length),
-    0
-  );
-  const maxReqLen = boundedIndexedCols.reduce(
-    (max, item) => Math.max(max, (item.col.requisites || 'None').length),
-    0
-  );
-
-  row1.height = 22;
-  row2.height = 19;
-  row3.height = 18;
-  row4.height = Math.min(44, Math.max(28, Math.ceil(maxNameLen / 13) * 11 + 6));
-  row5.height = Math.min(44, Math.max(22, Math.ceil(maxReqLen / 13) * 11 + 6));
-
-  // Fixed columns merged vertically across rows 1..5
-  fixedLeftConfigs.forEach((cfg, idx) => {
-    const colIdx = idx + 1;
-    wsMatrix.mergeCells(1, colIdx, 5, colIdx);
-    const cell = row1.getCell(colIdx);
-    cell.value = cfg.header;
-    cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF1F2937' } };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFE5E7EB' },
-    };
-    cell.alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-      wrapText: true,
-    };
-
-    for (let r = 1; r <= 5; r++) {
-      wsMatrix.getRow(r).getCell(colIdx).border = {
-        top: THIN_GRAY_BORDER_SIDE,
-        left: THIN_GRAY_BORDER_SIDE,
-        bottom: r === 5 ? MEDIUM_DIVIDER_BORDER_SIDE : THIN_GRAY_BORDER_SIDE,
-        right:
-          colIdx === FIXED_LEFT_COLS_COUNT
-            ? MEDIUM_DIVIDER_BORDER_SIDE
-            : THIN_GRAY_BORDER_SIDE,
-      };
-    }
-  });
-
-  // Compute contiguous group spans for Row 1 + style Rows 2..5 for course columns
-  interface GroupSpan {
-    group: CourseGroupKey;
-    startCol: number;
-    endCol: number;
-    count: number;
-  }
-  const groupSpans: GroupSpan[] = [];
-  let activeSpan: GroupSpan | null = null;
-
-  boundedIndexedCols.forEach((item, idx) => {
-    const colIdx = FIXED_LEFT_COLS_COUNT + 1 + idx;
-    const isAdded = item.group === 'ADDED';
-
-    // Set column width (~12 chars for square-ish cells) and column outlineLevel = 1
-    const excelCol = wsMatrix.getColumn(colIdx);
-    excelCol.width = 12;
-    excelCol.outlineLevel = 1;
-
-    if (!activeSpan || activeSpan.group !== item.group) {
-      if (activeSpan) groupSpans.push(activeSpan);
-      activeSpan = {
-        group: item.group,
-        startCol: colIdx,
-        endCol: colIdx,
-        count: 1,
-      };
-    } else {
-      activeSpan.endCol = colIdx;
-      activeSpan.count += 1;
-    }
-
-    // Row 2: Course code
-    const c2 = row2.getCell(colIdx);
-    c2.value = item.col.code;
-    c2.font = {
-      name: 'Arial',
-      size: 9,
-      bold: true,
-      color: { argb: isAdded ? 'FF5B21B6' : 'FF111827' },
-    };
-    c2.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: isAdded ? 'FFF5F3FF' : 'FFF3F4F6' },
-    };
-    c2.alignment = { horizontal: 'center', vertical: 'middle' };
-    c2.border = STANDARD_BORDER;
-
-    // Row 3: Core / Major / Elective role for that faculty/major
-    const roleMeta = formatCourseRoleLabel(item.col);
-    const c3 = row3.getCell(colIdx);
-    c3.value = roleMeta.label;
-    c3.font = {
-      name: 'Arial',
-      size: 8.5,
-      bold: true,
-      color: { argb: roleMeta.fontArgb },
-    };
-    c3.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: roleMeta.fillArgb },
-    };
-    c3.alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-      wrapText: true,
-    };
-    c3.border = STANDARD_BORDER;
-
-    // Row 4: Course name (slightly smaller font: 8pt)
-    const c4 = row4.getCell(colIdx);
-    c4.value = item.col.name;
-    c4.font = {
-      name: 'Arial',
-      size: 8,
-      bold: true,
-      color: { argb: isAdded ? 'FF5B21B6' : 'FF374151' },
-    };
-    c4.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: isAdded ? 'FFF5F3FF' : 'FFF9FAFB' },
-    };
-    c4.alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-      wrapText: true,
-    };
-    c4.border = STANDARD_BORDER;
-
-    // Row 5: Prerequisites (slightly smaller font: 8pt)
-    const reqText = (item.col.requisites || '').trim() || 'None';
-    const isNoneReq = reqText.toLowerCase() === 'none';
-    const c5 = row5.getCell(colIdx);
-    c5.value = reqText;
-    c5.font = {
-      name: 'Arial',
-      size: 8,
-      italic: isNoneReq,
-      color: {
-        argb: isNoneReq ? 'FF6B7280' : isAdded ? 'FF5B21B6' : 'FF374151',
-      },
-    };
-    c5.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: isAdded ? 'FFF5F3FF' : 'FFFFFFFF' },
-    };
-    c5.alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-      wrapText: true,
-    };
-    c5.border = {
-      top: THIN_GRAY_BORDER_SIDE,
-      left: THIN_GRAY_BORDER_SIDE,
-      bottom: MEDIUM_DIVIDER_BORDER_SIDE,
-      right: THIN_GRAY_BORDER_SIDE,
-    };
-  });
-  if (activeSpan) groupSpans.push(activeSpan);
-
-  // Render Row 1 merged group banners
-  for (const span of groupSpans) {
-    if (span.endCol > span.startCol) {
-      wsMatrix.mergeCells(1, span.startCol, 1, span.endCol);
-    }
-    const styleCfg = COURSE_GROUP_STYLES[span.group];
-    const headerCell = row1.getCell(span.startCol);
-    headerCell.value = `${span.group} (${span.count} units)`;
-    headerCell.font = {
-      name: 'Arial',
-      size: 9,
-      bold: true,
-      color: { argb: styleCfg.fontArgb },
-    };
-    headerCell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: styleCfg.fillArgb },
-    };
-    headerCell.alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-      wrapText: true,
-    };
-
-    for (let colIdx = span.startCol; colIdx <= span.endCol; colIdx++) {
-      row1.getCell(colIdx).border = {
-        top: THIN_GRAY_BORDER_SIDE,
-        bottom: THIN_GRAY_BORDER_SIDE,
-        left:
-          colIdx === span.startCol
-            ? MEDIUM_DIVIDER_BORDER_SIDE
-            : THIN_GRAY_BORDER_SIDE,
-        right:
-          colIdx === span.endCol
-            ? MEDIUM_DIVIDER_BORDER_SIDE
-            : THIN_GRAY_BORDER_SIDE,
-      };
-    }
-  }
+  applyFiveRowMatrixHeader(wsMatrix, fixedLeftConfigs, boundedIndexedCols);
 
   // Build 2-level hierarchy & reconcile subtotals
   const { majorGroups, reconciliationOk, reconciliationErrors } =
@@ -1107,7 +1733,14 @@ export function buildCoursePlanningExcelWorkbook(
   // Excel's AutoFilter breaks/hides 2-level Ngành/Intake outline group rows when filtering.
 
   // =========================================================================
-  // SHEET 2: Flat_List
+  // OPTIONAL SHEET: Reflection (placed right next to Planning_Matrix)
+  // =========================================================================
+  if (reflectionInput) {
+    buildReflectionWorksheet(workbook, majorGroups, indexedCols, reflectionInput);
+  }
+
+  // =========================================================================
+  // SHEET: Flat_List
   // =========================================================================
   const wsFlat = workbook.addWorksheet('Flat_List');
   const flatHeaders = [
@@ -1500,6 +2133,25 @@ export function buildCoursePlanningExcelWorkbook(
     cell.alignment = { horizontal: 'left', vertical: 'middle' };
     cell.border = STANDARD_BORDER;
   });
+
+  if (reflectionInput) {
+    const reflectionNoteRow = wsLegend.addRow([
+      'Reflection Sheet',
+      'Enrollment Overlay',
+      'Preserves matrix cell colors with status labels cleared; "x" marks open courses enrolled by Student ID (AU); Enrolled uses COUNTA; Note (Not Opened) lists enrolled courses not open in the matrix.',
+    ]);
+    reflectionNoteRow.height = 19;
+    reflectionNoteRow.eachCell((cell, colNumber) => {
+      cell.font = {
+        name: 'Arial',
+        size: 9,
+        bold: colNumber === 1,
+        color: { argb: 'FF1F2937' },
+      };
+      cell.alignment = { horizontal: 'left', vertical: 'middle' };
+      cell.border = STANDARD_BORDER;
+    });
+  }
 
   return {
     workbook,

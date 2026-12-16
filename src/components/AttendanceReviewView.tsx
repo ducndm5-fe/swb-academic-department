@@ -670,7 +670,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
               title="Không có bản ghi điểm danh phù hợp"
               description={
                 attendanceData && attendanceData.rawAttendanceCount === 0
-                  ? 'Chưa có dữ liệu điểm danh trong bảng attendance cho kỳ học này.'
+                  ? 'No attendance for this term.'
                   : 'Thử điều chỉnh bộ lọc nhóm ngành, mức cảnh báo hoặc từ khóa tìm kiếm.'
               }
             />
@@ -744,7 +744,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
                                     e.stopPropagation();
                                     onSelectStudent(row.student!);
                                   }}
-                                  title="Mở hồ sơ & lộ trình 9 kỳ của sinh viên này"
+                                  title="Open student profile"
                                   className="font-semibold text-ink-primary hover:text-brand-red hover:underline inline-flex items-center gap-1 text-left cursor-pointer"
                                 >
                                   <span>{row.fullName}</span>

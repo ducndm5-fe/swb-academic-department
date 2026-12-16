@@ -493,7 +493,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                 </StatusBadge>
               </div>
               <p className="text-xs text-ink-muted mt-1 italic">
-                Đọc động từ sheet Minor trong course_sequence_mapping.xlsx · Hỗ trợ lộ trình BUS vs Non-BUS và môn thay thế (Replacement / Phasing out).
+                From Minor sheet · BUS / Non-BUS paths
               </p>
             </div>
 
@@ -534,7 +534,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                 </div>
               ) : (
                 <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline text-xs text-ink-muted">
-                  <span>Chưa chọn sinh viên để đối chiếu lộ trình</span>
+                  <span>No student selected</span>
                 </div>
               )}
             </div>

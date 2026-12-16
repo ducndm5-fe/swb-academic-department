@@ -83,7 +83,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     const cleanPassword = password.trim();
 
     if (!cleanEmail || !cleanPassword) {
-      setAuthError('Vui lòng nhập đầy đủ Email và Mật khẩu. / Please enter both Email and Password.');
+      setAuthError('Enter email and password.');
       return;
     }
 
@@ -99,11 +99,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           error.message.toLowerCase().includes('invalid login credentials') ||
           error.message.toLowerCase().includes('invalid credentials')
         ) {
-          setAuthError('Email hoặc mật khẩu không đúng. / Invalid email or password.');
+          setAuthError('Invalid email or password.');
         } else if (error.message.toLowerCase().includes('email not confirmed')) {
-          setAuthError('Email chưa được xác nhận. Vui lòng kiểm tra hộp thư. / Email not confirmed. Please check your inbox.');
+          setAuthError('Email not confirmed.');
         } else {
-          setAuthError(`Đăng nhập thất bại / Login failed: ${error.message}`);
+          setAuthError(`Login failed: ${error.message}`);
         }
       } else if (data?.user) {
         setUser(data.user);
@@ -113,8 +113,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     } catch (err: any) {
       setAuthError(
         err.message
-          ? `Lỗi kết nối máy chủ xác thực / Connection error: ${err.message}`
-          : 'Không thể kết nối máy chủ xác thực. / Connection error to authentication server.'
+          ? `Auth connection error: ${err.message}`
+          : 'Auth connection error.'
       );
     } finally {
       setIsSubmitting(false);

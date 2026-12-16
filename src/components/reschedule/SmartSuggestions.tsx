@@ -78,7 +78,7 @@ export const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({
               ? `Tìm thấy ${availableCount} phương án khả dụng cho ngày ${formatDateVN(
                   request.targetDate
                 )} (${totalStudentsChecked} sinh viên được đối soát).`
-              : 'Chọn lớp và ngày đề xuất để xem các phương án khả dụng.'}
+              : 'Select class & date.'}
           </p>
         </div>
 

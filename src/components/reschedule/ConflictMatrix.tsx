@@ -84,7 +84,7 @@ export const ConflictMatrix: React.FC<ConflictMatrixProps> = ({
               ? `${getDayOfWeekVN(request.targetDate)} · Đối soát ${targetStudents.length} sinh viên ${
                   request.className ? `lớp ${request.className}` : ''
                 }`
-              : 'Vui lòng chọn ngày đề xuất mới ở tab Đề xuất đổi lịch.'}
+              : 'Pick a date in Suggestions.'}
           </p>
         </div>
 

@@ -236,7 +236,7 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({
           <p className="text-[11px] font-medium text-ink-muted">Tín chỉ &amp; Đăng ký hiện tại</p>
           <p
             className="text-xs font-medium text-ink-primary leading-snug"
-            title="Earned CPS includes completed Core, Major, Elective (GC/VOV = 0 CPS)"
+            title="Earned CPS (excl. GC/VOV)"
           >
             <span className="text-status-elective font-mono tabular-nums font-bold">
               {profile.totalEarnedCPS.toFixed(1)}
@@ -251,7 +251,7 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({
           </p>
           <p
             className="text-xs text-ink-secondary leading-snug"
-            title="Current enrolled subjects: Academic Studying + GC/VOV"
+            title="Studying now (incl. GC/VOV)"
           >
             <span>Đang học: </span>
             <span className="font-mono tabular-nums font-semibold text-status-studying">

@@ -23,15 +23,15 @@ import {
   ClipboardCheck,
   ShieldCheck,
 } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
 import { ActiveTab } from '../types';
+import { NAV_ROUTE_ITEMS, TAB_TO_PATH, pathToTab } from '../navigation/routes';
 
 interface SidebarProps {
   studentCount: number;
   transcriptCount: number;
   isLoaded: boolean;
-  activeView: ActiveTab;
-  setActiveView: (view: ActiveTab) => void;
   pendingFailCount?: number;
   onOpenUpload: () => void;
   onOpenHelp: () => void;
@@ -40,17 +40,34 @@ interface SidebarProps {
 
 const COLLAPSED_STORAGE_KEY = 'swn_sidebar_collapsed';
 
+const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
+  landing: <Home className="w-[18px] h-[18px] shrink-0" />,
+  pathway: <GraduationCap className="w-[18px] h-[18px] shrink-0" />,
+  transcript: <FileText className="w-[18px] h-[18px] shrink-0" />,
+  catalog: <BookOpen className="w-[18px] h-[18px] shrink-0" />,
+  failed: <AlertTriangle className="w-[18px] h-[18px] shrink-0" />,
+  planning: <Calendar className="w-[18px] h-[18px] shrink-0" />,
+  student_list: <Users className="w-[18px] h-[18px] shrink-0" />,
+  ne_plan: <Sparkles className="w-[18px] h-[18px] shrink-0" />,
+  reschedule: <CalendarClock className="w-[18px] h-[18px] shrink-0" />,
+  class_arrangement: <LayoutGrid className="w-[18px] h-[18px] shrink-0" />,
+  exam_documents: <FileCheck2 className="w-[18px] h-[18px] shrink-0" />,
+  lecturer_report: <Presentation className="w-[18px] h-[18px] shrink-0" />,
+  attendance_review: <ClipboardCheck className="w-[18px] h-[18px] shrink-0" />,
+  vov_management: <ShieldCheck className="w-[18px] h-[18px] shrink-0" />,
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({
   studentCount,
   isLoaded,
-  activeView,
-  setActiveView,
   pendingFailCount = 0,
   onOpenUpload,
   onOpenHelp,
   onOpenSupabaseHub,
 }) => {
   const auth = useAuth();
+  const location = useLocation();
+  const activeView: ActiveTab = pathToTab(location.pathname) ?? 'landing';
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
@@ -81,43 +98,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobileOpen]);
 
-  const navItems: {
-    id: ActiveTab;
-    label: string;
-    shortLabel?: string;
-    icon: React.ReactNode;
-    badgeCount?: number;
-  }[] = [
-    { id: 'landing', label: 'Academic portal', icon: <Home className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'pathway', label: 'Pathway matrix', icon: <GraduationCap className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'transcript', label: 'Academic transcript', icon: <FileText className="w-[18px] h-[18px] shrink-0" /> },
-    {
-      id: 'catalog',
-      label: 'Course catalog & Prerequisites',
-      shortLabel: 'Course catalog',
-      icon: <BookOpen className="w-[18px] h-[18px] shrink-0" />,
-    },
-    {
-      id: 'failed',
-      label: 'Failed students',
-      icon: <AlertTriangle className="w-[18px] h-[18px] shrink-0" />,
-      badgeCount: pendingFailCount,
-    },
-    { id: 'planning', label: 'Course planning', icon: <Calendar className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'student_list', label: 'Student list', icon: <Users className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'ne_plan', label: 'NE plan', icon: <Sparkles className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'reschedule', label: 'Smart reschedule', icon: <CalendarClock className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'class_arrangement', label: 'Class arrangement', icon: <LayoutGrid className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'exam_documents', label: 'Exam documents', icon: <FileCheck2 className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'lecturer_report', label: 'Lecturer report', icon: <Presentation className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'attendance_review', label: 'Attendance review', icon: <ClipboardCheck className="w-[18px] h-[18px] shrink-0" /> },
-    { id: 'vov_management', label: 'VOV management', icon: <ShieldCheck className="w-[18px] h-[18px] shrink-0" /> },
-  ];
+  const navItems = NAV_ROUTE_ITEMS.map((item) => ({
+    ...item,
+    icon: TAB_ICONS[item.id],
+    badgeCount: item.id === 'failed' ? pendingFailCount : undefined,
+  }));
 
   const activeNavItem = navItems.find((item) => item.id === activeView);
 
-  const handleSelectView = (view: ActiveTab) => {
-    setActiveView(view);
+  const closeMobileDrawer = () => {
     setIsMobileOpen(false);
   };
 
@@ -129,9 +118,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           collapsed ? 'justify-center px-2' : 'justify-between px-4'
         }`}
       >
-        <button
-          type="button"
-          onClick={() => handleSelectView('landing')}
+        <Link
+          to={TAB_TO_PATH.landing}
+          onClick={closeMobileDrawer}
           className={`flex items-center gap-2.5 min-w-0 text-left rounded-[var(--radius-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
             collapsed ? 'justify-center' : ''
           }`}
@@ -160,7 +149,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </span>
             </span>
           )}
-        </button>
+        </Link>
 
         {mobile ? (
           <button
@@ -213,10 +202,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const isActive = activeView === item.id;
           const hasBadge = typeof item.badgeCount === 'number' && item.badgeCount > 0;
           return (
-            <button
+            <NavLink
               key={item.id}
-              type="button"
-              onClick={() => handleSelectView(item.id)}
+              to={item.path}
+              end={item.path === '/'}
+              onClick={closeMobileDrawer}
               aria-current={isActive ? 'page' : undefined}
               title={item.label}
               className={`group relative w-full flex items-center rounded-[var(--radius-md)] text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
@@ -249,7 +239,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {item.badgeCount! > 99 ? '99+' : item.badgeCount}
                 </span>
               )}
-            </button>
+            </NavLink>
           );
         })}
       </nav>

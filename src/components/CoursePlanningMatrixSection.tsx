@@ -208,8 +208,7 @@ export const CoursePlanningMatrixSection: React.FC<CoursePlanningMatrixSectionPr
               <StatusBadge variant="neutral">Ma trận môn × kỳ</StatusBadge>
             </div>
             <p className="text-xs text-ink-secondary mt-1">
-              Tra cứu và đối chiếu các kỳ tổ chức môn học trên lộ trình đào tạo chuẩn (7 sheet sequence),
-              các môn Minor và môn bổ sung ngoài mapping.
+              Course × term from sequence map
             </p>
           </div>
 
@@ -218,7 +217,7 @@ export const CoursePlanningMatrixSection: React.FC<CoursePlanningMatrixSectionPr
               type="button"
               onClick={handleExportExcel}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-status-completed bg-status-completed-bg hover:bg-emerald-100/80 border border-status-completed-border rounded-[var(--radius-md)] transition-colors cursor-pointer"
-              title="Xuất bảng ma trận môn × kỳ đang hiển thị ra file Excel (.xlsx)"
+              title="Export matrix Excel"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-status-completed" />
               <span>Xuất Excel (.xlsx)</span>
@@ -646,7 +645,7 @@ export const CoursePlanningMatrixSection: React.FC<CoursePlanningMatrixSectionPr
           >
             <div className="font-semibold text-slate-100">{hoveredCell.tooltip}</div>
             <div className="text-[11px] text-slate-300 mt-0.5">
-              Nhấp vào mã môn ở cột trái để xem điều kiện tiên quyết và chi tiết môn học.
+              Click unit code for details
             </div>
           </div>
         )}
