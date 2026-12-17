@@ -149,5 +149,5 @@ export const KNOWN_LECTURER_FALLBACKS: Record<string, string> = {
   kumarka: 'Ananta Kumar Kar',
   trapt4: 'Phan Thanh Trà',
   thutt25: 'Trịnh Thị Thu',
-  vutt31: 'Trần Thanh Vũ',
+  vutt31: 'Trần Thế Vũ',
 };

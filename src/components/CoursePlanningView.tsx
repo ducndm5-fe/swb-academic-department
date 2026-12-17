@@ -3662,7 +3662,7 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                 </h2>
               </div>
               <p className="text-xs text-ink-muted mt-1">
-                Standard 9-term path courses for each Intake × Major at Danang campus (derived from sequence mapping & Subj. List).
+                Standard 9-term path courses for each Intake × Major at Danang location (derived from sequence mapping & Subj. List).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">

@@ -22,23 +22,32 @@ import {
   Presentation,
   ClipboardCheck,
   ShieldCheck,
+  MessageSquareMore,
+  ChevronDown,
+  ListChecks,
+  FolderCheck,
+  UserCheck,
+  CalendarRange,
+  Compass,
+  Layers,
+  Award,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
 import { ActiveTab } from '../types';
-import { NAV_ROUTE_ITEMS, TAB_TO_PATH, pathToTab } from '../navigation/routes';
+import { NAV_ROUTE_ITEMS, NAV_SECTIONS, TAB_TO_PATH, pathToTab } from '../navigation/routes';
 
 interface SidebarProps {
   studentCount: number;
   transcriptCount: number;
   isLoaded: boolean;
-  pendingFailCount?: number;
   onOpenUpload: () => void;
   onOpenHelp: () => void;
   onOpenSupabaseHub?: () => void;
 }
 
 const COLLAPSED_STORAGE_KEY = 'swn_sidebar_collapsed';
+const GROUPS_STORAGE_KEY = 'swn_sidebar_groups_v1';
 
 const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   landing: <Home className="w-[18px] h-[18px] shrink-0" />,
@@ -51,16 +60,92 @@ const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   ne_plan: <Sparkles className="w-[18px] h-[18px] shrink-0" />,
   reschedule: <CalendarClock className="w-[18px] h-[18px] shrink-0" />,
   class_arrangement: <LayoutGrid className="w-[18px] h-[18px] shrink-0" />,
+  exam_schedule: <CalendarRange className="w-[18px] h-[18px] shrink-0" />,
   exam_documents: <FileCheck2 className="w-[18px] h-[18px] shrink-0" />,
   lecturer_report: <Presentation className="w-[18px] h-[18px] shrink-0" />,
   attendance_review: <ClipboardCheck className="w-[18px] h-[18px] shrink-0" />,
   vov_management: <ShieldCheck className="w-[18px] h-[18px] shrink-0" />,
+  gced_survey: <MessageSquareMore className="w-[18px] h-[18px] shrink-0" />,
+  placement_check: <ListChecks className="w-[18px] h-[18px] shrink-0" />,
+  exam_evidence: <FolderCheck className="w-[18px] h-[18px] shrink-0" />,
+  roll_call_attendance: <UserCheck className="w-[18px] h-[18px] shrink-0" />,
 };
+
+interface SectionTheme {
+  headerBg: string;
+  headerText: string;
+  headerBorder: string;
+  iconBg: string;
+  branchBorder: string;
+  activeTabBg: string;
+  activeTabText: string;
+  collapsedDot: string;
+  icon: React.ReactNode;
+}
+
+const SECTION_THEMES: Record<string, SectionTheme> = {
+  portal: {
+    headerBg: 'bg-[#eef4ff]/90 hover:bg-[#e3edff]',
+    headerText: 'text-[#002D72]',
+    headerBorder: 'border-[#c8dafc]',
+    iconBg: 'bg-[#002D72] text-white',
+    branchBorder: 'border-[#c8dafc]',
+    activeTabBg: 'bg-[#eef4ff]',
+    activeTabText: 'text-[#002D72]',
+    collapsedDot: 'bg-[#002D72]',
+    icon: <Compass className="w-3 h-3 shrink-0" />,
+  },
+  planning: {
+    headerBg: 'bg-emerald-50/90 hover:bg-emerald-100/75',
+    headerText: 'text-emerald-800',
+    headerBorder: 'border-emerald-200/90',
+    iconBg: 'bg-emerald-700 text-white',
+    branchBorder: 'border-emerald-200',
+    activeTabBg: 'bg-emerald-50',
+    activeTabText: 'text-emerald-800',
+    collapsedDot: 'bg-emerald-600',
+    icon: <Layers className="w-3 h-3 shrink-0" />,
+  },
+  operations: {
+    headerBg: 'bg-rose-50/90 hover:bg-rose-100/75',
+    headerText: 'text-brand-red',
+    headerBorder: 'border-rose-200/90',
+    iconBg: 'bg-brand-red text-white',
+    branchBorder: 'border-rose-200',
+    activeTabBg: 'bg-brand-red-light',
+    activeTabText: 'text-brand-red',
+    collapsedDot: 'bg-brand-red',
+    icon: <CalendarRange className="w-3 h-3 shrink-0" />,
+  },
+  gced_vov: {
+    headerBg: 'bg-amber-50/90 hover:bg-amber-100/75',
+    headerText: 'text-amber-800',
+    headerBorder: 'border-amber-200/90',
+    iconBg: 'bg-amber-600 text-white',
+    branchBorder: 'border-amber-200',
+    activeTabBg: 'bg-amber-50',
+    activeTabText: 'text-amber-800',
+    collapsedDot: 'bg-amber-600',
+    icon: <ShieldCheck className="w-3 h-3 shrink-0" />,
+  },
+  lecturer_qa: {
+    headerBg: 'bg-indigo-50/90 hover:bg-indigo-100/75',
+    headerText: 'text-indigo-800',
+    headerBorder: 'border-indigo-200/90',
+    iconBg: 'bg-indigo-600 text-white',
+    branchBorder: 'border-indigo-200',
+    activeTabBg: 'bg-indigo-50',
+    activeTabText: 'text-indigo-800',
+    collapsedDot: 'bg-indigo-600',
+    icon: <Award className="w-3 h-3 shrink-0" />,
+  },
+};
+
+const DEFAULT_SECTION_THEME: SectionTheme = SECTION_THEMES.portal;
 
 export const Sidebar: React.FC<SidebarProps> = ({
   studentCount,
   isLoaded,
-  pendingFailCount = 0,
   onOpenUpload,
   onOpenHelp,
   onOpenSupabaseHub,
@@ -78,6 +163,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
   const [logoError, setLogoError] = useState<boolean>(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(GROUPS_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
 
   useEffect(() => {
     try {
@@ -86,6 +179,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
       // Ignore storage errors
     }
   }, [isCollapsed]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(collapsedGroups));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [collapsedGroups]);
+
+  // Auto-expand the group containing the active route
+  useEffect(() => {
+    const activeSection = NAV_SECTIONS.find((sec) => sec.itemIds.includes(activeView));
+    if (activeSection && collapsedGroups[activeSection.id]) {
+      setCollapsedGroups((prev) => ({ ...prev, [activeSection.id]: false }));
+    }
+  }, [activeView]);
 
   useEffect(() => {
     if (!isMobileOpen) return;
@@ -98,13 +207,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobileOpen]);
 
-  const navItems = NAV_ROUTE_ITEMS.map((item) => ({
+  const navItems: Array<
+    (typeof NAV_ROUTE_ITEMS)[number] & { icon: React.ReactNode; badgeCount?: number }
+  > = NAV_ROUTE_ITEMS.map((item) => ({
     ...item,
     icon: TAB_ICONS[item.id],
-    badgeCount: item.id === 'failed' ? pendingFailCount : undefined,
   }));
 
-  const activeNavItem = navItems.find((item) => item.id === activeView);
+  const navItemMap = new Map(navItems.map((item) => [item.id, item]));
+  const activeNavItem = navItemMap.get(activeView);
+
+  const toggleGroup = (groupId: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
 
   const closeMobileDrawer = () => {
     setIsMobileOpen(false);
@@ -191,55 +306,97 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Primary Navigation List */}
       <nav
         aria-label="Primary navigation"
-        className={`flex-1 overflow-y-auto py-3 space-y-1 ${collapsed ? 'px-2' : 'px-3'}`}
+        className={`flex-1 overflow-y-auto py-3 ${collapsed ? 'px-2 space-y-1.5' : 'px-3 space-y-3.5'}`}
       >
-        {!collapsed && (
-          <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-ink-muted tracking-wide">
-            Workspace
-          </div>
-        )}
-        {navItems.map((item) => {
-          const isActive = activeView === item.id;
-          const hasBadge = typeof item.badgeCount === 'number' && item.badgeCount > 0;
+        {NAV_SECTIONS.map((section, sectionIndex) => {
+          const sectionItems = section.itemIds
+            .map((id) => navItemMap.get(id))
+            .filter((item): item is NonNullable<typeof item> => Boolean(item));
+          const isGroupCollapsed = !collapsed && Boolean(collapsedGroups[section.id]);
+          const theme = SECTION_THEMES[section.id] || DEFAULT_SECTION_THEME;
+          const hasActiveChild = sectionItems.some((item) => item.id === activeView);
+
           return (
-            <NavLink
-              key={item.id}
-              to={item.path}
-              end={item.path === '/'}
-              onClick={closeMobileDrawer}
-              aria-current={isActive ? 'page' : undefined}
-              title={item.label}
-              className={`group relative w-full flex items-center rounded-[var(--radius-md)] text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
-                collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2.5 h-10 px-3'
-              } ${
-                isActive
-                  ? 'bg-brand-red-light text-brand-red font-semibold'
-                  : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium'
-              }`}
-            >
-              <span className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
-                <span className={isActive ? 'text-brand-red' : 'text-ink-muted group-hover:text-ink-primary transition-colors'}>
-                  {item.icon}
-                </span>
-                {!collapsed && (
-                  <span className="truncate whitespace-nowrap">
-                    {item.shortLabel || item.label}
+            <div key={section.id} className="space-y-1.5">
+              {collapsed ? (
+                sectionIndex > 0 && (
+                  <div className="my-2 flex items-center justify-center">
+                    <span className={`w-6 h-0.5 rounded-full opacity-50 ${theme.collapsedDot}`} />
+                  </div>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(section.id)}
+                  aria-expanded={!isGroupCollapsed}
+                  className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[var(--radius-md)] border text-[11px] font-bold uppercase tracking-[0.04em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${theme.headerBg} ${theme.headerText} ${theme.headerBorder} ${
+                    hasActiveChild ? 'shadow-xs' : ''
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-5 h-5 rounded-[var(--radius-sm)] flex items-center justify-center shrink-0 ${theme.iconBg}`}
+                    >
+                      {theme.icon}
+                    </span>
+                    <span className="truncate">{section.label}</span>
                   </span>
-                )}
-              </span>
-
-              {!collapsed && hasBadge && (
-                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-status-failed-bg text-status-failed border border-status-failed-border font-mono tabular-nums leading-none shrink-0">
-                  {item.badgeCount}
-                </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+                      isGroupCollapsed ? '-rotate-90' : ''
+                    }`}
+                  />
+                </button>
               )}
 
-              {collapsed && hasBadge && (
-                <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-[var(--radius-sm)] bg-status-failed text-white text-[10px] font-bold font-mono tabular-nums flex items-center justify-center leading-none">
-                  {item.badgeCount! > 99 ? '99+' : item.badgeCount}
-                </span>
+              {!isGroupCollapsed && (
+                <div
+                  className={
+                    collapsed
+                      ? 'space-y-1'
+                      : `ml-2.5 pl-2 border-l-2 space-y-0.5 ${theme.branchBorder}`
+                  }
+                >
+                  {sectionItems.map((item) => {
+                    const isActive = activeView === item.id;
+                    return (
+                      <NavLink
+                        key={item.id}
+                        to={item.path}
+                        end={item.path === '/'}
+                        onClick={closeMobileDrawer}
+                        aria-current={isActive ? 'page' : undefined}
+                        title={item.label}
+                        className={`group relative w-full flex items-center rounded-[var(--radius-md)] text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
+                          collapsed ? 'justify-center h-10 px-0' : 'justify-between gap-2 h-8.5 px-2.5'
+                        } ${
+                          isActive
+                            ? `${theme.activeTabBg} ${theme.activeTabText} font-semibold shadow-2xs`
+                            : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium'
+                        }`}
+                      >
+                        <span className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
+                          <span
+                            className={
+                              isActive
+                                ? theme.activeTabText
+                                : 'text-ink-muted group-hover:text-ink-primary transition-colors'
+                            }
+                          >
+                            {item.icon}
+                          </span>
+                          {!collapsed && (
+                            <span className="truncate whitespace-nowrap">
+                              {item.shortLabel || item.label}
+                            </span>
+                          )}
+                        </span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
               )}
-            </NavLink>
+            </div>
           );
         })}
       </nav>

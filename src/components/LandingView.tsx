@@ -6,10 +6,12 @@ import {
   Calendar,
   ClipboardCheck,
   Download,
+  FileCheck2,
   FileSpreadsheet,
   FileText,
   FolderOpen,
   Handshake,
+  ListChecks,
   ShieldAlert,
   ShieldCheck,
   Table2,
@@ -212,6 +214,28 @@ const STUDENT_QUANTITY_REPORT = {
 };
 
 const HANDBOOKS: HandbookDocument[] = [
+  {
+    id: 'supplementary-assessment-dec-2026',
+    category: 'Assessment Policy',
+    title: 'Supplementary Assessment (Dec 2026)',
+    description:
+      'Updated Dec 2026 SA policy: 45–49 eligibility, Canvas RMT #nosupp tags, TNE/SVAP workflow, and 50 SP / SN / N grades.',
+    href: '/assets/aistudio/Supplementary_Assessment_Dec_2026_Updated_dc91a887.pdf',
+    downloadName: 'Supplementary_Assessment_Dec_2026_Updated.pdf',
+    meta: 'PDF · 15 pages',
+    icon: FileCheck2,
+  },
+  {
+    id: 'partner-result-moderation-2026',
+    category: 'Result Moderation · HX09',
+    title: 'Partner Result Moderation Workshop 2026',
+    description:
+      'End-of-semester timelines, Canvas RMT guidelines, R1/R3 forms, RRC preparation, and QEA workflow for SVAP.',
+    href: '/assets/aistudio/Partner_Result_Moderation_2026_HX09_SVAP_60a94829.pdf',
+    downloadName: 'Partner_Result_Moderation_2026_HX09_SVAP.pdf',
+    meta: 'PDF · 38 pages',
+    icon: ListChecks,
+  },
   {
     id: 'qea-handbook-2026',
     category: 'Quality Assurance',
@@ -726,7 +750,7 @@ export const LandingView: React.FC = () => {
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-ink-muted">
-            05 PDF documents
+            {String(HANDBOOKS.length).padStart(2, '0')} PDF documents
           </span>
         </div>
 

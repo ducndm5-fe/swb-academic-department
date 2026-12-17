@@ -71,7 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
                 Swinburne Vietnam
               </span>
               <span className="text-[11px] text-ink-muted font-medium leading-tight mt-0.5">
-                Danang Campus · Academic Department
+                Danang Location · Academic Department
               </span>
             </div>
           </div>

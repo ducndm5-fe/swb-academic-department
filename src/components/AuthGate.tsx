@@ -150,7 +150,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       <div className="min-h-screen bg-app-bg flex flex-col items-center justify-center p-4">
         <div className="bg-surface border border-border-hairline rounded-[var(--radius-xl)] shadow-(--shadow-card) px-8 py-7 flex flex-col items-center text-center max-w-sm w-full">
           {logoError ? (
-            <div className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red text-white flex items-center justify-center font-bold text-sm tracking-tight mb-4">
+            <div className="w-16 h-16 rounded-[var(--radius-lg)] bg-brand-red text-white flex items-center justify-center font-bold text-lg tracking-tight mb-4">
               SWN
             </div>
           ) : (
@@ -159,7 +159,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               alt="Swinburne Vietnam (Danang)"
               referrerPolicy="no-referrer"
               onError={() => setLogoError(true)}
-              className="h-12 w-auto object-contain mb-4 block"
+              className="h-20 w-auto object-contain mb-4 block"
             />
           )}
           <div className="flex items-center gap-2 text-xs font-semibold text-ink-primary">
@@ -189,7 +189,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       <div className="min-h-screen bg-app-bg flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
           {logoError ? (
-            <div className="inline-flex w-13 h-13 rounded-[var(--radius-lg)] bg-brand-red text-white items-center justify-center font-extrabold text-lg tracking-tight shadow-(--shadow-elevated)">
+            <div className="inline-flex w-20 h-20 rounded-[var(--radius-xl)] bg-brand-red text-white items-center justify-center font-extrabold text-2xl tracking-tight shadow-(--shadow-elevated)">
               SWN
             </div>
           ) : (
@@ -198,7 +198,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               alt="Swinburne Vietnam (Danang)"
               referrerPolicy="no-referrer"
               onError={() => setLogoError(true)}
-              className="h-14 w-auto object-contain mx-auto block"
+              className="h-24 sm:h-28 w-auto object-contain mx-auto block"
             />
           )}
           <h1 className="mt-4 text-xl font-bold tracking-tight text-ink-primary">
@@ -293,10 +293,19 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
             <div className="mt-5 pt-4 border-t border-border-hairline flex items-start gap-2 text-[11px] text-ink-muted leading-relaxed">
               <GraduationCap className="w-3.5 h-3.5 shrink-0 mt-0.5 text-ink-muted" />
               <span>
-                Internal access for Swinburne Vietnam (Danang) academic officer only.
+                Internal access for Swinburne Vietnam (Danang) academic officer only. Please contact DucNDM5 to create account!
               </span>
             </div>
           </div>
+
+          <footer className="mt-6 text-center space-y-0.5">
+            <p className="text-xs font-medium text-ink-secondary">
+              Developed by Nguyen Dang Minh Duc (FSW DN)
+            </p>
+            <p className="text-[11px] text-ink-muted">
+              Academic and Industry Liaison Officer
+            </p>
+          </footer>
         </div>
       </div>
     </AuthContext.Provider>

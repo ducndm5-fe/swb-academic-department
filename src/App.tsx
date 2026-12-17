@@ -17,9 +17,14 @@ import { NEPlanView } from './components/NEPlanView';
 import { RescheduleView } from './components/reschedule/RescheduleView';
 import { ClassArrangementView } from './components/classArrangement/ClassArrangementView';
 import { ExamDocumentsView } from './components/examDocuments/ExamDocumentsView';
+import { ExamScheduleView } from './components/examSchedule/ExamScheduleView';
+import { ExamEvidenceView } from './components/examEvidence/ExamEvidenceView';
+import { RollCallAttendanceView } from './components/rollCallAttendance/RollCallAttendanceView';
 import { LecturerReportView } from './components/lecturerReport/LecturerReportView';
 import { AttendanceReviewView } from './components/AttendanceReviewView';
 import { VovManagementView } from './components/VovManagementView';
+import { GcedSurveyView } from './components/gcedSurvey/GcedSurveyView';
+import { ExamDocumentsHandoff } from './types/examSchedule';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
 import { FileUploadSection } from './components/FileUploadSection';
@@ -48,10 +53,12 @@ import {
 } from './utils/mappingRules';
 import { parseSemToOrder } from './utils/failedCourses';
 import { ModalShell, EmptyState, Button } from './components/ui';
+import { PlaceholderTabView } from './components/PlaceholderTabView';
 import {
   AlertCircle,
   Database,
   GraduationCap,
+  ListChecks,
 } from 'lucide-react';
 
 function AcademicAppContent() {
@@ -103,16 +110,27 @@ function AcademicAppContent() {
 
   const [hasVisitedReschedule, setHasVisitedReschedule] = useState<boolean>(false);
   const [hasVisitedClassArrangement, setHasVisitedClassArrangement] = useState<boolean>(false);
+  const [hasVisitedExamSchedule, setHasVisitedExamSchedule] = useState<boolean>(false);
+  const [hasVisitedExamEvidence, setHasVisitedExamEvidence] = useState<boolean>(false);
+  const [hasVisitedRollCallAttendance, setHasVisitedRollCallAttendance] = useState<boolean>(false);
   const [hasVisitedExamDocuments, setHasVisitedExamDocuments] = useState<boolean>(false);
   const [hasVisitedLecturerReport, setHasVisitedLecturerReport] = useState<boolean>(false);
   const [hasVisitedAttendanceReview, setHasVisitedAttendanceReview] = useState<boolean>(false);
   const [hasVisitedVovManagement, setHasVisitedVovManagement] = useState<boolean>(false);
+  const [hasVisitedGcedSurvey, setHasVisitedGcedSurvey] = useState<boolean>(false);
+  const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
   useEffect(() => {
     if (activeView === 'reschedule') {
       setHasVisitedReschedule(true);
     } else if (activeView === 'class_arrangement') {
       setHasVisitedClassArrangement(true);
+    } else if (activeView === 'exam_schedule') {
+      setHasVisitedExamSchedule(true);
+    } else if (activeView === 'exam_evidence') {
+      setHasVisitedExamEvidence(true);
+    } else if (activeView === 'roll_call_attendance') {
+      setHasVisitedRollCallAttendance(true);
     } else if (activeView === 'exam_documents') {
       setHasVisitedExamDocuments(true);
     } else if (activeView === 'lecturer_report') {
@@ -121,8 +139,19 @@ function AcademicAppContent() {
       setHasVisitedAttendanceReview(true);
     } else if (activeView === 'vov_management') {
       setHasVisitedVovManagement(true);
+    } else if (activeView === 'gced_survey') {
+      setHasVisitedGcedSurvey(true);
     }
   }, [activeView]);
+
+  const handleCreateExamDocumentsFromSchedule = useCallback(
+    (handoff: ExamDocumentsHandoff) => {
+      setPendingExamPrefill(handoff);
+      setHasVisitedExamDocuments(true);
+      goToTab('exam_documents');
+    },
+    [goToTab]
+  );
 
   // Selected student
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
@@ -258,31 +287,21 @@ function AcademicAppContent() {
     prevStudentCodeRef.current = student.student_code;
   };
 
-  // Pending fail count for header badge
-  const pendingFailCount = useMemo(() => {
-    let count = 0;
-    for (const [code, transcripts] of dataset.transcriptsByStudent.entries()) {
-      const failed = transcripts.filter((t) => (t.status || '').toLowerCase() === 'fail');
-      const passed = new Set(
-        transcripts
-          .filter((t) => (t.status || '').toLowerCase() === 'pass' || (t.status || '').toLowerCase() === 'transfer')
-          .map((t) => t.unit_code.toUpperCase())
-      );
-      for (const f of failed) {
-        if (!passed.has(f.unit_code.toUpperCase())) {
-          count++;
-        }
-      }
-    }
-    return count;
-  }, [dataset.transcriptsByStudent]);
-
   // Handler for course selection
   const handleSelectCourse = (courseCode: string, slotSemester?: string, isElective = false) => {
     setSelectedCourseCode(courseCode);
     setSelectedSlotSemester(slotSemester);
     setIsElectiveSlot(isElective);
   };
+
+  const isStandaloneView =
+    activeView === 'landing' ||
+    activeView === 'exam_schedule' ||
+    activeView === 'lecturer_report' ||
+    activeView === 'gced_survey' ||
+    activeView === 'placement_check' ||
+    activeView === 'exam_evidence' ||
+    activeView === 'roll_call_attendance';
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-app-bg text-ink-primary font-sans">
@@ -291,7 +310,6 @@ function AcademicAppContent() {
         studentCount={dataset.studentCount}
         transcriptCount={dataset.transcriptCount}
         isLoaded={dataset.isLoaded}
-        pendingFailCount={pendingFailCount}
         onOpenUpload={() => setIsUploadOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenSupabaseHub={() => setIsSupabaseHubOpen(true)}
@@ -302,6 +320,16 @@ function AcademicAppContent() {
         {/* Main Content Area */}
         <main className="flex-1 max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
         {activeView === 'landing' && <LandingView />}
+        {(hasVisitedExamSchedule || activeView === 'exam_schedule') && (
+          <div
+            className={activeView === 'exam_schedule' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'exam_schedule'}
+          >
+            <ExamScheduleView
+              onCreateExamDocuments={handleCreateExamDocumentsFromSchedule}
+            />
+          </div>
+        )}
         {(hasVisitedLecturerReport || activeView === 'lecturer_report') && (
           <div
             className={activeView === 'lecturer_report' ? 'block' : 'hidden'}
@@ -310,7 +338,39 @@ function AcademicAppContent() {
             <LecturerReportView />
           </div>
         )}
-        {activeView !== 'landing' && activeView !== 'lecturer_report' && dataset.isLoading ? (
+        {(hasVisitedGcedSurvey || activeView === 'gced_survey') && (
+          <div
+            className={activeView === 'gced_survey' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'gced_survey'}
+          >
+            <GcedSurveyView />
+          </div>
+        )}
+        {activeView === 'placement_check' && (
+          <PlaceholderTabView
+            sectionLabel="GCED & VOV"
+            title="Placement check"
+            description="This workspace is reserved for upcoming GCED & VOV placement verification tools."
+            icon={<ListChecks className="w-5 h-5" />}
+          />
+        )}
+        {(hasVisitedExamEvidence || activeView === 'exam_evidence') && (
+          <div
+            className={activeView === 'exam_evidence' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'exam_evidence'}
+          >
+            <ExamEvidenceView />
+          </div>
+        )}
+        {(hasVisitedRollCallAttendance || activeView === 'roll_call_attendance') && (
+          <div
+            className={activeView === 'roll_call_attendance' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'roll_call_attendance'}
+          >
+            <RollCallAttendanceView />
+          </div>
+        )}
+        {!isStandaloneView && dataset.isLoading ? (
           <div className="space-y-5" aria-busy="true" aria-label="Loading academic dataset">
             <div className="flex items-center justify-between px-4 py-2.5 bg-surface border border-border-hairline rounded-[var(--radius-md)] shadow-(--shadow-card)">
               <div className="flex items-center gap-2.5 text-xs font-medium text-ink-secondary">
@@ -360,7 +420,7 @@ function AcademicAppContent() {
             </div>
           </div>
         ) : !dataset.isLoading ? (
-          <div className={activeView === 'landing' || activeView === 'lecturer_report' ? 'hidden' : 'space-y-6'}>
+          <div className={isStandaloneView ? 'hidden' : 'space-y-6'}>
             {/* TAB 1: 9-Term Pathway Matrix */}
             {activeView === 'pathway' && (
               <div className="space-y-5">
@@ -569,6 +629,8 @@ function AcademicAppContent() {
                 <ExamDocumentsView
                   dataset={dataset}
                   onOpenSupabaseHub={() => setIsSupabaseHubOpen(true)}
+                  pendingPrefill={pendingExamPrefill}
+                  onClearPrefill={() => setPendingExamPrefill(null)}
                 />
               </div>
             )}

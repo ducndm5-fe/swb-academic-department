@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { DatasetState } from '../../types';
 import { ExamFormData } from '../../types/examDocuments';
+import { ExamDocumentsHandoff } from '../../types/examSchedule';
 import {
   LecturerInfo,
   RescheduleCourseInfo,
@@ -36,11 +37,15 @@ const LOCAL_STORAGE_KEY = 'swb_exam_docs_form_v2';
 interface ExamDocumentsViewProps {
   dataset: DatasetState;
   onOpenSupabaseHub?: () => void;
+  pendingPrefill?: ExamDocumentsHandoff | null;
+  onClearPrefill?: () => void;
 }
 
 export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
   dataset,
   onOpenSupabaseHub,
+  pendingPrefill,
+  onClearPrefill,
 }) => {
   const [formData, setFormData] = useState<ExamFormData>(() => {
     try {
@@ -137,14 +142,53 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
     };
   }, [runSync]);
 
-  const handleTermChange = (nextKey: string) => {
-    setSelectedTermKey(nextKey);
-    const term =
-      nextKey && nextKey !== 'ALL'
-        ? availableTerms.find((t) => t.key === nextKey) ?? null
-        : null;
-    runSync(term, false);
-  };
+  const lastAppliedHandoffIdRef = useRef<number | null>(null);
+
+  const handleTermChange = useCallback(
+    (nextKey: string) => {
+      setSelectedTermKey(nextKey);
+      const term =
+        nextKey && nextKey !== 'ALL'
+          ? availableTerms.find((t) => t.key === nextKey) ?? null
+          : null;
+      runSync(term, false);
+    },
+    [availableTerms, runSync]
+  );
+
+  useEffect(() => {
+    if (!pendingPrefill) return;
+    if (lastAppliedHandoffIdRef.current === pendingPrefill.handoffId) return;
+    lastAppliedHandoffIdRef.current = pendingPrefill.handoffId;
+
+    setFormData((prev) => ({
+      ...prev,
+      selectedClass: pendingPrefill.className,
+      courseName: pendingPrefill.courseName || prev.courseName,
+      examName: pendingPrefill.examName || prev.examName,
+      examDate: pendingPrefill.examDate || prev.examDate,
+      examSlot: pendingPrefill.examSlot || prev.examSlot,
+      examRoom: pendingPrefill.examRoom || 'CANBERRA',
+      proctor1Name: pendingPrefill.proctor1Name,
+      proctor2Name: pendingPrefill.proctor2Name,
+      academicRepRole: pendingPrefill.academicRepRole,
+      academicRepName: pendingPrefill.academicRepName,
+      studentListRaw: pendingPrefill.studentListRaw || prev.studentListRaw,
+    }));
+    setHasGenerated(true);
+
+    if (availableTerms.length > 0) {
+      const targetSem = pendingPrefill.semester.trim().toLowerCase();
+      const matchedTerm = availableTerms.find(
+        (t) => t.semester.trim().toLowerCase() === targetSem && t.year === pendingPrefill.year
+      );
+      if (matchedTerm && matchedTerm.key !== selectedTermKey) {
+        handleTermChange(matchedTerm.key);
+      }
+    }
+
+    onClearPrefill?.();
+  }, [pendingPrefill, availableTerms, selectedTermKey, handleTermChange, onClearPrefill]);
 
   const handleRefreshSync = async () => {
     const terms = await getRescheduleTermsFromMain(true).catch(() => availableTerms);

@@ -24,5 +24,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist", "app lecturer report"]
+  "exclude": ["dist", "app lecturer report", "5. swb-survey"]
 }

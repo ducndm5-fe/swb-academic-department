@@ -18,11 +18,50 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   ne_plan: '/ne-plan',
   reschedule: '/reschedule',
   class_arrangement: '/class-arrangement',
+  exam_schedule: '/exam-schedule',
   exam_documents: '/exam-documents',
   lecturer_report: '/lecturer-report',
   attendance_review: '/attendance-review',
   vov_management: '/vov-management',
+  gced_survey: '/gced-vov-survey',
+  placement_check: '/placement-check',
+  exam_evidence: '/exam-evidence',
+  roll_call_attendance: '/roll-call-attendance',
 };
+
+export interface NavSection {
+  id: string;
+  label: string;
+  itemIds: ActiveTab[];
+}
+
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    id: 'portal',
+    label: 'Portal & Students',
+    itemIds: ['landing', 'pathway', 'transcript', 'student_list', 'ne_plan'],
+  },
+  {
+    id: 'planning',
+    label: 'Curriculum & Planning',
+    itemIds: ['catalog', 'failed', 'planning', 'reschedule', 'class_arrangement'],
+  },
+  {
+    id: 'operations',
+    label: 'Exam & Attendance',
+    itemIds: ['exam_schedule', 'exam_documents', 'attendance_review'],
+  },
+  {
+    id: 'gced_vov',
+    label: 'GCED & VOV',
+    itemIds: ['vov_management', 'gced_survey', 'placement_check'],
+  },
+  {
+    id: 'lecturer_qa',
+    label: 'Lecturer & QA',
+    itemIds: ['lecturer_report', 'exam_evidence', 'roll_call_attendance'],
+  },
+];
 
 export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   { id: 'landing', path: TAB_TO_PATH.landing, label: 'Academic portal' },
@@ -39,10 +78,19 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   { id: 'ne_plan', path: TAB_TO_PATH.ne_plan, label: 'NE plan' },
   { id: 'reschedule', path: TAB_TO_PATH.reschedule, label: 'Smart reschedule' },
   { id: 'class_arrangement', path: TAB_TO_PATH.class_arrangement, label: 'Class arrangement' },
+  { id: 'exam_schedule', path: TAB_TO_PATH.exam_schedule, label: 'Exam schedule' },
   { id: 'exam_documents', path: TAB_TO_PATH.exam_documents, label: 'Exam documents' },
-  { id: 'lecturer_report', path: TAB_TO_PATH.lecturer_report, label: 'Lecturer report' },
+  { id: 'lecturer_report', path: TAB_TO_PATH.lecturer_report, label: 'Teaching hours report' },
   { id: 'attendance_review', path: TAB_TO_PATH.attendance_review, label: 'Attendance review' },
   { id: 'vov_management', path: TAB_TO_PATH.vov_management, label: 'VOV management' },
+  { id: 'gced_survey', path: TAB_TO_PATH.gced_survey, label: 'GCED & VOV survey' },
+  { id: 'placement_check', path: TAB_TO_PATH.placement_check, label: 'Placement check' },
+  { id: 'exam_evidence', path: TAB_TO_PATH.exam_evidence, label: 'Exam evidence' },
+  {
+    id: 'roll_call_attendance',
+    path: TAB_TO_PATH.roll_call_attendance,
+    label: 'Roll call attendance',
+  },
 ];
 
 const PATH_TO_TAB_MAP = new Map<string, ActiveTab>(

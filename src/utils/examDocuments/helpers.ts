@@ -170,6 +170,90 @@ export function mapSwinSlotToExamSlot(rawSlot?: string): string {
   return formatSlotIdsToExamSlot(numbers);
 }
 
+function parseClockToMinutes(clock: string): number | null {
+  const m = clock.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const h = Number.parseInt(m[1], 10);
+  const min = Number.parseInt(m[2], 10);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+}
+
+function padClock(clock: string): string {
+  const m = clock.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return clock.trim();
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
+export function formatSlotIdsToTimeRange(slotIds: number[]): string {
+  if (!slotIds || slotIds.length === 0) return '08:00 - 10:00';
+  const sorted = [...slotIds].sort((a, b) => a - b);
+  const startDef = EXAM_SLOT_LIST.find((s) => s.id === sorted[0]) || EXAM_SLOT_LIST[0];
+  const endDef = EXAM_SLOT_LIST.find((s) => s.id === sorted[sorted.length - 1]) || startDef;
+  return `${startDef.startTime} - ${endDef.endTime}`;
+}
+
+/**
+ * Extracts "HH:MM - HH:MM" from either a raw time range or a formatted "Slot 1 - Slot 2 (08:00 - 10:00)" string.
+ */
+export function extractTimeRangeFromSlot(raw?: string): string {
+  if (!raw || !raw.trim()) return '08:00 - 10:00';
+  const match = raw.match(/(\d{1,2}:\d{2})\s*[-–—to]+\s*(\d{1,2}:\d{2})/i);
+  if (match) {
+    return `${padClock(match[1])} - ${padClock(match[2])}`;
+  }
+
+  const slotNums = [...raw.matchAll(/Slot\s*(\d+)/gi)]
+    .map((m) => Number.parseInt(m[1], 10))
+    .filter((n) => n >= 1 && n <= 10);
+  if (slotNums.length > 0) {
+    return formatSlotIdsToTimeRange(slotNums);
+  }
+
+  return raw.trim();
+}
+
+/**
+ * Converts a time range (e.g. "08:00 - 10:00" or "08:30 - 10:00") into Exam Documents'
+ * canonical slot string (e.g. "Slot 1 - Slot 2 (08:30 - 10:00)").
+ */
+export function formatTimeRangeToExamSlot(rawTimeRange?: string): string {
+  const cleanRange = extractTimeRangeFromSlot(rawTimeRange);
+  const match = cleanRange.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/);
+  if (!match) {
+    return mapSwinSlotToExamSlot(rawTimeRange);
+  }
+
+  const startStr = padClock(match[1]);
+  const endStr = padClock(match[2]);
+  const startMin = parseClockToMinutes(startStr);
+  const endMin = parseClockToMinutes(endStr);
+
+  if (startMin === null || endMin === null || endMin <= startMin) {
+    return `${startStr} - ${endStr}`;
+  }
+
+  const overlappingSlotIds = EXAM_SLOT_LIST.filter((slot) => {
+    const sStart = parseClockToMinutes(slot.startTime)!;
+    const sEnd = parseClockToMinutes(slot.endTime)!;
+    return sStart < endMin && sEnd > startMin;
+  }).map((s) => s.id);
+
+  if (overlappingSlotIds.length === 0) {
+    return `${startStr} - ${endStr}`;
+  }
+
+  const minId = Math.min(...overlappingSlotIds);
+  const maxId = Math.max(...overlappingSlotIds);
+  const startSlotDef = EXAM_SLOT_LIST.find((s) => s.id === minId)!;
+  const endSlotDef = EXAM_SLOT_LIST.find((s) => s.id === maxId)!;
+
+  if (minId === maxId) {
+    return `${startSlotDef.name} (${startStr} - ${endStr})`;
+  }
+  return `${startSlotDef.name} - ${endSlotDef.name} (${startStr} - ${endStr})`;
+}
+
 /**
  * Normalizes room name to standard Swinburne campus room
  */

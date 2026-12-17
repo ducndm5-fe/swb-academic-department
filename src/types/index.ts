@@ -279,7 +279,26 @@ export interface DatasetState {
   minorsCatalog?: RecognizedMinorDefinition[];
 }
 
-export type ActiveTab = 'landing' | 'pathway' | 'student_list' | 'ne_plan' | 'transcript' | 'catalog' | 'failed' | 'planning' | 'reschedule' | 'class_arrangement' | 'exam_documents' | 'lecturer_report' | 'attendance_review' | 'vov_management';
+export type ActiveTab =
+  | 'landing'
+  | 'pathway'
+  | 'student_list'
+  | 'ne_plan'
+  | 'transcript'
+  | 'catalog'
+  | 'failed'
+  | 'planning'
+  | 'reschedule'
+  | 'class_arrangement'
+  | 'exam_schedule'
+  | 'exam_documents'
+  | 'lecturer_report'
+  | 'attendance_review'
+  | 'vov_management'
+  | 'gced_survey'
+  | 'placement_check'
+  | 'exam_evidence'
+  | 'roll_call_attendance';
 
 export interface NEPlanRecord {
   id: string;
