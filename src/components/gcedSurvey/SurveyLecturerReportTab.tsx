@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AcademicTermConfig,
   Survey,
@@ -6,6 +6,12 @@ import {
   SurveyQuestion,
   SurveySubmission,
 } from '../../types/gcedSurvey';
+import {
+  fetchTermSchedLecturers,
+  isGcMajor,
+  normalizeLocalUser,
+  normalizeNameKey,
+} from '../../utils/gcedSurvey/dbSync';
 import {
   createDefaultClassroomObservationQuestions,
   LECTURER_CRITERIA,
@@ -27,6 +33,10 @@ import {
   MessageSquareQuote,
   BarChart3,
   AlertCircle,
+  Search,
+  X,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 
 interface SurveyLecturerReportTabProps {
@@ -34,6 +44,7 @@ interface SurveyLecturerReportTabProps {
   surveys: Survey[];
   submissions: SurveySubmission[];
   currentTerm: AcademicTermConfig;
+  initialTermSchedLecturers?: SurveyLecturer[];
 }
 
 const KNOWN_QUESTION_META: Record<string, { label: string; category: string }> = {
@@ -390,11 +401,247 @@ function computeLecturerReport(
   };
 }
 
+interface LecturerPickerOption {
+  report: LecturerReportStats;
+  isGc: boolean;
+  inTermSched: boolean;
+}
+
+interface LecturerSearchComboboxProps {
+  options: LecturerPickerOption[];
+  selectedId: string;
+  onSelect: (lecturerId: string) => void;
+  isLoadingTermSched?: boolean;
+}
+
+const LecturerSearchCombobox: React.FC<LecturerSearchComboboxProps> = ({
+  options,
+  selectedId,
+  onSelect,
+  isLoadingTermSched = false,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = useMemo(
+    () => options.find((opt) => opt.report.lecturer.id === selectedId) || options[0],
+    [options, selectedId]
+  );
+
+  const selectedDisplayLabel = selectedOption
+    ? `${selectedOption.report.lecturer.name} (${
+        selectedOption.report.studentResponseCount + selectedOption.report.observationCount
+      } records)`
+    : 'Select lecturer...';
+
+  const filtered = useMemo(() => {
+    const raw = query.trim().toLowerCase();
+    if (!raw) return options;
+    const normQuery = normalizeText(raw);
+    const normKeyQuery = normalizeNameKey(raw);
+    return options.filter(({ report, isGc, inTermSched }) => {
+      const lec = report.lecturer;
+      const haystacks = [
+        lec.name,
+        lec.localUser || '',
+        lec.email || '',
+        lec.major || '',
+        lec.department || '',
+        report.classesTaught.join(' '),
+        isGc ? 'gc' : '',
+        inTermSched ? 'sched' : '',
+      ];
+      return haystacks.some((item) => {
+        const lower = item.toLowerCase();
+        if (lower.includes(raw)) return true;
+        if (normQuery && normalizeText(item).includes(normQuery)) return true;
+        if (normKeyQuery && normalizeNameKey(item).includes(normKeyQuery)) return true;
+        return false;
+      });
+    });
+  }, [options, query]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, options.length]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const pickOption = (lecturerId: string) => {
+    onSelect(lecturerId);
+    setIsOpen(false);
+    setQuery('');
+  };
+
+  return (
+    <div ref={containerRef} className="relative min-w-[260px] sm:w-80">
+      <div className="relative flex items-center">
+        <Search
+          className="w-3.5 h-3.5 text-ink-muted absolute left-3 pointer-events-none"
+          aria-hidden="true"
+        />
+        <input
+          type="text"
+          value={isOpen ? query : selectedDisplayLabel}
+          onFocus={() => {
+            setIsOpen(true);
+            setQuery('');
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (!isOpen && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+              setIsOpen(true);
+              return;
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setActiveIndex((prev) => (filtered.length > 0 ? (prev + 1) % filtered.length : 0));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActiveIndex((prev) =>
+                filtered.length > 0 ? (prev - 1 + filtered.length) % filtered.length : 0
+              );
+            } else if (e.key === 'Enter' && isOpen && filtered[activeIndex]) {
+              e.preventDefault();
+              pickOption(filtered[activeIndex].report.lecturer.id);
+            } else if (e.key === 'Escape') {
+              setIsOpen(false);
+              setQuery('');
+            }
+          }}
+          placeholder={`Search lecturer... (${selectedDisplayLabel})`}
+          aria-label="Search and select lecturer"
+          aria-expanded={isOpen}
+          className="w-full h-9 pl-8 pr-13 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle text-xs font-semibold text-ink-primary placeholder:font-normal placeholder:text-ink-muted focus:outline-none focus:bg-surface focus:border-brand-navy transition-colors"
+        />
+
+        {isOpen && query && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              setQuery('');
+              setIsOpen(true);
+            }}
+            aria-label="Clear lecturer search"
+            className="absolute right-6 p-1 text-ink-muted hover:text-ink-primary cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => {
+            if (isOpen) {
+              setIsOpen(false);
+              setQuery('');
+            } else {
+              setIsOpen(true);
+              setQuery('');
+            }
+          }}
+          aria-label="Toggle lecturer dropdown"
+          className="absolute right-1.5 p-1 text-ink-muted hover:text-ink-primary cursor-pointer"
+        >
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
+
+      {isOpen && (
+        <div className="absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-[var(--radius-md)] border border-border-hairline bg-surface shadow-lg divide-y divide-border-hairline">
+          {isLoadingTermSched && (
+            <div className="px-3 py-1.5 text-[11px] text-ink-muted bg-surface-subtle/70">
+              Syncing term Sched. list priority…
+            </div>
+          )}
+
+          {filtered.length === 0 ? (
+            <div className="px-3 py-3 text-xs text-ink-muted text-center">
+              No lecturers match &ldquo;{query}&rdquo;
+            </div>
+          ) : (
+            filtered.map((opt, idx) => {
+              const { report, isGc, inTermSched } = opt;
+              const lec = report.lecturer;
+              const totalRecords = report.studentResponseCount + report.observationCount;
+              const isSelected = lec.id === selectedId;
+              const isHighlighted = idx === activeIndex;
+              const metaParts = [
+                isGc ? 'Major GC' : lec.major || lec.department || '',
+                inTermSched ? 'Sched. list' : '',
+                lec.localUser || '',
+              ].filter(Boolean);
+
+              return (
+                <button
+                  key={lec.id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickOption(lec.id);
+                  }}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                    isHighlighted
+                      ? 'bg-brand-navy/8 text-brand-navy'
+                      : isSelected
+                      ? 'bg-surface-subtle/80 text-ink-primary'
+                      : 'text-ink-primary hover:bg-surface-subtle'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      {isSelected && (
+                        <Check className="w-3.5 h-3.5 text-brand-red shrink-0" aria-hidden="true" />
+                      )}
+                      <span className={`truncate ${isSelected ? 'font-bold' : 'font-semibold'}`}>
+                        {lec.name}
+                      </span>
+                    </div>
+                    {metaParts.length > 0 && (
+                      <div className="text-[11px] text-ink-muted truncate mt-0.5">
+                        {metaParts.join(' · ')}
+                      </div>
+                    )}
+                  </div>
+
+                  <span className="font-mono tabular-nums text-[11px] text-ink-secondary shrink-0">
+                    {totalRecords} {totalRecords === 1 ? 'rec' : 'recs'}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const SurveyLecturerReportTab: React.FC<SurveyLecturerReportTabProps> = ({
   lecturersPool,
   surveys,
   submissions,
   currentTerm,
+  initialTermSchedLecturers = [],
 }) => {
   const [viewMode, setViewMode] = useState<'individual' | 'overview'>('individual');
   const [selectedLecturerId, setSelectedLecturerId] = useState<string>('');
@@ -402,6 +649,47 @@ export const SurveyLecturerReportTab: React.FC<SurveyLecturerReportTabProps> = (
   const [semesterFilter, setSemesterFilter] = useState<string>(currentTerm.season || 'Fall');
   const [yearFilter, setYearFilter] = useState<string>(String(currentTerm.year || 2026));
   const [halfFilter, setHalfFilter] = useState<string>('all');
+  const [termSchedLecturers, setTermSchedLecturers] = useState<SurveyLecturer[]>(
+    initialTermSchedLecturers
+  );
+  const [isLoadingTermSched, setIsLoadingTermSched] = useState<boolean>(false);
+
+  const isFilteredToCurrentTerm =
+    semesterFilter === currentTerm.season && yearFilter === String(currentTerm.year);
+
+  useEffect(() => {
+    if (isFilteredToCurrentTerm && initialTermSchedLecturers.length > 0) {
+      setTermSchedLecturers(initialTermSchedLecturers);
+      setIsLoadingTermSched(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingTermSched(true);
+
+    void fetchTermSchedLecturers({
+      semester: semesterFilter,
+      year: yearFilter,
+      existingSurveyLecturers: lecturersPool,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setTermSchedLecturers(res.lecturers);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn('Could not load term sched_list lecturers for report:', err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingTermSched(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [semesterFilter, yearFilter, isFilteredToCurrentTerm, initialTermSchedLecturers, lecturersPool]);
 
   const surveysById = useMemo(() => new Map(surveys.map((s) => [s.id, s])), [surveys]);
 
@@ -434,8 +722,52 @@ export const SurveyLecturerReportTab: React.FC<SurveyLecturerReportTabProps> = (
     [submissions, surveysById, semesterFilter, yearFilter, halfFilter, currentTerm]
   );
 
+  const schedLookupSets = useMemo(() => {
+    const ids = new Set<string>();
+    const handles = new Set<string>();
+    const emails = new Set<string>();
+    const names = new Set<string>();
+    for (const lec of termSchedLecturers) {
+      ids.add(lec.id);
+      const h = normalizeLocalUser(lec.localUser);
+      if (h) handles.add(h);
+      if (lec.email) emails.add(lec.email.trim().toLowerCase());
+      const n = normalizeNameKey(lec.name);
+      if (n) names.add(n);
+    }
+    return { ids, handles, emails, names };
+  }, [termSchedLecturers]);
+
+  const isInTermSchedList = (lec: SurveyLecturer): boolean => {
+    if (schedLookupSets.ids.has(lec.id)) return true;
+    const h = normalizeLocalUser(lec.localUser);
+    if (h && schedLookupSets.handles.has(h)) return true;
+    if (lec.email && schedLookupSets.emails.has(lec.email.trim().toLowerCase())) return true;
+    const n = normalizeNameKey(lec.name);
+    if (n && schedLookupSets.names.has(n)) return true;
+    return false;
+  };
+
   const allLecturers = useMemo(() => {
-    const list: SurveyLecturer[] = [...lecturersPool];
+    const byId = new Map<string, SurveyLecturer>();
+    for (const lec of lecturersPool) {
+      byId.set(lec.id, lec);
+    }
+    for (const lec of termSchedLecturers) {
+      const existing = byId.get(lec.id);
+      if (existing) {
+        byId.set(lec.id, {
+          ...existing,
+          major: existing.major || lec.major,
+          localUser: existing.localUser || lec.localUser,
+          email: existing.email || lec.email,
+        });
+      } else {
+        byId.set(lec.id, lec);
+      }
+    }
+
+    const list: SurveyLecturer[] = Array.from(byId.values());
     for (const sub of termFilteredSubmissions) {
       if ((sub.surveyType || 'student_feedback') !== 'classroom_observation') continue;
       const rawTeacher =
@@ -451,8 +783,22 @@ export const SurveyLecturerReportTab: React.FC<SurveyLecturerReportTabProps> = (
         });
       }
     }
-    return list;
-  }, [lecturersPool, termFilteredSubmissions]);
+
+    const getPriorityTier = (lec: SurveyLecturer): number => {
+      const gc = isGcMajor(lec.major, lec.department);
+      const inSched = isInTermSchedList(lec);
+      if (gc && inSched) return 0;
+      if (gc) return 1;
+      if (inSched) return 2;
+      return 3;
+    };
+
+    return list.sort((a, b) => {
+      const tierDiff = getPriorityTier(a) - getPriorityTier(b);
+      if (tierDiff !== 0) return tierDiff;
+      return a.name.localeCompare(b.name, 'vi');
+    });
+  }, [lecturersPool, termSchedLecturers, termFilteredSubmissions, schedLookupSets]);
 
   const allReports = useMemo(
     () =>
@@ -460,6 +806,16 @@ export const SurveyLecturerReportTab: React.FC<SurveyLecturerReportTabProps> = (
         computeLecturerReport(lec, termFilteredSubmissions, surveysById, classFilter)
       ),
     [allLecturers, termFilteredSubmissions, surveysById, classFilter]
+  );
+
+  const lecturerPickerOptions: LecturerPickerOption[] = useMemo(
+    () =>
+      allReports.map((report) => ({
+        report,
+        isGc: isGcMajor(report.lecturer.major, report.lecturer.department),
+        inTermSched: isInTermSchedList(report.lecturer),
+      })),
+    [allReports, schedLookupSets]
   );
 
   const activeLecturerId = useMemo(() => {
@@ -566,17 +922,12 @@ export const SurveyLecturerReportTab: React.FC<SurveyLecturerReportTabProps> = (
             </div>
 
             {viewMode === 'individual' && allReports.length > 0 && (
-              <select
-                value={activeLecturerId}
-                onChange={(e) => setSelectedLecturerId(e.target.value)}
-                className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle text-xs font-semibold text-ink-primary"
-              >
-                {allReports.map((rep) => (
-                  <option key={rep.lecturer.id} value={rep.lecturer.id}>
-                    {rep.lecturer.name} ({rep.studentResponseCount + rep.observationCount} records)
-                  </option>
-                ))}
-              </select>
+              <LecturerSearchCombobox
+                options={lecturerPickerOptions}
+                selectedId={activeLecturerId}
+                onSelect={setSelectedLecturerId}
+                isLoadingTermSched={isLoadingTermSched}
+              />
             )}
 
             <select

@@ -36,6 +36,7 @@ interface ResponsesAndDbTabProps {
   surveys: Survey[];
   submissions: SurveySubmission[];
   currentTerm: AcademicTermConfig;
+  onDeleteSubmission: (submission: SurveySubmission) => Promise<void>;
   onClearSubmissions: () => Promise<void>;
   onExportDatabaseJson: () => Promise<void>;
   onImportDatabaseJson: (
@@ -47,6 +48,7 @@ export const ResponsesAndDbTab: React.FC<ResponsesAndDbTabProps> = ({
   surveys,
   submissions,
   currentTerm,
+  onDeleteSubmission,
   onClearSubmissions,
   onExportDatabaseJson,
   onImportDatabaseJson,
@@ -61,6 +63,8 @@ export const ResponsesAndDbTab: React.FC<ResponsesAndDbTabProps> = ({
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [deletingRowKey, setDeletingRowKey] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -151,6 +155,28 @@ export const ResponsesAndDbTab: React.FC<ResponsesAndDbTabProps> = ({
     navigator.clipboard.writeText(GCED_SURVEY_SCHEMA_SQL);
     setCopiedSql(true);
     setTimeout(() => setCopiedSql(false), 1800);
+  };
+
+  const handleDeleteRow = async (sub: SurveySubmission, rowKey: string) => {
+    if (deletingRowKey) return;
+    setDeletingRowKey(rowKey);
+    setDeleteError(null);
+    try {
+      await onDeleteSubmission(sub);
+      if (
+        selectedSubmission &&
+        (sub.id
+          ? selectedSubmission.id === sub.id
+          : selectedSubmission.confirmationCode === sub.confirmationCode &&
+            selectedSubmission.submittedAt === sub.submittedAt)
+      ) {
+        setSelectedSubmission(null);
+      }
+    } catch (err: any) {
+      setDeleteError(err?.message || `Không thể xóa phiếu ${sub.confirmationCode}.`);
+    } finally {
+      setDeletingRowKey(null);
+    }
   };
 
   return (
@@ -326,6 +352,13 @@ export const ResponsesAndDbTab: React.FC<ResponsesAndDbTabProps> = ({
             </div>
           </SectionCard>
 
+          {deleteError && (
+            <div className="p-3 rounded-[var(--radius-md)] border border-status-failed-border bg-status-failed-bg text-status-failed text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+
           {filteredSubmissions.length === 0 ? (
             <EmptyState
               icon={<MessageSquareText className="w-5 h-5" />}
@@ -355,9 +388,11 @@ export const ResponsesAndDbTab: React.FC<ResponsesAndDbTabProps> = ({
                         resolvedTerm.year,
                         resolvedTerm.half
                       );
+                      const rowKey = sub.id || `${sub.confirmationCode}-${sub.submittedAt}`;
+                      const isDeletingRow = deletingRowKey === rowKey;
                       return (
                         <tr
-                          key={`${sub.confirmationCode}-${sub.submittedAt}`}
+                          key={rowKey}
                           className="hover:bg-surface-subtle/50 transition-colors"
                         >
                           <td className="py-2.5 pl-5 pr-4 font-mono font-bold text-ink-primary tabular-nums">
@@ -377,15 +412,30 @@ export const ResponsesAndDbTab: React.FC<ResponsesAndDbTabProps> = ({
                           <td className="py-2.5 px-4 text-ink-muted font-mono tabular-nums">
                             {new Date(sub.submittedAt).toLocaleString()}
                           </td>
-                          <td className="py-2.5 pl-4 pr-5 text-right">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedSubmission(sub)}
-                            >
-                              <Eye className="w-3.5 h-3.5 text-brand-navy" />
-                              <span>Inspect</span>
-                            </Button>
+                          <td className="py-2.5 pl-4 pr-5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedSubmission(sub)}
+                              >
+                                <Eye className="w-3.5 h-3.5 text-brand-navy" />
+                                <span>Inspect</span>
+                              </Button>
+
+                              <button
+                                type="button"
+                                disabled={Boolean(deletingRowKey)}
+                                onClick={() => void handleDeleteRow(sub, rowKey)}
+                                className="p-1.5 rounded-[var(--radius-md)] border border-status-failed-border bg-surface hover:bg-status-failed-bg text-status-failed transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                title={`Delete response ${sub.confirmationCode}`}
+                                aria-label={`Delete response ${sub.confirmationCode}`}
+                              >
+                                <Trash2
+                                  className={`w-3.5 h-3.5 ${isDeletingRow ? 'animate-pulse' : ''}`}
+                                />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );

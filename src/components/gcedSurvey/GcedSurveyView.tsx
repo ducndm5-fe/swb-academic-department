@@ -8,6 +8,7 @@ import {
 import {
   clearAllSurveySubmissions,
   deleteSurveyForm,
+  deleteSurveySubmission,
   exportGcedDatabaseJson,
   importGcedDatabaseJson,
   loadGcedSurveyState,
@@ -407,6 +408,7 @@ export const GcedSurveyView: React.FC = () => {
               surveys={state.surveys}
               submissions={state.submissions}
               currentTerm={state.currentTerm}
+              initialTermSchedLecturers={schedTermLecturers}
             />
           )}
 
@@ -423,6 +425,20 @@ export const GcedSurveyView: React.FC = () => {
               surveys={state.surveys}
               submissions={state.submissions}
               currentTerm={state.currentTerm}
+              onDeleteSubmission={async (submission) => {
+                await deleteSurveySubmission(submission);
+                setState((prev) => ({
+                  ...prev,
+                  submissions: prev.submissions.filter((s) =>
+                    submission.id
+                      ? s.id !== submission.id
+                      : !(
+                          s.confirmationCode === submission.confirmationCode &&
+                          s.submittedAt === submission.submittedAt
+                        )
+                  ),
+                }));
+              }}
               onClearSubmissions={async () => {
                 await clearAllSurveySubmissions();
                 setState((prev) => ({ ...prev, submissions: [] }));

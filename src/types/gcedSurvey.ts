@@ -103,6 +103,7 @@ export interface ObservationMetadata {
 }
 
 export interface SurveySubmission {
+  id?: string;
   confirmationCode: string;
   submittedAt: string;
   surveyId?: string;

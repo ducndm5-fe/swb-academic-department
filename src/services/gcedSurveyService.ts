@@ -198,6 +198,7 @@ function mapSubmissionRow(
 ): SurveySubmission {
   const linkedSurvey = row.survey_id ? surveyMap.get(row.survey_id) : undefined;
   return {
+    id: row.id || undefined,
     confirmationCode: row.confirmation_code,
     submittedAt: row.submitted_at,
     surveyId: row.survey_id || undefined,
@@ -557,6 +558,16 @@ export async function clearAllSurveySubmissions(): Promise<void> {
     .from('gced_survey_submissions')
     .delete()
     .neq('confirmation_code', '__never__');
+  if (error) throw error;
+}
+
+export async function deleteSurveySubmission(
+  submission: Pick<SurveySubmission, 'id' | 'confirmationCode'>
+): Promise<void> {
+  const query = supabase.from('gced_survey_submissions').delete();
+  const { error } = submission.id
+    ? await query.eq('id', submission.id)
+    : await query.eq('confirmation_code', submission.confirmationCode);
   if (error) throw error;
 }
 
