@@ -1,4 +1,4 @@
-export type DutyOfficer = 'Duc' | 'Ha';
+export type DutyOfficer = 'Duc' | 'Ha' | 'Holiday';
 
 export type DutyAssignment = DutyOfficer | null;
 
@@ -50,11 +50,12 @@ export const HQ_DUTY_DAYS = [
   'Sunday',
 ] as const;
 
-export const DUTY_OFFICER_OPTIONS: readonly DutyOfficer[] = ['Duc', 'Ha'] as const;
+export const DUTY_OFFICER_OPTIONS: readonly DutyOfficer[] = ['Duc', 'Ha', 'Holiday'] as const;
 
 export const OFFICER_DISPLAY_NAMES: Record<DutyOfficer, string> = {
   Duc: 'Minh Duc',
   Ha: 'Thu Ha',
+  Holiday: 'Holiday',
 };
 
 const MONTH_NAMES = [
@@ -102,11 +103,11 @@ function pad2(n: number): string {
 }
 
 export function isValidDutyOfficer(value: unknown): value is DutyOfficer {
-  return value === 'Duc' || value === 'Ha';
+  return value === 'Duc' || value === 'Ha' || value === 'Holiday';
 }
 
 export function getOfficerDisplayName(officer: DutyAssignment): string {
-  if (officer === 'Duc' || officer === 'Ha') {
+  if (officer === 'Duc' || officer === 'Ha' || officer === 'Holiday') {
     return OFFICER_DISPLAY_NAMES[officer];
   }
   return 'Unassigned';

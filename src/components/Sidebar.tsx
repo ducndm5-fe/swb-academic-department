@@ -24,6 +24,9 @@ import {
   ShieldCheck,
   MessageSquareMore,
   ChevronDown,
+  ChevronUp,
+  ChevronsDownUp,
+  ChevronsUpDown,
   ListChecks,
   FolderCheck,
   UserCheck,
@@ -31,6 +34,7 @@ import {
   Compass,
   Layers,
   Award,
+  Wrench,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -163,6 +167,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
   const [logoError, setLogoError] = useState<boolean>(false);
+  const [isToolsOpen, setIsToolsOpen] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem(GROUPS_STORAGE_KEY);
@@ -219,6 +224,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const toggleGroup = (groupId: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
+
+  const areAllGroupsCollapsed = NAV_SECTIONS.every((sec) => Boolean(collapsedGroups[sec.id]));
+  const areAllGroupsExpanded = NAV_SECTIONS.every((sec) => !collapsedGroups[sec.id]);
+
+  const expandAllGroups = () => {
+    const next: Record<string, boolean> = {};
+    for (const sec of NAV_SECTIONS) {
+      next[sec.id] = false;
+    }
+    setCollapsedGroups(next);
+  };
+
+  const collapseAllGroups = () => {
+    const next: Record<string, boolean> = {};
+    for (const sec of NAV_SECTIONS) {
+      next[sec.id] = true;
+    }
+    setCollapsedGroups(next);
   };
 
   const closeMobileDrawer = () => {
@@ -299,6 +323,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
             aria-label="Expand sidebar"
           >
             <PanelLeftOpen className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Collapse All / Expand All Controls */}
+      {!collapsed && (
+        <div className="px-3 pt-2.5 pb-1.5 border-b border-border-hairline/70 flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={expandAllGroups}
+            disabled={areAllGroupsExpanded}
+            title="Expand all menu groups"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 h-7 px-2 rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/60 text-[11px] font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle disabled:opacity-45 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35"
+          >
+            <ChevronsUpDown className="w-3.5 h-3.5 shrink-0" />
+            <span>Expand all</span>
+          </button>
+          <button
+            type="button"
+            onClick={collapseAllGroups}
+            disabled={areAllGroupsCollapsed}
+            title="Collapse all menu groups"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 h-7 px-2 rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/60 text-[11px] font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle disabled:opacity-45 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35"
+          >
+            <ChevronsDownUp className="w-3.5 h-3.5 shrink-0" />
+            <span>Collapse all</span>
           </button>
         </div>
       )}
@@ -402,65 +452,96 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {/* Utilities & Account Footer */}
-      <div className={`border-t border-border-hairline py-3 space-y-1 shrink-0 ${collapsed ? 'px-2' : 'px-3'}`}>
-        {!collapsed && (
-          <div className="px-2.5 pb-1 text-[11px] font-semibold text-ink-muted tracking-wide">
-            Tools &amp; Data
+      <div className={`border-t border-border-hairline py-2.5 space-y-1 shrink-0 ${collapsed ? 'px-2' : 'px-3'}`}>
+        {isToolsOpen && (
+          <div className="space-y-1 pb-1.5 mb-1 border-b border-border-hairline/70">
+            <button
+              type="button"
+              onClick={() => {
+                onOpenUpload();
+                setIsMobileOpen(false);
+              }}
+              title="Data Source & Backup Upload"
+              className={`w-full flex items-center rounded-[var(--radius-md)] text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary transition-colors h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
+                collapsed ? 'justify-center px-0' : 'justify-between gap-2.5 px-3'
+              }`}
+            >
+              <span className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
+                <Database className="w-[17px] h-[17px] text-ink-muted shrink-0" />
+                {!collapsed && <span className="truncate whitespace-nowrap">Data source</span>}
+              </span>
+              {!collapsed && isLoaded && studentCount > 0 && (
+                <span className="text-[11px] font-mono tabular-nums text-ink-muted shrink-0">
+                  {studentCount}
+                </span>
+              )}
+            </button>
+
+            {onOpenSupabaseHub && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenSupabaseHub();
+                  setIsMobileOpen(false);
+                }}
+                title="Supabase Data Hub"
+                className={`w-full flex items-center rounded-[var(--radius-md)] text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary transition-colors h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
+                  collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+                }`}
+              >
+                <Server className="w-[17px] h-[17px] text-ink-muted shrink-0" />
+                {!collapsed && <span className="truncate whitespace-nowrap">Supabase hub</span>}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                onOpenHelp();
+                setIsMobileOpen(false);
+              }}
+              title="Academic Regulations & Rules"
+              className={`w-full flex items-center rounded-[var(--radius-md)] text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary transition-colors h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
+                collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+              }`}
+            >
+              <BookMarked className="w-[17px] h-[17px] text-ink-muted shrink-0" />
+              {!collapsed && <span className="truncate whitespace-nowrap">Academic rules</span>}
+            </button>
           </div>
         )}
 
         <button
           type="button"
-          onClick={() => {
-            onOpenUpload();
-            setIsMobileOpen(false);
-          }}
-          title="Data Source & Backup Upload"
-          className={`w-full flex items-center rounded-[var(--radius-md)] text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary transition-colors h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
-            collapsed ? 'justify-center px-0' : 'justify-between gap-2.5 px-3'
+          onClick={() => setIsToolsOpen((prev) => !prev)}
+          aria-expanded={isToolsOpen}
+          title={isToolsOpen ? 'Hide Tools & Data' : 'Show Tools & Data'}
+          className={`w-full flex items-center rounded-[var(--radius-md)] text-[12px] font-semibold text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors h-8.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
+            collapsed ? 'justify-center px-0 gap-0.5' : 'justify-between px-2.5'
           }`}
         >
-          <span className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
-            <Database className="w-[17px] h-[17px] text-ink-muted shrink-0" />
-            {!collapsed && <span className="truncate whitespace-nowrap">Data source</span>}
-          </span>
-          {!collapsed && isLoaded && studentCount > 0 && (
-            <span className="text-[11px] font-mono tabular-nums text-ink-muted shrink-0">
-              {studentCount}
-            </span>
+          {collapsed ? (
+            <>
+              <Wrench className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+              <ChevronUp
+                className={`w-3 h-3 text-ink-muted shrink-0 transition-transform duration-150 ${
+                  isToolsOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-2 min-w-0">
+                <Wrench className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                <span className="truncate whitespace-nowrap">Tools &amp; Data</span>
+              </span>
+              <ChevronUp
+                className={`w-3.5 h-3.5 text-ink-muted shrink-0 transition-transform duration-150 ${
+                  isToolsOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </>
           )}
-        </button>
-
-        {onOpenSupabaseHub && (
-          <button
-            type="button"
-            onClick={() => {
-              onOpenSupabaseHub();
-              setIsMobileOpen(false);
-            }}
-            title="Supabase Data Hub"
-            className={`w-full flex items-center rounded-[var(--radius-md)] text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary transition-colors h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
-              collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
-            }`}
-          >
-            <Server className="w-[17px] h-[17px] text-ink-muted shrink-0" />
-            {!collapsed && <span className="truncate whitespace-nowrap">Supabase hub</span>}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => {
-            onOpenHelp();
-            setIsMobileOpen(false);
-          }}
-          title="Academic Regulations & Rules"
-          className={`w-full flex items-center rounded-[var(--radius-md)] text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary transition-colors h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
-            collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
-          }`}
-        >
-          <BookMarked className="w-[17px] h-[17px] text-ink-muted shrink-0" />
-          {!collapsed && <span className="truncate whitespace-nowrap">Academic rules</span>}
         </button>
 
         {/* User / Mode Footer */}

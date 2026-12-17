@@ -740,17 +740,6 @@ function AcademicAppContent() {
             <span aria-hidden="true" className="hidden sm:inline">·</span>
             <span className="hidden sm:inline">Developed by Nguyen Dang Minh Duc (MBA)</span>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsUploadOpen(true)}
-              title="Manage data sources and backup file upload"
-            >
-              <Database className="w-3.5 h-3.5 text-ink-secondary" />
-              <span>Data Source {dataset.studentCount > 0 ? `(${dataset.studentCount} Students)` : ''}</span>
-            </Button>
-          </div>
         </div>
       </footer>
       </div>

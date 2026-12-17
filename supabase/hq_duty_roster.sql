@@ -7,11 +7,18 @@
 CREATE TABLE IF NOT EXISTS public.hq_duty_roster (
     duty_date DATE PRIMARY KEY,                    -- 1 dòng cho 1 ngày
     officer TEXT
-        CHECK (officer IN ('Duc', 'Ha')),           -- NULL = chưa phân công
+        CHECK (officer IN ('Duc', 'Ha', 'Holiday')), -- NULL = chưa phân công
     updated_by_email TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+-- Migration cho bảng đã tạo trước đó (thêm 'Holiday'):
+ALTER TABLE public.hq_duty_roster
+    DROP CONSTRAINT IF EXISTS hq_duty_roster_officer_check;
+ALTER TABLE public.hq_duty_roster
+    ADD CONSTRAINT hq_duty_roster_officer_check
+    CHECK (officer IN ('Duc', 'Ha', 'Holiday'));
 
 CREATE INDEX IF NOT EXISTS idx_hq_duty_roster_updated_at
     ON public.hq_duty_roster (updated_at DESC);

@@ -93,7 +93,7 @@ export async function saveDutyRosterChanges(
     if (error) {
       return {
         success: false,
-        error: 'Could not save schedule',
+        error: error.message || 'Could not save schedule',
       };
     }
 
