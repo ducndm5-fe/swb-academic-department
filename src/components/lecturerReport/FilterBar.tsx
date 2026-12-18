@@ -29,8 +29,8 @@ import {
   TeachingSession,
 } from '../../types/lecturerReport';
 import { FACULTY_HEAD_OPTIONS } from '../../utils/lecturerReport/constants';
-import { getCrossFilterOptions } from '../../utils/lecturerReport/calculator';
-import { formatDisplayDateVN } from '../../utils/lecturerReport/dateUtils';
+import { getCrossFilterOptions, LecturerType } from '../../utils/lecturerReport/calculator';
+import { formatDisplayDateVN, computeNextMonth15thIf16th } from '../../utils/lecturerReport/dateUtils';
 
 interface FilterBarProps {
   filter: FilterSettings;
@@ -65,6 +65,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
   const [classSearch, setClassSearch] = useState('');
   const [lecturerSearch, setLecturerSearch] = useState('');
+  const [lecturerTypeFilter, setLecturerTypeFilter] = useState<'all' | LecturerType>('all');
   const [showSigners, setShowSigners] = useState(true);
   const [facultyDropdownOpen, setFacultyDropdownOpen] = useState(false);
   const facultyDropdownRef = useRef<HTMLDivElement>(null);
@@ -170,9 +171,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   };
 
   const handleSelectAllLecturers = () => {
+    const pool =
+      lecturerTypeFilter === 'all'
+        ? cross.availableLecturers
+        : cross.availableLecturers.filter((l) => l.lecturerType === lecturerTypeFilter);
     setFilter((prev) => ({
       ...prev,
-      selectedLecturers: cross.availableLecturers.map((l) => l.localUser),
+      selectedLecturers: pool.map((l) => l.localUser),
     }));
   };
 
@@ -210,6 +215,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   };
 
   const filteredLecturerList = cross.availableLecturers.filter((l) => {
+    if (lecturerTypeFilter !== 'all' && l.lecturerType !== lecturerTypeFilter) {
+      return false;
+    }
     const q = lecturerSearch.toLowerCase().trim();
     if (!q) return true;
     return (
@@ -394,7 +402,11 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <input
             type="date"
             value={filter.fromDate}
-            onChange={(e) => handleDateRangeUpdate(e.target.value, filter.toDate)}
+            onChange={(e) => {
+              const nextFrom = e.target.value;
+              const autoTo = computeNextMonth15thIf16th(nextFrom);
+              handleDateRangeUpdate(nextFrom, autoTo ?? filter.toDate);
+            }}
             className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-mono tabular-nums font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none text-xs"
           />
         </div>
@@ -411,68 +423,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-mono tabular-nums font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none text-xs"
           />
         </div>
-      </div>
-
-      <div className="flex items-center flex-wrap gap-1.5 px-3 py-2 bg-surface-subtle/70 border border-border-hairline rounded-[var(--radius-md)] text-xs">
-        <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider mr-1 flex items-center gap-1">
-          <Calendar className="w-3 h-3 text-brand-red" />
-          <span>Presets:</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => handleDateRangeUpdate('2026-01-01', '2026-10-01')}
-          className={`text-[11px] font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums ${
-            filter.fromDate === '2026-01-01' && filter.toDate === '2026-10-01'
-              ? 'bg-brand-navy text-white border-brand-navy'
-              : 'bg-surface hover:bg-surface-subtle text-brand-navy border-border-hairline'
-          }`}
-        >
-          01/01–01/10
-        </button>
-        <button
-          type="button"
-          onClick={() => handleDateRangeUpdate('2026-09-16', '2026-10-15')}
-          className={`text-[11px] font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums ${
-            filter.fromDate === '2026-09-16' && filter.toDate === '2026-10-15'
-              ? 'bg-brand-red text-white border-brand-red'
-              : 'bg-brand-red-light hover:bg-rose-100 text-brand-red border-rose-200'
-          }`}
-        >
-          16/09–15/10
-        </button>
-        <button
-          type="button"
-          onClick={() => handleDateRangeUpdate('2026-09-01', '2026-09-30')}
-          className={`text-[11px] font-medium px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-            filter.fromDate === '2026-09-01' && filter.toDate === '2026-09-30'
-              ? 'bg-ink-primary text-white border-ink-primary'
-              : 'bg-surface hover:bg-surface-subtle text-ink-secondary border-border-hairline'
-          }`}
-        >
-          Sep 2026
-        </button>
-        <button
-          type="button"
-          onClick={() => handleDateRangeUpdate('2026-10-01', '2026-10-31')}
-          className={`text-[11px] font-medium px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-            filter.fromDate === '2026-10-01' && filter.toDate === '2026-10-31'
-              ? 'bg-ink-primary text-white border-ink-primary'
-              : 'bg-surface hover:bg-surface-subtle text-ink-secondary border-border-hairline'
-          }`}
-        >
-          Oct 2026
-        </button>
-        <button
-          type="button"
-          onClick={() => handleDateRangeUpdate('2026-01-01', '2026-12-31')}
-          className={`text-[11px] font-medium px-2.5 py-1 rounded-[var(--radius-sm)] border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-            filter.fromDate === '2026-01-01' && filter.toDate === '2026-12-31'
-              ? 'bg-ink-primary text-white border-ink-primary'
-              : 'bg-surface hover:bg-surface-subtle text-ink-secondary border-border-hairline'
-          }`}
-        >
-          Full 2026
-        </button>
       </div>
 
       <div className="space-y-2">
@@ -675,7 +625,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-border-hairline">
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs gap-2">
+          <div className="flex flex-wrap items-center justify-between text-xs gap-2">
             <div className="flex items-center gap-1.5">
               <Users className="w-4 h-4 text-brand-navy" />
               <span className="font-bold text-ink-primary uppercase tracking-wide">
@@ -686,14 +636,36 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex items-center bg-surface-subtle p-0.5 rounded-[var(--radius-sm)] border border-border-hairline">
+                {(['all', 'GC', 'Major'] as const).map((typeKey) => {
+                  const active = lecturerTypeFilter === typeKey;
+                  const label =
+                    typeKey === 'all' ? 'All' : typeKey === 'GC' ? 'GC lecturers' : 'Major lecturers';
+                  return (
+                    <button
+                      key={typeKey}
+                      type="button"
+                      onClick={() => setLecturerTypeFilter(typeKey)}
+                      className={`px-2 py-0.5 text-[10.5px] font-semibold rounded-[var(--radius-xs)] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-brand-navy text-white shadow-2xs'
+                          : 'text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="relative">
                 <input
                   type="text"
                   placeholder="Tìm giảng viên..."
                   value={lecturerSearch}
                   onChange={(e) => setLecturerSearch(e.target.value)}
-                  className="pl-6 pr-2 py-1 text-xs border border-border-hairline rounded-[var(--radius-sm)] bg-surface focus:ring-1 focus:ring-brand-navy outline-none w-36 sm:w-44"
+                  className="pl-6 pr-2 py-1 text-xs border border-border-hairline rounded-[var(--radius-sm)] bg-surface focus:ring-1 focus:ring-brand-navy outline-none w-32 sm:w-40"
                 />
                 <Search className="w-3 h-3 text-ink-muted absolute left-2 top-2 pointer-events-none" />
               </div>
@@ -738,7 +710,20 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                           ({lec.localUser})
                         </span>
                       </div>
-                      {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span
+                          className={`text-[9.5px] font-bold px-1 py-0.2 rounded-[var(--radius-xs)] leading-tight ${
+                            isSelected
+                              ? 'bg-white/20 text-white'
+                              : lec.lecturerType === 'GC'
+                              ? 'bg-status-studying-bg text-brand-navy'
+                              : 'bg-surface-subtle text-ink-muted'
+                          }`}
+                        >
+                          {lec.lecturerType}
+                        </span>
+                        {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                      </div>
                     </button>
                   );
                 })}

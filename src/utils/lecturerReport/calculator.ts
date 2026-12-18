@@ -20,6 +20,213 @@ import { formatDisplayDateVN, parseScheduleDate, formatLocalDateToISO } from './
 import { SPECIAL_LECTURER_MAPPING, KNOWN_LECTURER_FALLBACKS } from './constants';
 import { makeAdjustmentKey, toISODate } from '../../services/lecturerReportService';
 
+export type LecturerType = 'GC' | 'Major';
+
+export function getLecturerType(major?: string | null): LecturerType {
+  return (major || '').trim().toUpperCase() === 'GC' ? 'GC' : 'Major';
+}
+
+export function normalizeLecturerHandle(raw?: string | null): string {
+  if (!raw) return '';
+  return String(raw).toLowerCase().trim().split('@')[0].trim();
+}
+
+export function normalizeLecturerName(name?: string | null): string {
+  if (!name) return '';
+  return String(name)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/\b(mr|ms|mrs|dr|prof)\.?\s*/gi, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function pickPreferredMajor(a?: string, b?: string): string | undefined {
+  const cleanA = (a || '').trim();
+  const cleanB = (b || '').trim();
+  if (cleanA.toUpperCase() === 'GC') return 'GC';
+  if (cleanB.toUpperCase() === 'GC') return 'GC';
+  return cleanA || cleanB || undefined;
+}
+
+export interface LecturerLookupIndex {
+  byHandle: Map<string, LecturerRecord>;
+  byName: Map<string, LecturerRecord>;
+}
+
+export function buildLecturerIndex(lecturers: LecturerRecord[]): LecturerLookupIndex {
+  const byHandle = new Map<string, LecturerRecord>();
+  const byName = new Map<string, LecturerRecord>();
+
+  for (const [key, val] of Object.entries(SPECIAL_LECTURER_MAPPING)) {
+    const k = normalizeLecturerHandle(key);
+    if (!k) continue;
+    byHandle.set(k, {
+      fullName: val.fullName,
+      localUser: k,
+      emailFpt: val.emailFpt,
+      title: val.title,
+    });
+  }
+
+  for (const [key, val] of Object.entries(KNOWN_LECTURER_FALLBACKS)) {
+    const k = normalizeLecturerHandle(key);
+    if (!k || byHandle.has(k)) continue;
+    byHandle.set(k, {
+      fullName: val,
+      localUser: k,
+    });
+  }
+
+  const mergeIntoHandleMap = (key: string, record: LecturerRecord) => {
+    if (!key) return;
+    const existing = byHandle.get(key);
+    if (!existing) {
+      byHandle.set(key, record);
+      return;
+    }
+    const existingIsSpecial = Boolean(SPECIAL_LECTURER_MAPPING[key]);
+    const recHandle = normalizeLecturerHandle(record.localUser);
+    const hasRealIncomingName =
+      Boolean(record.fullName) && normalizeLecturerHandle(record.fullName) !== recHandle;
+    const hasRealExistingName =
+      Boolean(existing.fullName) && normalizeLecturerHandle(existing.fullName) !== key;
+
+    byHandle.set(key, {
+      ...existing,
+      ...record,
+      localUser: existingIsSpecial ? existing.localUser : record.localUser || existing.localUser,
+      fullName:
+        existingIsSpecial && hasRealExistingName
+          ? existing.fullName
+          : hasRealIncomingName
+          ? record.fullName
+          : existing.fullName,
+      emailFpt: record.emailFpt || existing.emailFpt,
+      email: record.email || existing.email,
+      emailAu: record.emailAu || existing.emailAu,
+      major: pickPreferredMajor(existing.major, record.major),
+    });
+  };
+
+  for (const l of lecturers) {
+    const handleKeys = new Set<string>();
+    const addKey = (raw?: string | null) => {
+      if (!raw) return;
+      const lower = String(raw).toLowerCase().trim();
+      if (lower) handleKeys.add(lower);
+      const prefix = normalizeLecturerHandle(raw);
+      if (prefix) handleKeys.add(prefix);
+    };
+
+    addKey(l.localUser);
+    addKey(l.emailFpt);
+    addKey(l.email);
+    addKey(l.emailAu);
+    if (Array.isArray(l.aliases)) {
+      for (const alias of l.aliases) {
+        addKey(alias);
+      }
+    }
+
+    for (const key of handleKeys) {
+      mergeIntoHandleMap(key, l);
+    }
+
+    const normName = normalizeLecturerName(l.fullName);
+    const cleanLocal = normalizeLecturerHandle(l.localUser);
+    if (normName && normName !== cleanLocal) {
+      const existingByName = byName.get(normName);
+      if (!existingByName) {
+        byName.set(normName, l);
+      } else {
+        byName.set(normName, {
+          ...existingByName,
+          ...l,
+          major: pickPreferredMajor(existingByName.major, l.major),
+          emailFpt: existingByName.emailFpt || l.emailFpt,
+          email: existingByName.email || l.email,
+          emailAu: existingByName.emailAu || l.emailAu,
+        });
+      }
+    }
+  }
+
+  for (const [key, rec] of byHandle.entries()) {
+    const normName = normalizeLecturerName(rec.fullName);
+    if (!normName) continue;
+    const matchedByName = byName.get(normName);
+    if (!matchedByName) continue;
+    const mergedMajor = pickPreferredMajor(rec.major, matchedByName.major);
+    if (mergedMajor !== rec.major || (!rec.emailFpt && matchedByName.emailFpt)) {
+      byHandle.set(key, {
+        ...rec,
+        major: mergedMajor,
+        emailFpt: rec.emailFpt || matchedByName.emailFpt,
+        email: rec.email || matchedByName.email,
+        emailAu: rec.emailAu || matchedByName.emailAu,
+      });
+    }
+  }
+
+  return { byHandle, byName };
+}
+
+export function resolveLecturerRecord(
+  index: LecturerLookupIndex,
+  localUserOrEmail?: string | null,
+  fullNameHint?: string | null
+): {
+  localUser: string;
+  fullName: string;
+  emailFpt?: string;
+  major?: string;
+  lecturerType: LecturerType;
+} {
+  const rawLower = (localUserOrEmail || '').toLowerCase().trim();
+  const cleanUser = normalizeLecturerHandle(localUserOrEmail);
+
+  const handleMatch =
+    (cleanUser ? index.byHandle.get(cleanUser) : undefined) ||
+    (rawLower ? index.byHandle.get(rawLower) : undefined);
+
+  const candidateNames = [
+    handleMatch?.fullName,
+    cleanUser ? SPECIAL_LECTURER_MAPPING[cleanUser]?.fullName : undefined,
+    cleanUser ? KNOWN_LECTURER_FALLBACKS[cleanUser] : undefined,
+    fullNameHint,
+  ].filter((n): n is string => Boolean(n && n.trim()));
+
+  let nameMatch: LecturerRecord | undefined;
+  for (const candidate of candidateNames) {
+    const norm = normalizeLecturerName(candidate);
+    if (!norm) continue;
+    const found = index.byName.get(norm);
+    if (found) {
+      nameMatch = found;
+      break;
+    }
+  }
+
+  const major = pickPreferredMajor(handleMatch?.major, nameMatch?.major);
+  const fullName =
+    candidateNames.find((n) => normalizeLecturerHandle(n) !== cleanUser) ||
+    handleMatch?.fullName ||
+    nameMatch?.fullName ||
+    cleanUser;
+
+  return {
+    localUser: handleMatch?.localUser || cleanUser || nameMatch?.localUser || '',
+    fullName,
+    emailFpt: handleMatch?.emailFpt || nameMatch?.emailFpt,
+    major,
+    lecturerType: getLecturerType(major),
+  };
+}
+
 export function calculateTeachingHours(
   schedules: ScheduleRecord[],
   lecturers: LecturerRecord[],
@@ -31,51 +238,7 @@ export function calculateTeachingHours(
   excludedStore: Record<string, boolean> = {},
   deductionsMap?: Map<string, TeachingDeduction>
 ): CalculationResult {
-  const lecturerMap = new Map<string, LecturerRecord>();
-
-  for (const [key, val] of Object.entries(SPECIAL_LECTURER_MAPPING)) {
-    const k = key.toLowerCase().trim();
-    lecturerMap.set(k, {
-      fullName: val.fullName,
-      localUser: k,
-      emailFpt: val.emailFpt,
-      title: val.title,
-    });
-  }
-
-  for (const [key, val] of Object.entries(KNOWN_LECTURER_FALLBACKS)) {
-    const k = key.toLowerCase().trim();
-    if (!lecturerMap.has(k)) {
-      lecturerMap.set(k, {
-        fullName: val,
-        localUser: k,
-      });
-    }
-  }
-
-  for (const l of lecturers) {
-    if (l.localUser) {
-      const u = l.localUser.toLowerCase().trim().split('@')[0];
-      if (!lecturerMap.has(u)) {
-        lecturerMap.set(u, l);
-      }
-      if (!lecturerMap.has(l.localUser.toLowerCase().trim())) {
-        lecturerMap.set(l.localUser.toLowerCase().trim(), l);
-      }
-    }
-    if (l.emailFpt && l.emailFpt.includes('@')) {
-      const u = l.emailFpt.split('@')[0].toLowerCase().trim();
-      if (!lecturerMap.has(u)) lecturerMap.set(u, l);
-    }
-    if (l.email && l.email.includes('@')) {
-      const u = l.email.split('@')[0].toLowerCase().trim();
-      if (!lecturerMap.has(u)) lecturerMap.set(u, l);
-    }
-    if (l.emailAu && l.emailAu.includes('@')) {
-      const u = l.emailAu.split('@')[0].toLowerCase().trim();
-      if (!lecturerMap.has(u)) lecturerMap.set(u, l);
-    }
-  }
+  const lecturerIndex = buildLecturerIndex(lecturers);
 
   const allClassSet = new Set<string>();
   for (const s of schedules) {
@@ -249,41 +412,11 @@ export function calculateTeachingHours(
   const lecturerSummaries: LecturerSummary[] = [];
 
   for (const [user, sessionMap] of lecturerSessionsMap.entries()) {
-    const cleanUser = user.toLowerCase().trim().split('@')[0];
-    let fullName = '';
-    let resolvedLocalUser = cleanUser;
-    let lecturerMeta: LecturerRecord | undefined;
-
-    if (SPECIAL_LECTURER_MAPPING[cleanUser]) {
-      fullName = SPECIAL_LECTURER_MAPPING[cleanUser].fullName;
-      resolvedLocalUser = cleanUser;
-      lecturerMeta = {
-        fullName,
-        localUser: cleanUser,
-        emailFpt: SPECIAL_LECTURER_MAPPING[cleanUser].emailFpt,
-      };
-    } else {
-      lecturerMeta = lecturerMap.get(cleanUser) || lecturerMap.get(user);
-
-      if (!lecturerMeta) {
-        lecturerMeta = lecturers.find(
-          (l) =>
-            l.localUser?.toLowerCase().trim() === cleanUser ||
-            l.emailFpt?.toLowerCase().includes(cleanUser) ||
-            l.email?.toLowerCase().includes(cleanUser)
-        );
-      }
-
-      fullName = lecturerMeta?.fullName || '';
-      if (!fullName || fullName.toLowerCase().trim() === cleanUser) {
-        if (KNOWN_LECTURER_FALLBACKS[cleanUser]) {
-          fullName = KNOWN_LECTURER_FALLBACKS[cleanUser];
-        } else {
-          fullName = lecturerMeta?.fullName || user;
-        }
-      }
-      resolvedLocalUser = lecturerMeta?.localUser || cleanUser;
-    }
+    const cleanUser = normalizeLecturerHandle(user);
+    const resolvedMeta = resolveLecturerRecord(lecturerIndex, user);
+    const fullName = resolvedMeta.fullName || user;
+    const resolvedLocalUser = resolvedMeta.localUser || cleanUser;
+    const lecturerMeta = resolvedMeta;
 
     const sessions: TeachingSession[] = [];
     const excludedSessions: TeachingSession[] = [];
@@ -430,6 +563,8 @@ export function calculateTeachingHours(
         localUser: resolvedLocalUser,
         fullName,
         emailFpt: lecturerMeta?.emailFpt,
+        major: lecturerMeta?.major,
+        lecturerType: getLecturerType(lecturerMeta?.major),
         officialHours,
         overtimeHours,
         totalHours,
@@ -484,6 +619,8 @@ export function calculateTeachingHours(
 export interface LecturerFilterOption {
   localUser: string;
   fullName: string;
+  major?: string;
+  lecturerType: LecturerType;
 }
 
 export function getCrossFilterOptions(
@@ -498,21 +635,7 @@ export function getCrossFilterOptions(
   allClasses: string[];
   availableClasses: string[];
 } {
-  const nameMap = new Map<string, string>();
-  for (const [k, v] of Object.entries(SPECIAL_LECTURER_MAPPING)) {
-    nameMap.set(k.toLowerCase().trim(), v.fullName);
-  }
-  for (const [k, v] of Object.entries(KNOWN_LECTURER_FALLBACKS)) {
-    if (!nameMap.has(k)) nameMap.set(k.toLowerCase().trim(), v);
-  }
-  for (const l of lecturers) {
-    if (l.localUser) {
-      const u = l.localUser.toLowerCase().trim().split('@')[0];
-      if (!nameMap.has(u) && l.fullName) {
-        nameMap.set(u, l.fullName);
-      }
-    }
-  }
+  const lecturerIndex = buildLecturerIndex(lecturers);
 
   const allClassSet = new Set<string>();
   const allLecturerUserSet = new Set<string>();
@@ -520,11 +643,11 @@ export function getCrossFilterOptions(
   for (const s of schedules) {
     if (s.className) allClassSet.add(s.className);
     if (s.lecturer1) {
-      const u1 = s.lecturer1.toLowerCase().trim().split('@')[0];
+      const u1 = normalizeLecturerHandle(s.lecturer1);
       if (u1) allLecturerUserSet.add(u1);
     }
     if (s.lecturer2) {
-      const u2 = s.lecturer2.toLowerCase().trim().split('@')[0];
+      const u2 = normalizeLecturerHandle(s.lecturer2);
       if (u2) allLecturerUserSet.add(u2);
     }
   }
@@ -532,24 +655,30 @@ export function getCrossFilterOptions(
   for (const m of manualSessions) {
     if (m.className) allClassSet.add(m.className);
     if (m.lecturerUser) {
-      const u = m.lecturerUser.toLowerCase().trim().split('@')[0];
+      const u = normalizeLecturerHandle(m.lecturerUser);
       if (u) allLecturerUserSet.add(u);
     }
   }
 
   for (const l of lecturers) {
     if (l.localUser) {
-      allLecturerUserSet.add(l.localUser.toLowerCase().trim().split('@')[0]);
+      const u = normalizeLecturerHandle(l.localUser);
+      if (u) allLecturerUserSet.add(u);
     }
   }
 
   const allClasses = Array.from(allClassSet).sort();
 
   const allLecturers: LecturerFilterOption[] = Array.from(allLecturerUserSet)
-    .map((user) => ({
-      localUser: user,
-      fullName: nameMap.get(user) || user,
-    }))
+    .map((user) => {
+      const resolved = resolveLecturerRecord(lecturerIndex, user);
+      return {
+        localUser: user,
+        fullName: resolved.fullName || user,
+        major: resolved.major,
+        lecturerType: resolved.lecturerType,
+      };
+    })
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
 
   const selectedLecSet = new Set(
@@ -601,10 +730,15 @@ export function getCrossFilterOptions(
       }
     }
     availableLecturers = Array.from(lecSet)
-      .map((user) => ({
-        localUser: user,
-        fullName: nameMap.get(user) || user,
-      }))
+      .map((user) => {
+        const resolved = resolveLecturerRecord(lecturerIndex, user);
+        return {
+          localUser: user,
+          fullName: resolved.fullName || user,
+          major: resolved.major,
+          lecturerType: resolved.lecturerType,
+        };
+      })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
   }
 
@@ -621,30 +755,7 @@ export function buildSnapshotCalculationResult(
   sessions: TeachingSession[],
   lecturers: LecturerRecord[]
 ): CalculationResult {
-  const nameMap = new Map<string, { fullName: string; emailFpt?: string }>();
-  for (const [k, v] of Object.entries(SPECIAL_LECTURER_MAPPING)) {
-    nameMap.set(k.toLowerCase().trim(), {
-      fullName: v.fullName,
-      emailFpt: v.emailFpt,
-    });
-  }
-  for (const [k, v] of Object.entries(KNOWN_LECTURER_FALLBACKS)) {
-    const key = k.toLowerCase().trim();
-    if (!nameMap.has(key)) {
-      nameMap.set(key, { fullName: v });
-    }
-  }
-  for (const l of lecturers) {
-    if (l.localUser) {
-      const u = l.localUser.toLowerCase().trim().split('@')[0];
-      if (!nameMap.has(u)) {
-        nameMap.set(u, {
-          fullName: l.fullName || u,
-          emailFpt: l.emailFpt,
-        });
-      }
-    }
-  }
+  const lecturerIndex = buildLecturerIndex(lecturers);
 
   const sessionsByLecturer = new Map<string, TeachingSession[]>();
   for (const s of sessions) {
@@ -658,14 +769,19 @@ export function buildSnapshotCalculationResult(
   const lecturerSummaries: LecturerSummary[] = [];
 
   for (const [user, userSessions] of sessionsByLecturer.entries()) {
-    const activeSessions = userSessions.filter((s) => !s.isExcluded);
-    const excludedSessions = userSessions.filter((s) => s.isExcluded);
+    const sortedSessions = [...userSessions].sort((a, b) => {
+      const ta = a.parsedDate instanceof Date && !isNaN(a.parsedDate.getTime()) ? a.parsedDate.getTime() : 0;
+      const tb = b.parsedDate instanceof Date && !isNaN(b.parsedDate.getTime()) ? b.parsedDate.getTime() : 0;
+      return tb - ta;
+    });
+    const activeSessions = sortedSessions.filter((s) => !s.isExcluded);
+    const excludedSessions = sortedSessions.filter((s) => s.isExcluded);
 
     const officialHours = activeSessions.reduce((sum, s) => sum + (s.officialHours || 0), 0);
     const overtimeHours = activeSessions.reduce((sum, s) => sum + (s.overtimeHours || 0), 0);
     const totalHours = officialHours + overtimeHours;
 
-    const dbOfficialHours = userSessions
+    const dbOfficialHours = sortedSessions
       .filter((s) => !s.isManual)
       .reduce((sum, s) => sum + (s.officialHours || 0), 0);
     const hiddenOfficialHours = excludedSessions
@@ -674,15 +790,17 @@ export function buildSnapshotCalculationResult(
     const hiddenCount = excludedSessions.filter((s) => !s.isManual).length;
     const hasDiscrepancy = hiddenCount > 0 || dbOfficialHours !== officialHours;
 
-    const meta = nameMap.get(user);
-    const fullName = meta?.fullName || user;
-    const emailFpt = meta?.emailFpt;
+    const meta = resolveLecturerRecord(lecturerIndex, user);
+    const fullName = meta.fullName || user;
+    const emailFpt = meta.emailFpt;
 
     lecturerSummaries.push({
       stt: 0,
       localUser: user,
       fullName,
       emailFpt,
+      major: meta.major,
+      lecturerType: meta.lecturerType,
       officialHours,
       overtimeHours,
       totalHours,
@@ -692,7 +810,7 @@ export function buildSnapshotCalculationResult(
       hasDiscrepancy,
       sessions: activeSessions,
       excludedSessions,
-      allSessions: userSessions,
+      allSessions: sortedSessions,
     });
   }
 

@@ -9,6 +9,7 @@ import { LecturerFilterOption } from '../../utils/lecturerReport/calculator';
 import { TeachingSession, TeachingAdjustment } from '../../types/lecturerReport';
 import { formatDisplayDateVN, formatLocalDateToISO } from '../../utils/lecturerReport/dateUtils';
 import { makeAdjustmentKey } from '../../services/lecturerReportService';
+import { LecturerSearchSelect } from './LecturerSearchSelect';
 
 export interface ManualSessionInput {
   manualSessionId?: string;
@@ -242,17 +243,13 @@ export const AddSessionModal: React.FC<AddSessionModalProps> = ({
               <span>Giảng viên giảng dạy</span>
               <span className="text-brand-red">*</span>
             </label>
-            <select
+            <LecturerSearchSelect
+              lecturers={availableLecturers}
               value={selectedLecturer}
-              onChange={(e) => setSelectedLecturer(e.target.value)}
-              className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface font-medium text-ink-primary focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red outline-none"
-            >
-              {availableLecturers.map((l) => (
-                <option key={l.localUser} value={l.localUser}>
-                  {l.fullName} ({l.localUser})
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedLecturer}
+              placeholder="Chọn giảng viên..."
+              searchPlaceholder="Gõ tên hoặc mã giảng viên..."
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

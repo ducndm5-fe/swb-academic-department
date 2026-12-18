@@ -317,7 +317,10 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                   <th className="border border-black px-3 py-2 text-left align-middle">
                     Giảng viên<br /><span className="text-[9.5px] font-normal text-gray-700 italic">Lecturer</span>
                   </th>
-                  <th className="border border-black px-3 py-2 w-32 text-center align-middle">
+                  <th className="border border-black px-2.5 py-2 w-20 text-center align-middle">
+                    Loại<br /><span className="text-[9.5px] font-normal text-gray-700 italic">Type</span>
+                  </th>
+                  <th className="border border-black px-3 py-2 w-28 text-center align-middle">
                     Mã GV<br /><span className="text-[9.5px] font-normal text-gray-700 italic">ID</span>
                   </th>
                   <th className="border border-black px-3 py-2 w-28 text-center align-middle">
@@ -348,6 +351,9 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                           )}
                         </div>
                       </td>
+                      <td className="border border-black px-2.5 py-1.5 text-center font-semibold text-slate-800">
+                        {lecturer.lecturerType || 'Major'}
+                      </td>
                       <td className="border border-black px-3 py-1.5 text-center font-mono font-medium text-slate-800">
                         {lecturer.localUser}
                       </td>
@@ -372,13 +378,13 @@ export const TeachingHoursDocument: React.FC<TeachingHoursDocumentProps> = ({
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="border border-black py-6 text-center text-gray-500 italic">
+                    <td colSpan={7} className="border border-black py-6 text-center text-gray-500 italic">
                       Không có ca dạy nào khớp với bộ lọc ngày, giảng viên và lớp đã chọn.
                     </td>
                   </tr>
                 )}
                 <tr className="bg-gray-100 print:bg-transparent font-bold text-black h-9 border-t-2 border-black">
-                  <td colSpan={3} className="border border-black px-3 py-1.5 text-center uppercase tracking-wider text-[11.5px]">
+                  <td colSpan={4} className="border border-black px-3 py-1.5 text-center uppercase tracking-wider text-[11.5px]">
                     TỔNG CỘNG / GRAND TOTAL
                   </td>
                   <td className="border border-black px-3 py-1.5 text-center font-bold text-[12px] text-slate-900">

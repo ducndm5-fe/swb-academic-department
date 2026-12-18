@@ -100,6 +100,7 @@ export function exportReportExcel(
   const summaryRows: Record<string, string | number>[] = result.lecturers.map((l) => ({
     'No.': l.stt,
     Lecturer: l.fullName,
+    Type: l.lecturerType || 'Major',
     'Lecturer ID': l.localUser,
     'Official Hours': l.officialHours,
     'COD Hours': l.overtimeHours,
@@ -109,6 +110,7 @@ export function exportReportExcel(
   summaryRows.push({
     'No.': 0,
     Lecturer: 'GRAND TOTAL',
+    Type: '',
     'Lecturer ID': '',
     'Official Hours': result.totalOfficialHours,
     'COD Hours': result.totalOvertimeHours,
@@ -116,7 +118,7 @@ export function exportReportExcel(
   });
 
   const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-  wsSummary['!cols'] = [{ wch: 8 }, { wch: 28 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 14 }];
+  wsSummary['!cols'] = [{ wch: 8 }, { wch: 28 }, { wch: 10 }, { wch: 18 }, { wch: 16 }, { wch: 14 }, { wch: 14 }];
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
 
   const detailsRows: Record<string, string | number>[] = [];

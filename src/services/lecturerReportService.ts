@@ -22,6 +22,7 @@ import {
   formatDisplayDateVN,
   formatLocalDateToISO,
 } from '../utils/lecturerReport/dateUtils';
+import { fetchAll } from '../utils/supabaseLoader';
 
 const LOCAL_STORAGE_REPORTS_KEY = 'swb_teaching_reports_local_v1';
 const LOCAL_STORAGE_REPORT_SESSIONS_PREFIX = 'swb_teaching_report_sessions_';
@@ -707,53 +708,199 @@ export async function saveTeachingAdjustments(
   }
 }
 
+function normalizeLecturerHandleKey(raw?: string | null): string {
+  if (!raw) return '';
+  return String(raw).toLowerCase().trim().split('@')[0].trim();
+}
+
+function normalizeLecturerNameKey(name?: string | null): string {
+  if (!name) return '';
+  return String(name)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/\b(mr|ms|mrs|dr|prof)\.?\s*/gi, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function pickPreferredMajor(a?: string, b?: string): string | undefined {
+  const cleanA = (a || '').trim();
+  const cleanB = (b || '').trim();
+  if (cleanA.toUpperCase() === 'GC') return 'GC';
+  if (cleanB.toUpperCase() === 'GC') return 'GC';
+  return cleanA || cleanB || undefined;
+}
+
 export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
+  let rows: any[] = [];
+
+  try {
+    rows = await fetchAll<any>((from, to) =>
+      supabase
+        .from('lecturer')
+        .select('*')
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
+  } catch (paginatedErr) {
+    try {
+      const { data, error } = await supabase.from('lecturer').select('*');
+      if (!error && data) {
+        rows = data;
+      } else if (error) {
+        console.warn('Could not query lecturer table from Supabase:', error);
+      }
+    } catch (err) {
+      console.warn('Could not query lecturer table from Supabase:', paginatedErr, err);
+    }
+  }
+
+  const dbByHandle = new Map<string, LecturerRecord>();
+  const dbByName = new Map<string, LecturerRecord>();
   const lecturerMap = new Map<string, LecturerRecord>();
 
+  for (const row of rows) {
+    const candidates = Array.from(
+      new Set(
+        [
+          normalizeLecturerHandleKey(row.local_user),
+          normalizeLecturerHandleKey(row.email_fpt),
+          normalizeLecturerHandleKey(row.email),
+          normalizeLecturerHandleKey(row.email_au),
+        ].filter(Boolean)
+      )
+    );
+
+    const rawFullName = String(row.full_name || row.name || '').trim();
+    const normName = normalizeLecturerNameKey(rawFullName);
+    const fallbackSlug = normName ? normName.replace(/\s+/g, '.') : '';
+    const primaryUser = candidates[0] || fallbackSlug;
+    if (!primaryUser && !rawFullName) continue;
+
+    const majorVal = row.major != null ? String(row.major).trim() || undefined : undefined;
+    const resolvedFullName = rawFullName || KNOWN_LECTURER_FALLBACKS[primaryUser] || primaryUser;
+    const allAliases = Array.from(new Set([...candidates, primaryUser].filter(Boolean)));
+
+    const record: LecturerRecord = {
+      id: row.id,
+      stt: row.stt,
+      fullName: resolvedFullName,
+      localUser: primaryUser,
+      email: row.email || undefined,
+      emailAu: row.email_au || undefined,
+      emailFpt: row.email_fpt || undefined,
+      major: majorVal,
+      phone: row.phone || undefined,
+      title: row.title || undefined,
+      academicRank: row.academic_rank || undefined,
+      rate: row.rate,
+      fulltimeParttime: row.fulltime_parttime || undefined,
+      aliases: allAliases,
+    };
+
+    const existingPrimary = lecturerMap.get(primaryUser);
+    if (!existingPrimary) {
+      lecturerMap.set(primaryUser, record);
+    } else {
+      lecturerMap.set(primaryUser, {
+        ...existingPrimary,
+        ...record,
+        fullName:
+          record.fullName && normalizeLecturerHandleKey(record.fullName) !== primaryUser
+            ? record.fullName
+            : existingPrimary.fullName,
+        major: pickPreferredMajor(existingPrimary.major, record.major),
+        emailFpt: record.emailFpt || existingPrimary.emailFpt,
+        email: record.email || existingPrimary.email,
+        emailAu: record.emailAu || existingPrimary.emailAu,
+        aliases: Array.from(new Set([...(existingPrimary.aliases || []), ...allAliases])),
+      });
+    }
+
+    for (const alias of allAliases) {
+      const prevHandle = dbByHandle.get(alias);
+      if (!prevHandle) {
+        dbByHandle.set(alias, record);
+      } else {
+        dbByHandle.set(alias, {
+          ...prevHandle,
+          ...record,
+          major: pickPreferredMajor(prevHandle.major, record.major),
+          aliases: Array.from(new Set([...(prevHandle.aliases || []), ...allAliases])),
+        });
+      }
+    }
+
+    if (normName && normName !== primaryUser) {
+      const prevByName = dbByName.get(normName);
+      if (!prevByName) {
+        dbByName.set(normName, record);
+      } else {
+        dbByName.set(normName, {
+          ...prevByName,
+          ...record,
+          major: pickPreferredMajor(prevByName.major, record.major),
+          emailFpt: prevByName.emailFpt || record.emailFpt,
+          email: prevByName.email || record.email,
+          emailAu: prevByName.emailAu || record.emailAu,
+          aliases: Array.from(new Set([...(prevByName.aliases || []), ...allAliases])),
+        });
+      }
+    }
+  }
+
   for (const [user, name] of Object.entries(KNOWN_LECTURER_FALLBACKS)) {
-    const cleanUser = user.toLowerCase().trim();
-    lecturerMap.set(cleanUser, {
-      localUser: cleanUser,
-      fullName: name,
-    });
+    const cleanUser = normalizeLecturerHandleKey(user);
+    if (!cleanUser) continue;
+    const matchedDb = dbByHandle.get(cleanUser) || dbByName.get(normalizeLecturerNameKey(name));
+    const existing = lecturerMap.get(cleanUser);
+    if (!existing) {
+      lecturerMap.set(cleanUser, {
+        ...(matchedDb || {}),
+        localUser: cleanUser,
+        fullName:
+          matchedDb?.fullName && normalizeLecturerHandleKey(matchedDb.fullName) !== cleanUser
+            ? matchedDb.fullName
+            : name,
+        major: matchedDb?.major,
+        aliases: Array.from(new Set([cleanUser, ...(matchedDb?.aliases || [])])),
+      });
+    } else {
+      lecturerMap.set(cleanUser, {
+        ...existing,
+        fullName:
+          existing.fullName && normalizeLecturerHandleKey(existing.fullName) !== cleanUser
+            ? existing.fullName
+            : name,
+        major: pickPreferredMajor(existing.major, matchedDb?.major),
+        aliases: Array.from(new Set([cleanUser, ...(existing.aliases || []), ...(matchedDb?.aliases || [])])),
+      });
+    }
   }
 
   for (const [user, spec] of Object.entries(SPECIAL_LECTURER_MAPPING)) {
-    const cleanUser = user.toLowerCase().trim();
+    const cleanUser = normalizeLecturerHandleKey(user);
+    if (!cleanUser) continue;
+    const matchedDb =
+      dbByHandle.get(cleanUser) || dbByName.get(normalizeLecturerNameKey(spec.fullName));
+    const existing = lecturerMap.get(cleanUser);
     lecturerMap.set(cleanUser, {
+      ...(matchedDb || {}),
+      ...(existing || {}),
       localUser: cleanUser,
       fullName: spec.fullName,
-      emailFpt: spec.emailFpt,
-      title: spec.title,
+      emailFpt: spec.emailFpt || existing?.emailFpt || matchedDb?.emailFpt,
+      email: existing?.email || matchedDb?.email,
+      emailAu: existing?.emailAu || matchedDb?.emailAu,
+      title: spec.title || existing?.title || matchedDb?.title,
+      major: pickPreferredMajor(existing?.major, matchedDb?.major),
+      aliases: Array.from(
+        new Set([cleanUser, ...(existing?.aliases || []), ...(matchedDb?.aliases || [])])
+      ),
     });
-  }
-
-  try {
-    const { data, error } = await supabase.from('lecturer').select('*');
-    if (!error && data && data.length > 0) {
-      for (const row of data) {
-        if (row.local_user) {
-          const u = row.local_user.toLowerCase().trim().split('@')[0];
-          lecturerMap.set(u, {
-            id: row.id,
-            stt: row.stt,
-            fullName: row.full_name || KNOWN_LECTURER_FALLBACKS[u] || u,
-            localUser: u,
-            email: row.email,
-            emailAu: row.email_au,
-            emailFpt: row.email_fpt,
-            major: row.major,
-            phone: row.phone,
-            title: row.title,
-            academicRank: row.academic_rank,
-            rate: row.rate,
-            fulltimeParttime: row.fulltime_parttime,
-          });
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('Could not query lecturer table from Supabase:', err);
   }
 
   return Array.from(lecturerMap.values()).sort((a, b) =>

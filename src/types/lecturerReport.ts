@@ -20,6 +20,7 @@ export interface LecturerRecord {
   totalTeachingHours?: number | string;
   cv?: string;
   action?: string;
+  aliases?: string[];
 }
 
 export interface ScheduleRecord {
@@ -102,6 +103,8 @@ export interface LecturerSummary {
   localUser: string;
   fullName: string;
   emailFpt?: string;
+  major?: string;
+  lecturerType?: 'GC' | 'Major';
   officialHours: number;
   overtimeHours: number;
   totalHours: number;

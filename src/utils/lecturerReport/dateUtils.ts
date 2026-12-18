@@ -136,3 +136,21 @@ export function formatLocalDateToISO(val: any): string {
 export function toISODateString(val: any): string {
   return formatLocalDateToISO(val);
 }
+
+/**
+ * When a start date is on the 16th of a month (YYYY-MM-16), returns the 15th of the following month (YYYY-MM-15).
+ * Returns null if the input is not a valid YYYY-MM-16 ISO date string.
+ */
+export function computeNextMonth15thIf16th(fromIso: string): string | null {
+  if (!fromIso) return null;
+  const match = /^(\d{4})-(\d{2})-16$/.exec(fromIso.trim());
+  if (!match) return null;
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  if (month < 1 || month > 12) return null;
+  if (month === 12) {
+    return `${year + 1}-01-15`;
+  }
+  return `${year}-${String(month + 1).padStart(2, '0')}-15`;
+}
+

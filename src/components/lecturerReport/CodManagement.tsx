@@ -15,7 +15,19 @@ import {
   X,
 } from 'lucide-react';
 import { LecturerRecord, TeachingAdjustment } from '../../types/lecturerReport';
-import { formatDisplayDateVN, formatLocalDateToISO } from '../../utils/lecturerReport/dateUtils';
+import {
+  formatDisplayDateVN,
+  formatLocalDateToISO,
+  computeNextMonth15thIf16th,
+} from '../../utils/lecturerReport/dateUtils';
+import {
+  buildLecturerIndex,
+  resolveLecturerRecord,
+  getLecturerType,
+  normalizeLecturerHandle,
+  LecturerType,
+} from '../../utils/lecturerReport/calculator';
+import { LecturerSearchSelect } from './LecturerSearchSelect';
 
 interface CodManagementProps {
   adjustments: TeachingAdjustment[];
@@ -39,7 +51,7 @@ export const CodManagement: React.FC<CodManagementProps> = ({
   currentUserEmail,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedLecturer, setSelectedLecturer] = useState<string>('all');
+  const [lecturerTypeFilter, setLecturerTypeFilter] = useState<'all' | LecturerType>('all');
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
 
@@ -55,40 +67,40 @@ export const CodManagement: React.FC<CodManagementProps> = ({
   const [formHours, setFormHours] = useState<number>(1);
   const [formNote, setFormNote] = useState('');
 
-  const lecturerMap = useMemo(() => {
-    const map = new Map<string, LecturerRecord>();
-    for (const l of lecturers) {
-      map.set(l.localUser.toLowerCase().trim(), l);
-    }
-    return map;
-  }, [lecturers]);
+  const lecturerIndex = useMemo(() => buildLecturerIndex(lecturers), [lecturers]);
 
   const filteredAdjustments = useMemo(() => {
-    return adjustments.filter((adj) => {
-      const q = searchTerm.toLowerCase().trim();
-      const lec = lecturerMap.get(adj.lecturer_local_user.toLowerCase().trim());
-      const fullName = (lec?.fullName || '').toLowerCase();
-      const localUser = adj.lecturer_local_user.toLowerCase();
-      const className = (adj.class_name || '').toLowerCase();
-      const note = (adj.note || '').toLowerCase();
+    return adjustments
+      .filter((adj) => {
+        const q = searchTerm.toLowerCase().trim();
+        const resolved = resolveLecturerRecord(lecturerIndex, adj.lecturer_local_user);
+        const fullName = resolved.fullName.toLowerCase();
+        const localUser = adj.lecturer_local_user.toLowerCase();
+        const className = (adj.class_name || '').toLowerCase();
+        const note = (adj.note || '').toLowerCase();
+        const lecturerType = resolved.lecturerType;
 
-      const matchesSearch =
-        !q ||
-        fullName.includes(q) ||
-        localUser.includes(q) ||
-        className.includes(q) ||
-        note.includes(q);
+        const matchesSearch =
+          !q ||
+          fullName.includes(q) ||
+          localUser.includes(q) ||
+          className.includes(q) ||
+          note.includes(q);
 
-      const matchesLecturer =
-        selectedLecturer === 'all' ||
-        localUser === selectedLecturer.toLowerCase().trim();
+        const matchesType =
+          lecturerTypeFilter === 'all' || lecturerType === lecturerTypeFilter;
 
-      const matchesFromDate = !fromDate || adj.session_date >= fromDate;
-      const matchesToDate = !toDate || adj.session_date <= toDate;
+        const matchesFromDate = !fromDate || adj.session_date >= fromDate;
+        const matchesToDate = !toDate || adj.session_date <= toDate;
 
-      return matchesSearch && matchesLecturer && matchesFromDate && matchesToDate;
-    });
-  }, [adjustments, searchTerm, selectedLecturer, fromDate, toDate, lecturerMap]);
+        return matchesSearch && matchesType && matchesFromDate && matchesToDate;
+      })
+      .sort((a, b) => {
+        const dateCmp = (b.session_date || '').localeCompare(a.session_date || '');
+        if (dateCmp !== 0) return dateCmp;
+        return (b.updated_at || '').localeCompare(a.updated_at || '');
+      });
+  }, [adjustments, searchTerm, lecturerTypeFilter, fromDate, toDate, lecturerIndex]);
 
   const totalRecords = adjustments.length;
   const totalHours = useMemo(() => {
@@ -182,7 +194,7 @@ export const CodManagement: React.FC<CodManagementProps> = ({
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-5 no-print">
+    <div className="w-full space-y-5 no-print">
       <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-4 sm:p-5 shadow-(--shadow-card) flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <span className="p-2 rounded-[var(--radius-md)] bg-status-warning-bg text-status-warning border border-status-warning-border shrink-0 mt-0.5">
@@ -251,8 +263,8 @@ export const CodManagement: React.FC<CodManagementProps> = ({
         </div>
       </div>
 
-      <div className="bg-surface p-3.5 sm:p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
-        <div className="relative flex-1 max-w-sm">
+      <div className="bg-surface p-3.5 sm:p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 text-xs">
+        <div className="relative flex-1 min-w-[220px]">
           <input
             type="text"
             placeholder="Tìm theo tên GV, mã GV, lớp, ghi chú..."
@@ -264,20 +276,30 @@ export const CodManagement: React.FC<CodManagementProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 justify-end">
-          <div className="flex items-center gap-1.5">
-            <span className="text-ink-muted text-[11px] font-medium hidden sm:inline">GV:</span>
-            <select
-              value={selectedLecturer}
-              onChange={(e) => setSelectedLecturer(e.target.value)}
-              className="px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface text-xs text-ink-primary focus:ring-2 focus:ring-brand-navy/25 outline-none max-w-[180px]"
-            >
-              <option value="all">Tất cả giảng viên</option>
-              {lecturers.map((l) => (
-                <option key={l.localUser} value={l.localUser}>
-                  {l.fullName} ({l.localUser})
-                </option>
-              ))}
-            </select>
+          <div
+            className="inline-flex items-center bg-surface-subtle p-0.5 rounded-[var(--radius-md)] border border-border-hairline"
+            role="group"
+            aria-label="Lọc loại giảng viên"
+          >
+            {(['all', 'GC', 'Major'] as const).map((typeKey) => {
+              const active = lecturerTypeFilter === typeKey;
+              const label =
+                typeKey === 'all' ? 'All' : typeKey === 'GC' ? 'GC lecturers' : 'Major lecturers';
+              return (
+                <button
+                  key={typeKey}
+                  type="button"
+                  onClick={() => setLecturerTypeFilter(typeKey)}
+                  className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-brand-navy text-white shadow-2xs'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1">
@@ -285,7 +307,14 @@ export const CodManagement: React.FC<CodManagementProps> = ({
             <input
               type="date"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFromDate(val);
+                const autoTo = computeNextMonth15thIf16th(val);
+                if (autoTo) {
+                  setToDate(autoTo);
+                }
+              }}
               className="px-2.5 py-1.5 border border-border-hairline rounded-[var(--radius-md)] text-xs font-mono tabular-nums bg-surface text-ink-primary focus:ring-2 focus:ring-brand-navy/25 outline-none"
             />
           </div>
@@ -300,12 +329,12 @@ export const CodManagement: React.FC<CodManagementProps> = ({
             />
           </div>
 
-          {(searchTerm || selectedLecturer !== 'all' || fromDate || toDate) && (
+          {(searchTerm || lecturerTypeFilter !== 'all' || fromDate || toDate) && (
             <button
               type="button"
               onClick={() => {
                 setSearchTerm('');
-                setSelectedLecturer('all');
+                setLecturerTypeFilter('all');
                 setFromDate('');
                 setToDate('');
               }}
@@ -325,6 +354,7 @@ export const CodManagement: React.FC<CodManagementProps> = ({
                 <tr className="bg-surface-subtle border-b border-border-hairline text-[11px] uppercase tracking-wider text-ink-secondary font-bold">
                   <th className="py-3 px-4 w-12 text-center">#</th>
                   <th className="py-3 px-4">Giảng viên</th>
+                  <th className="py-3 px-3 w-24 text-center">Type</th>
                   <th className="py-3 px-4 w-32 text-center">Ngày dạy</th>
                   <th className="py-3 px-4 w-32 text-center">Lớp học</th>
                   <th className="py-3 px-4 w-28 text-center">Giờ COD</th>
@@ -336,8 +366,9 @@ export const CodManagement: React.FC<CodManagementProps> = ({
               </thead>
               <tbody className="divide-y divide-border-hairline">
                 {filteredAdjustments.map((adj, idx) => {
-                  const lec = lecturerMap.get(adj.lecturer_local_user.toLowerCase().trim());
-                  const displayName = lec?.fullName || adj.lecturer_local_user;
+                  const resolved = resolveLecturerRecord(lecturerIndex, adj.lecturer_local_user);
+                  const displayName = resolved.fullName || adj.lecturer_local_user;
+                  const lecturerType = resolved.lecturerType || getLecturerType(resolved.major);
 
                   return (
                     <tr
@@ -353,6 +384,18 @@ export const CodManagement: React.FC<CodManagementProps> = ({
                         <div className="text-[11px] text-ink-muted font-mono">
                           {adj.lecturer_local_user}
                         </div>
+                      </td>
+
+                      <td className="py-3 px-3 text-center">
+                        <span
+                          className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border ${
+                            lecturerType === 'GC'
+                              ? 'bg-status-studying-bg text-brand-navy border-status-studying-border'
+                              : 'bg-surface-subtle text-ink-secondary border-border-hairline'
+                          }`}
+                        >
+                          {lecturerType}
+                        </span>
                       </td>
 
                       <td className="py-3 px-4 text-center font-semibold font-mono tabular-nums text-ink-primary">
@@ -493,18 +536,14 @@ export const CodManagement: React.FC<CodManagementProps> = ({
                 <label className="block font-semibold text-ink-primary">
                   Giảng viên <span className="text-brand-red">*</span>
                 </label>
-                <select
-                  disabled={!!editingAdj}
+                <LecturerSearchSelect
+                  lecturers={lecturers}
                   value={formLecturer}
-                  onChange={(e) => setFormLecturer(e.target.value)}
-                  className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface text-ink-primary font-medium focus:ring-2 focus:ring-brand-navy/25 outline-none disabled:bg-surface-subtle"
-                >
-                  {lecturers.map((l) => (
-                    <option key={l.localUser} value={l.localUser}>
-                      {l.fullName} ({l.localUser})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setFormLecturer}
+                  disabled={!!editingAdj}
+                  placeholder="Chọn giảng viên..."
+                  searchPlaceholder="Gõ tên hoặc mã giảng viên..."
+                />
                 {editingAdj && (
                   <span className="text-[10.5px] text-ink-muted italic">
                     Không thay đổi giảng viên khi đang chỉnh sửa dòng COD đã có.

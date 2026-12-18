@@ -16,7 +16,19 @@ import {
   Info,
 } from 'lucide-react';
 import { LecturerRecord, TeachingDeduction } from '../../types/lecturerReport';
-import { formatLocalDateToISO, formatDisplayDateVN } from '../../utils/lecturerReport/dateUtils';
+import {
+  formatLocalDateToISO,
+  formatDisplayDateVN,
+  computeNextMonth15thIf16th,
+} from '../../utils/lecturerReport/dateUtils';
+import {
+  buildLecturerIndex,
+  resolveLecturerRecord,
+  getLecturerType,
+  normalizeLecturerHandle,
+  LecturerType,
+} from '../../utils/lecturerReport/calculator';
+import { LecturerSearchSelect } from './LecturerSearchSelect';
 
 interface DeductManagementProps {
   deductions: TeachingDeduction[];
@@ -45,7 +57,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
   currentUserEmail,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedLecturer, setSelectedLecturer] = useState<string>('all');
+  const [lecturerTypeFilter, setLecturerTypeFilter] = useState<'all' | LecturerType>('all');
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
 
@@ -61,40 +73,44 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
   const [formHours, setFormHours] = useState<number>(1);
   const [formNote, setFormNote] = useState('');
 
-  const lecturerMap = useMemo(() => {
-    const map = new Map<string, LecturerRecord>();
-    for (const l of lecturers) {
-      map.set(l.localUser.toLowerCase().trim(), l);
-    }
-    return map;
-  }, [lecturers]);
+  const lecturerIndex = useMemo(() => buildLecturerIndex(lecturers), [lecturers]);
 
   const filteredDeductions = useMemo(() => {
-    return deductions.filter((ded) => {
-      const q = searchTerm.toLowerCase().trim();
-      const lec = lecturerMap.get(ded.lecturer_local_user.toLowerCase().trim());
-      const fullName = (ded.lecturer_full_name || lec?.fullName || '').toLowerCase();
-      const localUser = ded.lecturer_local_user.toLowerCase();
-      const className = (ded.class_name || '').toLowerCase();
-      const note = (ded.note || '').toLowerCase();
+    return deductions
+      .filter((ded) => {
+        const q = searchTerm.toLowerCase().trim();
+        const resolved = resolveLecturerRecord(
+          lecturerIndex,
+          ded.lecturer_local_user,
+          ded.lecturer_full_name
+        );
+        const fullName = (ded.lecturer_full_name || resolved.fullName || '').toLowerCase();
+        const localUser = ded.lecturer_local_user.toLowerCase();
+        const className = (ded.class_name || '').toLowerCase();
+        const note = (ded.note || '').toLowerCase();
+        const lecturerType = resolved.lecturerType;
 
-      const matchesSearch =
-        !q ||
-        fullName.includes(q) ||
-        localUser.includes(q) ||
-        className.includes(q) ||
-        note.includes(q);
+        const matchesSearch =
+          !q ||
+          fullName.includes(q) ||
+          localUser.includes(q) ||
+          className.includes(q) ||
+          note.includes(q);
 
-      const matchesLecturer =
-        selectedLecturer === 'all' ||
-        localUser === selectedLecturer.toLowerCase().trim();
+        const matchesType =
+          lecturerTypeFilter === 'all' || lecturerType === lecturerTypeFilter;
 
-      const matchesFromDate = !fromDate || ded.session_date >= fromDate;
-      const matchesToDate = !toDate || ded.session_date <= toDate;
+        const matchesFromDate = !fromDate || ded.session_date >= fromDate;
+        const matchesToDate = !toDate || ded.session_date <= toDate;
 
-      return matchesSearch && matchesLecturer && matchesFromDate && matchesToDate;
-    });
-  }, [deductions, searchTerm, selectedLecturer, fromDate, toDate, lecturerMap]);
+        return matchesSearch && matchesType && matchesFromDate && matchesToDate;
+      })
+      .sort((a, b) => {
+        const dateCmp = (b.session_date || '').localeCompare(a.session_date || '');
+        if (dateCmp !== 0) return dateCmp;
+        return (b.updated_at || '').localeCompare(a.updated_at || '');
+      });
+  }, [deductions, searchTerm, lecturerTypeFilter, fromDate, toDate, lecturerIndex]);
 
   const totalRecords = deductions.length;
   const totalDeductedHours = useMemo(() => {
@@ -154,13 +170,13 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
     setIsSubmitting(true);
     setModalError(null);
 
-    const cleanUser = formLecturer.trim().toLowerCase().split('@')[0];
-    const lec = lecturerMap.get(cleanUser);
+    const cleanUser = normalizeLecturerHandle(formLecturer);
+    const resolvedLec = resolveLecturerRecord(lecturerIndex, cleanUser);
 
     const payload: TeachingDeduction = {
       id: editingDed?.id,
       lecturer_local_user: cleanUser,
-      lecturer_full_name: editingDed?.lecturer_full_name || lec?.fullName || cleanUser,
+      lecturer_full_name: editingDed?.lecturer_full_name || resolvedLec.fullName || cleanUser,
       session_date: formDate,
       class_name: formClass.trim(),
       official_hours: formHours,
@@ -208,7 +224,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-5 no-print">
+    <div className="w-full space-y-5 no-print">
       <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-4 sm:p-5 shadow-(--shadow-card) flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <span className="p-2 rounded-[var(--radius-md)] bg-status-failed-bg text-status-failed border border-status-failed-border shrink-0 mt-0.5">
@@ -278,8 +294,8 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
       </div>
 
       <div className="bg-surface p-4 rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs items-end">
+          <div className="lg:col-span-5">
             <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Tìm kiếm (GV, lớp, ghi chú)
             </label>
@@ -295,37 +311,57 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
             </div>
           </div>
 
-          <div>
+          <div className="lg:col-span-3">
             <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
-              Lọc theo giảng viên
+              Loại GV
             </label>
-            <select
-              value={selectedLecturer}
-              onChange={(e) => setSelectedLecturer(e.target.value)}
-              className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
+            <div
+              className="inline-flex w-full items-center bg-surface-subtle p-0.5 rounded-[var(--radius-md)] border border-border-hairline"
+              role="group"
+              aria-label="Lọc loại giảng viên"
             >
-              <option value="all">Tất cả giảng viên ({lecturers.length})</option>
-              {lecturers.map((l) => (
-                <option key={l.localUser} value={l.localUser}>
-                  {l.fullName || l.localUser} ({l.localUser})
-                </option>
-              ))}
-            </select>
+              {(['all', 'GC', 'Major'] as const).map((typeKey) => {
+                const active = lecturerTypeFilter === typeKey;
+                const label =
+                  typeKey === 'all' ? 'All' : typeKey === 'GC' ? 'GC lecturers' : 'Major lecturers';
+                return (
+                  <button
+                    key={typeKey}
+                    type="button"
+                    onClick={() => setLecturerTypeFilter(typeKey)}
+                    className={`flex-1 px-2 py-1.5 text-[11px] font-semibold rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-brand-navy text-white shadow-2xs'
+                        : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Từ ngày
             </label>
             <input
               type="date"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFromDate(val);
+                const autoTo = computeNextMonth15thIf16th(val);
+                if (autoTo) {
+                  setToDate(autoTo);
+                }
+              }}
               className="w-full px-2.5 py-2 border border-border-hairline rounded-[var(--radius-md)] font-mono tabular-nums bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
             />
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
               Đến ngày
             </label>
@@ -338,7 +374,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
           </div>
         </div>
 
-        {(searchTerm || selectedLecturer !== 'all' || fromDate || toDate) && (
+        {(searchTerm || lecturerTypeFilter !== 'all' || fromDate || toDate) && (
           <div className="flex items-center justify-between pt-2.5 border-t border-border-hairline text-xs">
             <span className="text-ink-muted font-mono tabular-nums">
               Hiển thị <strong>{filteredDeductions.length}</strong> / {totalRecords}
@@ -347,7 +383,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
               type="button"
               onClick={() => {
                 setSearchTerm('');
-                setSelectedLecturer('all');
+                setLecturerTypeFilter('all');
                 setFromDate('');
                 setToDate('');
               }}
@@ -372,12 +408,12 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                 Khi người dùng ẩn một ca dạy thời khóa biểu trong bảng chi tiết giảng viên, ca đó sẽ tự động xuất hiện tại đây và bị trừ khỏi giờ chính thức.
               </p>
             </div>
-            {(searchTerm || selectedLecturer !== 'all' || fromDate || toDate) && (
+            {(searchTerm || lecturerTypeFilter !== 'all' || fromDate || toDate) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchTerm('');
-                  setSelectedLecturer('all');
+                  setLecturerTypeFilter('all');
                   setFromDate('');
                   setToDate('');
                 }}
@@ -394,6 +430,7 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                 <tr className="bg-surface-subtle text-ink-secondary border-b border-border-hairline font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-3 text-center w-12">#</th>
                   <th className="py-3 px-3">Giảng viên</th>
+                  <th className="py-3 px-3 text-center w-24">Type</th>
                   <th className="py-3 px-3 text-center">Ngày dạy</th>
                   <th className="py-3 px-3 text-center">Lớp</th>
                   <th className="py-3 px-3 text-center text-status-failed">Giờ trừ</th>
@@ -405,8 +442,18 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
               </thead>
               <tbody className="divide-y divide-border-hairline font-medium">
                 {filteredDeductions.map((ded, idx) => {
-                  const lec = lecturerMap.get(ded.lecturer_local_user.toLowerCase().trim());
-                  const displayName = ded.lecturer_full_name || lec?.fullName || ded.lecturer_local_user;
+                  const resolved = resolveLecturerRecord(
+                    lecturerIndex,
+                    ded.lecturer_local_user,
+                    ded.lecturer_full_name
+                  );
+                  const displayName =
+                    (ded.lecturer_full_name &&
+                    normalizeLecturerHandle(ded.lecturer_full_name) !==
+                      normalizeLecturerHandle(ded.lecturer_local_user)
+                      ? ded.lecturer_full_name
+                      : resolved.fullName) || ded.lecturer_local_user;
+                  const lecturerType = resolved.lecturerType || getLecturerType(resolved.major);
 
                   return (
                     <tr
@@ -422,6 +469,18 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                         <div className="text-[11px] font-mono text-ink-muted">
                           {ded.lecturer_local_user}
                         </div>
+                      </td>
+
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-[var(--radius-sm)] border ${
+                            lecturerType === 'GC'
+                              ? 'bg-status-studying-bg text-brand-navy border-status-studying-border'
+                              : 'bg-surface-subtle text-ink-secondary border-border-hairline'
+                          }`}
+                        >
+                          {lecturerType}
+                        </span>
                       </td>
 
                       <td className="py-2.5 px-3 text-center whitespace-nowrap font-semibold font-mono tabular-nums text-ink-primary">
@@ -538,18 +597,13 @@ export const DeductManagement: React.FC<DeductManagementProps> = ({
                     {editingDed.lecturer_full_name || editingDed.lecturer_local_user} ({editingDed.lecturer_local_user})
                   </div>
                 ) : (
-                  <select
+                  <LecturerSearchSelect
+                    lecturers={lecturers}
                     value={formLecturer}
-                    onChange={(e) => setFormLecturer(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 border border-border-hairline rounded-[var(--radius-md)] bg-surface focus:outline-none focus:ring-2 focus:ring-brand-red/25 text-xs"
-                  >
-                    {lecturers.map((l) => (
-                      <option key={l.localUser} value={l.localUser}>
-                        {l.fullName || l.localUser} ({l.localUser})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setFormLecturer}
+                    placeholder="Chọn giảng viên..."
+                    searchPlaceholder="Gõ tên hoặc mã giảng viên..."
+                  />
                 )}
               </div>
 

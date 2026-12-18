@@ -71,7 +71,7 @@ export const ReportManagement: React.FC<ReportManagementProps> = ({
   const totalHoursRecorded = reports.reduce((sum, r) => sum + (r.total_hours || 0), 0);
 
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-5 no-print">
+    <div className="w-full space-y-5 no-print">
       <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-4 sm:p-5 shadow-(--shadow-card) flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <span className="p-2 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red border border-rose-200 shrink-0 mt-0.5">
