@@ -196,6 +196,16 @@ const ANALYTICS_AND_RESOURCES: RepositoryItem[] = [
     href: 'https://liveswinburneeduau.sharepoint.com/sites/grp-swinburnevietnam/Swinburne%20Vietnam%20Danang/Forms/AllItems.aspx',
     icon: FolderOpen,
   },
+  {
+    id: 'svap-sharepoint',
+    category: 'Repository · SharePoint',
+    title: 'SVAP Sharepoint',
+    description:
+      'Shared SVAP SharePoint document repository across Swinburne Vietnam.',
+    buttonLabel: 'Open SharePoint',
+    href: 'https://liveswinburneeduau.sharepoint.com/sites/grp-swinburnevietnam/Shared%20Documents/Forms/AllItems.aspx',
+    icon: FolderOpen,
+  },
 ];
 
 const WEEKLY_BRIEFING = {
@@ -689,41 +699,44 @@ export const LandingView: React.FC = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {ANALYTICS_AND_RESOURCES.map((resource) => {
             const IconComponent = resource.icon;
             return (
               <article
                 key={resource.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)"
+                className="flex flex-col justify-between bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)"
               >
-                <div className="flex items-start gap-4">
-                  <div
-                    className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  >
-                    <IconComponent className="w-5 h-5" strokeWidth={2} />
-                  </div>
-                  <div>
-                    <span className="text-xs font-medium text-ink-muted">
+                <div>
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <div
+                      className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <IconComponent className="w-5 h-5" strokeWidth={2} />
+                    </div>
+
+                    <span className="text-right text-xs font-medium text-ink-secondary">
                       {resource.category}
                     </span>
-                    <h3 className="mt-0.5 text-base font-semibold text-brand-navy">
-                      {resource.title}
-                    </h3>
-                    <p className="mt-1 text-sm text-ink-secondary">
-                      {resource.description}
-                    </p>
                   </div>
+
+                  <h3 className="text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
+                    {resource.title}
+                  </h3>
+
+                  <p className="mt-2 text-sm text-ink-secondary">
+                    {resource.description}
+                  </p>
                 </div>
 
-                <div className="shrink-0">
+                <div className="mt-6 pt-2">
                   <a
                     href={resource.href}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Open ${resource.title} in a new tab`}
-                    className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                    className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
                   >
                     <span>{resource.buttonLabel}</span>
                     <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
