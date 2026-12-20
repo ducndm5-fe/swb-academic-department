@@ -6,24 +6,20 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  ClipboardPaste,
-  Clock,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   Database,
   Download,
-  Eye,
   FileText,
   ImagePlus,
   Loader2,
   Mail,
-  MapPin,
   Paperclip,
   RefreshCw,
   Save,
   Search,
   Trash2,
-  Upload,
-  User,
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../AuthGate';
@@ -49,6 +45,11 @@ import {
   parseEmlText,
 } from '../../utils/examEvidence/emlParser';
 import { Button, EmptyState, ErrorCard, ModalShell, SectionCard, StatCard } from '../ui';
+import {
+  ClassDetailPanel,
+  computeClassAttendanceStats,
+  hasAnyRollCallEvidence,
+} from './ClassDetailPanel';
 
 const ROLL_CALL_EVIDENCES_SQL = `-- Clean schema & RLS for public.roll_call_evidences
 -- Lưu bằng chứng email (.eml/.msg) và screenshot xin điểm danh hộ theo từng ngày học của mỗi lớp & kỳ.
@@ -161,7 +162,7 @@ export const RollCallAttendanceView: React.FC = () => {
   const [rawAttendanceCount, setRawAttendanceCount] = useState<number>(0);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'proxy_evidence'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'missing' | 'proxy_evidence'>('all');
   const [expandedRowKeys, setExpandedRowKeys] = useState<Set<string>>(new Set());
   const [openUploadDayKeys, setOpenUploadDayKeys] = useState<Set<string>>(new Set());
 
@@ -570,6 +571,14 @@ export const RollCallAttendanceView: React.FC = () => {
     showToast(`Đã xóa minh chứng ngày ${day.dateDisplay} (${row.className})`);
   }, [pendingDeleteTarget, showToast]);
 
+  const classStatsMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeClassAttendanceStats>>();
+    for (const r of rows) {
+      map.set(r.classTermKey, computeClassAttendanceStats(r, evidencesByKey));
+    }
+    return map;
+  }, [rows, evidencesByKey]);
+
   const classEvidenceCountMap = useMemo(() => {
     const counts = new Map<string, { savedCount: number; dirtyCount: number }>();
     for (const ev of Object.values(evidencesByKey)) {
@@ -589,6 +598,7 @@ export const RollCallAttendanceView: React.FC = () => {
       const hasEv = Boolean(evStats && (evStats.savedCount > 0 || evStats.dirtyCount > 0));
 
       if (statusFilter === 'proxy_evidence' && !hasEv) return false;
+      if (statusFilter === 'missing' && row.uncountedPastDaysCount === 0) return false;
 
       if (!q) return true;
       const dayEvTexts = row.sessionDays
@@ -617,23 +627,41 @@ export const RollCallAttendanceView: React.FC = () => {
     });
   }, [rows, evidencesByKey, classEvidenceCountMap, searchQuery, statusFilter]);
 
+  const expandAllRows = useCallback(() => {
+    setExpandedRowKeys(new Set(filteredRows.map((r) => r.classTermKey)));
+  }, [filteredRows]);
+
+  const collapseAllRows = useCallback(() => {
+    setExpandedRowKeys(new Set());
+  }, []);
+
+  const areAllFilteredExpanded =
+    filteredRows.length > 0 && filteredRows.every((r) => expandedRowKeys.has(r.classTermKey));
+  const areAnyExpanded = expandedRowKeys.size > 0;
+
   const stats = useMemo(() => {
     let totalDays = 0;
+    let totalSlots = 0;
     let totalUncountedPastDays = 0;
     let totalUncountedPastSlots = 0;
+    let classesWithMissingCount = 0;
     let daysWithEvidence = 0;
+    let proxySlots = 0;
     let totalEmails = 0;
     let totalScreenshots = 0;
 
     for (const r of rows) {
-      totalDays += r.sessionDays.length;
-      totalUncountedPastDays += r.uncountedPastDaysCount;
-      totalUncountedPastSlots += r.uncountedPastSlotsCount;
-      for (const d of r.sessionDays) {
-        const ev = evidencesByKey[d.evidenceKey];
-        if (hasAnyEvidence(ev)) daysWithEvidence++;
-        totalEmails += ev?.emlItems.length || 0;
-        totalScreenshots += ev?.screenshots.length || 0;
+      const cs = classStatsMap.get(r.classTermKey);
+      if (cs) {
+        totalDays += cs.totalDays;
+        totalSlots += cs.totalSlots;
+        totalUncountedPastDays += cs.uncountedDays;
+        totalUncountedPastSlots += cs.uncountedSlots;
+        if (cs.uncountedDays > 0) classesWithMissingCount++;
+        daysWithEvidence += cs.proxyDays;
+        proxySlots += cs.proxySlots;
+        totalEmails += cs.proxyEmails;
+        totalScreenshots += cs.proxyScreenshots;
       }
     }
 
@@ -641,18 +669,25 @@ export const RollCallAttendanceView: React.FC = () => {
       (v) => v.savedCount > 0
     ).length;
 
+    const proxySlotPct =
+      totalSlots > 0 ? Math.round((proxySlots / totalSlots) * 1000) / 10 : 0;
+
     return {
       totalClasses: rows.length,
+      classesWithMissingCount,
       totalDays,
+      totalSlots,
       totalUncountedPastDays,
       totalUncountedPastSlots,
       daysWithEvidence,
+      proxySlots,
+      proxySlotPct,
       classesWithEvidenceCount,
       dirtyCount: dirtyEntries.length,
       totalEmails,
       totalScreenshots,
     };
-  }, [rows, evidencesByKey, classEvidenceCountMap, dirtyEntries.length]);
+  }, [rows, classStatsMap, classEvidenceCountMap, dirtyEntries.length]);
 
   const handleCopySql = useCallback(async () => {
     try {
@@ -669,33 +704,33 @@ export const RollCallAttendanceView: React.FC = () => {
       {/* Header & Term Controls */}
       <SectionCard padding="md">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-brand-navy/10 text-brand-navy border border-brand-navy/20 flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-brand-navy/8 text-brand-navy border border-brand-navy/15 flex items-center justify-center shrink-0">
               <UserCheck className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-2">
                 <h1 className="text-lg font-bold text-ink-primary tracking-tight">
                   Roll Call Attendance &amp; Evidence
                 </h1>
                 {selectedTerm && (
-                  <span className="text-xs font-mono font-semibold text-brand-navy bg-brand-navy/8 border border-brand-navy/15 px-2 py-0.5 rounded-[var(--radius-sm)]">
-                    {selectedTerm.termCode}
+                  <span className="text-xs font-mono font-semibold text-brand-navy">
+                    · {selectedTerm.termCode}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Liệt kê toàn bộ ngày học theo từng môn/lớp kèm giảng viên đứng lớp — lưu trữ email
-                Outlook (.eml / .msg) hoặc screenshot xin điểm danh hộ để tra cứu lâu dài kể cả sau
-                khi đã đồng bộ điểm danh.
+              <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed max-w-3xl">
+                Theo dõi lịch học, tiến độ điểm danh theo từng lớp và lưu trữ minh chứng xin điểm
+                danh hộ (email Outlook <span className="font-mono">.eml / .msg</span> hoặc ảnh chụp
+                màn hình).
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Term Mmm-YY Filter */}
-            <div className="flex items-center gap-2 bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] px-2.5 py-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Term Selector */}
+            <div className="flex items-center gap-2 bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] px-3 py-1.5 h-9">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted whitespace-nowrap">
                 Term
               </span>
               <select
@@ -703,7 +738,7 @@ export const RollCallAttendanceView: React.FC = () => {
                 value={selectedTerm?.key || ''}
                 onChange={(e) => setSelectedTermKey(e.target.value)}
                 disabled={terms.length === 0 || isLoading}
-                className="bg-transparent text-xs font-semibold text-ink-primary focus:outline-none cursor-pointer pr-1"
+                className="bg-transparent text-xs font-bold font-mono text-ink-primary focus:outline-none cursor-pointer pr-1"
               >
                 {terms.length === 0 ? (
                   <option value="">No terms</option>
@@ -723,6 +758,7 @@ export const RollCallAttendanceView: React.FC = () => {
               onClick={() => loadTermBundle(selectedTerm)}
               disabled={isLoading || !selectedTerm}
               title="Đồng bộ lại dữ liệu từ Supabase"
+              className="whitespace-nowrap shrink-0 h-9"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Sync</span>
@@ -742,6 +778,7 @@ export const RollCallAttendanceView: React.FC = () => {
               }
               disabled={filteredRows.length === 0}
               title="Xuất danh sách tổng hợp ra CSV"
+              className="whitespace-nowrap shrink-0 h-9"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -752,6 +789,7 @@ export const RollCallAttendanceView: React.FC = () => {
               size="md"
               onClick={() => setIsSqlModalOpen(true)}
               title="Xem SQL Schema để tạo bảng roll_call_evidences trên Supabase"
+              className="whitespace-nowrap shrink-0 h-9"
             >
               <Database className="w-3.5 h-3.5" />
               <span>SQL Schema</span>
@@ -763,6 +801,7 @@ export const RollCallAttendanceView: React.FC = () => {
                 size="md"
                 loading={isSavingAll}
                 onClick={handleSaveAllDirty}
+                className="whitespace-nowrap shrink-0 h-9"
               >
                 {isSavingAll ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -775,39 +814,73 @@ export const RollCallAttendanceView: React.FC = () => {
           </div>
         </div>
 
-        {/* Search & Filter Toolbar */}
-        <div className="mt-4 pt-3.5 border-t border-border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
+        {/* Search, Filter & Expand/Collapse Toolbar */}
+        <div className="mt-4 pt-3.5 border-t border-border-hairline flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-lg">
             <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm mã môn, tên môn, lớp, giảng viên, ngày học, tiêu đề email..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] text-ink-primary placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand-navy/25 focus:border-brand-navy"
+              className="w-full pl-8 pr-3 py-2 text-xs bg-surface-subtle/70 border border-border-hairline rounded-[var(--radius-md)] text-ink-primary placeholder:text-ink-muted focus:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-navy/20 focus:border-brand-navy transition-colors"
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-surface-subtle p-1 rounded-[var(--radius-md)] border border-border-hairline self-start sm:self-auto">
-            {(
-              [
-                { id: 'all', label: `Tất cả (${stats.totalClasses})` },
-                { id: 'proxy_evidence', label: `Điểm danh hộ (${stats.classesWithEvidenceCount})` },
-              ] as const
-            ).map((opt) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Status Filter Segmented Control */}
+            <div
+              className="inline-flex items-center gap-0.5 bg-surface-subtle p-1 rounded-[var(--radius-md)] border border-border-hairline"
+              role="group"
+              aria-label="Lọc trạng thái lớp học"
+            >
+              {(
+                [
+                  { id: 'all', label: `Tất cả (${stats.totalClasses})` },
+                  { id: 'missing', label: `Chưa ĐD (${stats.classesWithMissingCount})` },
+                  { id: 'proxy_evidence', label: `ĐD hộ (${stats.classesWithEvidenceCount})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.id)}
+                  className={`px-3 py-1 text-[11px] font-semibold rounded-[var(--radius-sm)] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 ${
+                    statusFilter === opt.id
+                      ? 'bg-surface text-ink-primary shadow-(--shadow-card)'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="h-5 w-px bg-border-hairline hidden sm:block" aria-hidden="true" />
+
+            {/* Expand All / Collapse All Buttons */}
+            <div className="inline-flex items-center gap-1.5">
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => setStatusFilter(opt.id)}
-                className={`px-3 py-1 text-[11px] font-semibold rounded-[var(--radius-sm)] transition-colors cursor-pointer ${
-                  statusFilter === opt.id
-                    ? 'bg-surface text-ink-primary shadow-(--shadow-card)'
-                    : 'text-ink-secondary hover:text-ink-primary'
-                }`}
+                onClick={expandAllRows}
+                disabled={filteredRows.length === 0 || areAllFilteredExpanded || isLoading}
+                title="Mở rộng toàn bộ danh sách lớp đang hiển thị"
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-surface text-[11px] font-semibold text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle disabled:opacity-45 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35"
               >
-                {opt.label}
+                <ChevronsUpDown className="w-3.5 h-3.5 shrink-0" />
+                <span>Expand all</span>
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={collapseAllRows}
+                disabled={!areAnyExpanded || isLoading}
+                title="Thu gọn toàn bộ danh sách lớp"
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-surface text-[11px] font-semibold text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle disabled:opacity-45 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35"
+              >
+                <ChevronsDownUp className="w-3.5 h-3.5 shrink-0" />
+                <span>Collapse all</span>
+              </button>
+            </div>
           </div>
         </div>
       </SectionCard>
@@ -865,12 +938,12 @@ export const RollCallAttendanceView: React.FC = () => {
           icon={<FileText className="w-4 h-4" />}
         />
         <StatCard
-          label="Total Study Days"
+          label="Study Days & Slots"
           value={stats.totalDays}
           sublabel={
             stats.totalUncountedPastDays > 0
-              ? `${stats.totalUncountedPastDays} ngày (${stats.totalUncountedPastSlots} slots) chưa điểm danh`
-              : 'Đã điểm danh đủ đến nay'
+              ? `${stats.totalSlots} slots · ${stats.totalUncountedPastDays} ngày thiếu`
+              : `${stats.totalSlots} slots · Đủ đến nay`
           }
           accent={stats.totalUncountedPastDays > 0 ? 'warning' : 'neutral'}
           icon={<Calendar className="w-4 h-4" />}
@@ -878,7 +951,7 @@ export const RollCallAttendanceView: React.FC = () => {
         <StatCard
           label="Điểm danh hộ"
           value={stats.daysWithEvidence}
-          sublabel={`${stats.totalEmails} mail · ${stats.totalScreenshots} ảnh`}
+          sublabel={`${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.totalEmails} mail · ${stats.totalScreenshots} ảnh`}
           accent="completed"
           icon={<CheckCircle2 className="w-4 h-4" />}
         />
@@ -915,40 +988,63 @@ export const RollCallAttendanceView: React.FC = () => {
           description={
             statusFilter === 'proxy_evidence'
               ? 'Chưa có lớp nào được đính kèm minh chứng điểm danh hộ trong kỳ này.'
+              : statusFilter === 'missing'
+              ? 'Tất cả các lớp trong kỳ đã được điểm danh đầy đủ đến hiện tại.'
               : 'Thử thay đổi từ khóa tìm kiếm.'
+          }
+          action={
+            (searchQuery || statusFilter !== 'all') && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('all');
+                }}
+              >
+                Hiển thị tất cả lớp
+              </Button>
+            )
           }
         />
       ) : (
         <SectionCard padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[820px]">
+            <table className="w-full text-left border-collapse min-w-[920px]">
               <thead>
                 <tr className="border-b border-border-hairline bg-surface-subtle/80 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  <th className="py-3 px-3 w-20 text-center">No.</th>
-                  <th className="py-3 px-3.5 w-[150px]">Subject code</th>
-                  <th className="py-3 px-3.5 min-w-[260px]">Subject name</th>
-                  <th className="py-3 px-3.5 w-[270px]">Class name</th>
-                  <th className="py-3 px-3.5 w-[200px] text-right">Actions</th>
+                  <th className="py-3 px-3.5 w-20 text-center">No.</th>
+                  <th className="py-3 px-3.5 w-[135px]">Subject code</th>
+                  <th className="py-3 px-3.5 min-w-[230px]">Subject &amp; Lecturers</th>
+                  <th className="py-3 px-3.5 w-[140px]">Class</th>
+                  <th className="py-3 px-3.5 w-[235px]">Tiến độ điểm danh</th>
+                  <th className="py-3 px-3.5 w-[155px] text-right">Điểm danh hộ</th>
+                  <th className="py-3 px-3.5 w-[150px] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-hairline text-xs">
                 {filteredRows.map((row, index) => {
                   const isExpanded = expandedRowKeys.has(row.classTermKey);
                   const evStats = classEvidenceCountMap.get(row.classTermKey);
+                  const cs =
+                    classStatsMap.get(row.classTermKey) ||
+                    computeClassAttendanceStats(row, evidencesByKey);
 
                   return (
                     <React.Fragment key={row.classTermKey}>
                       <tr
                         onClick={() => toggleExpandRow(row.classTermKey)}
-                        className={`align-top transition-colors cursor-pointer ${
-                          evStats?.dirtyCount
-                            ? 'bg-amber-50/35 hover:bg-amber-50/60'
-                            : 'hover:bg-surface-subtle/50'
+                        className={`align-middle transition-colors cursor-pointer ${
+                          isExpanded
+                            ? 'bg-brand-navy/[0.03]'
+                            : evStats?.dirtyCount
+                            ? 'bg-amber-50/40 hover:bg-amber-50/65'
+                            : 'hover:bg-surface-subtle/55'
                         }`}
                       >
                         {/* Expand Arrow + No. */}
-                        <td className="py-3.5 px-3 text-center">
-                          <div className="inline-flex items-center gap-1">
+                        <td className="py-3.5 px-3.5 text-center">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -958,10 +1054,10 @@ export const RollCallAttendanceView: React.FC = () => {
                               aria-expanded={isExpanded}
                               title={
                                 isExpanded
-                                  ? 'Thu gọn danh sách buổi học'
-                                  : `Xem ${row.sessionDays.length} buổi học`
+                                  ? 'Thu gọn chi tiết lớp học'
+                                  : `Xem thống kê & ${row.sessionDays.length} ngày học`
                               }
-                              className="p-1 rounded-[var(--radius-sm)] text-ink-secondary hover:text-ink-primary hover:bg-surface-subtle transition-colors cursor-pointer"
+                              className="p-1 rounded-[var(--radius-sm)] text-ink-secondary hover:text-ink-primary hover:bg-surface transition-colors cursor-pointer"
                             >
                               {isExpanded ? (
                                 <ChevronDown className="w-4 h-4 text-brand-navy" />
@@ -977,56 +1073,110 @@ export const RollCallAttendanceView: React.FC = () => {
 
                         {/* Subject code */}
                         <td className="py-3.5 px-3.5">
-                          <div className="font-mono font-bold text-brand-navy text-[12px]">
+                          <div className="font-mono font-bold text-brand-navy text-[12.5px]">
                             {row.subjectCode}
                           </div>
                           {row.half && row.half !== 'Không chia Half' && (
-                            <div className="text-[10px] text-ink-muted mt-0.5">{row.half}</div>
+                            <div className="text-[10.5px] text-ink-muted mt-0.5">{row.half}</div>
                           )}
                         </td>
 
-                        {/* Subject name */}
+                        {/* Subject name & Lecturers */}
                         <td className="py-3.5 px-3.5">
-                          <div className="font-medium text-ink-primary leading-snug">
+                          <div className="font-semibold text-ink-primary leading-snug">
                             {row.subjectName}
                           </div>
                           {row.courseLecturers.length > 0 && (
-                            <div className="text-[11px] text-ink-muted mt-1">
+                            <div
+                              className="text-[11px] text-ink-muted mt-0.5 truncate max-w-[320px]"
+                              title={row.courseLecturers.join(', ')}
+                            >
                               GV: {row.courseLecturers.join(', ')}
                             </div>
                           )}
                         </td>
 
-                        {/* Class name + Summary */}
+                        {/* Class name */}
                         <td className="py-3.5 px-3.5">
                           <div className="font-mono font-bold text-ink-primary">
                             {row.className}
                           </div>
-                          <div className="mt-1 text-[11px] leading-snug space-y-0.5">
-                            {row.uncountedPastDaysCount > 0 ? (
-                              <div className="font-semibold text-status-warning">
-                                Có {row.uncountedPastDaysCount} ngày ({row.uncountedPastSlotsCount}{' '}
-                                {row.uncountedPastSlotsCount > 1 ? 'slots' : 'slot'}) chưa điểm danh
-                              </div>
-                            ) : (
-                              <div className="font-medium text-status-completed">
-                                {row.sessionDays.length} ngày học · Đã điểm danh đủ
-                              </div>
-                            )}
-                            <div className="text-[10px] text-ink-muted font-mono tabular-nums">
-                              {row.countedSessions}/{row.totalSchedSessions} buổi đã điểm danh
-                            </div>
-                            {evStats && evStats.savedCount > 0 && (
-                              <div className="text-[10px] text-status-completed font-semibold">
-                                Đã lưu {evStats.savedCount} minh chứng điểm danh hộ
-                              </div>
-                            )}
-                            {evStats && evStats.dirtyCount > 0 && (
-                              <div className="text-[10px] text-amber-700 font-semibold">
-                                {evStats.dirtyCount} thay đổi chưa lưu DB
-                              </div>
-                            )}
+                          <div className="text-[11px] text-ink-muted font-mono tabular-nums mt-0.5">
+                            {cs.totalDays} ngày · {cs.totalSlots} slots
                           </div>
+                        </td>
+
+                        {/* Attendance Progress */}
+                        <td className="py-3.5 px-3.5">
+                          <div className="space-y-1.5 max-w-[220px]">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span
+                                className={`font-semibold ${
+                                  cs.uncountedDays > 0
+                                    ? 'text-status-warning'
+                                    : 'text-status-completed'
+                                }`}
+                              >
+                                {cs.uncountedDays > 0
+                                  ? `Thiếu ${cs.uncountedDays} ngày (${cs.uncountedSlots} slots)`
+                                  : 'Đủ đến hiện tại'}
+                              </span>
+                              <span className="font-mono tabular-nums text-ink-secondary font-semibold">
+                                {Number.isInteger(cs.takenSlotPct)
+                                  ? `${cs.takenSlotPct}%`
+                                  : `${cs.takenSlotPct.toFixed(1)}%`}
+                              </span>
+                            </div>
+
+                            <div className="w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden flex">
+                              {cs.takenSlotPct > 0 && (
+                                <div
+                                  style={{ width: `${cs.takenSlotPct}%` }}
+                                  className="h-full bg-emerald-600"
+                                />
+                              )}
+                              {cs.uncountedSlotPct > 0 && (
+                                <div
+                                  style={{ width: `${cs.uncountedSlotPct}%` }}
+                                  className="h-full bg-amber-500"
+                                />
+                              )}
+                              {cs.futureSlotPct > 0 && (
+                                <div
+                                  style={{ width: `${cs.futureSlotPct}%` }}
+                                  className="h-full bg-sky-300"
+                                />
+                              )}
+                            </div>
+
+                            <div className="text-[10.5px] text-ink-muted font-mono tabular-nums">
+                              {cs.takenSlots}/{cs.totalSlots} slots đã điểm danh
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Proxy Roll Call Summary */}
+                        <td className="py-3.5 px-3.5 text-right">
+                          {cs.proxyDays > 0 ? (
+                            <div className="space-y-0.5">
+                              <div className="font-mono tabular-nums font-bold text-status-completed text-[12px]">
+                                {cs.proxyDays} ngày ·{' '}
+                                {Number.isInteger(cs.proxySlotPct)
+                                  ? `${cs.proxySlotPct}%`
+                                  : `${cs.proxySlotPct.toFixed(1)}%`}
+                              </div>
+                              <div className="text-[10.5px] text-ink-muted font-mono tabular-nums">
+                                {cs.proxySlots} slots ({cs.proxyEmails}m · {cs.proxyScreenshots}a)
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-ink-muted font-mono">—</span>
+                          )}
+                          {evStats && evStats.dirtyCount > 0 && (
+                            <div className="text-[10px] text-status-warning font-semibold mt-0.5">
+                              {evStats.dirtyCount} chưa lưu DB
+                            </div>
+                          )}
                         </td>
 
                         {/* Actions */}
@@ -1038,6 +1188,7 @@ export const RollCallAttendanceView: React.FC = () => {
                               e.stopPropagation();
                               toggleExpandRow(row.classTermKey);
                             }}
+                            className="whitespace-nowrap shrink-0"
                           >
                             {isExpanded ? (
                               <>
@@ -1047,544 +1198,47 @@ export const RollCallAttendanceView: React.FC = () => {
                             ) : (
                               <>
                                 <ChevronRight className="w-3.5 h-3.5" />
-                                <span>Xem ({row.sessionDays.length} ngày)</span>
+                                <span>Chi tiết ({cs.totalDays})</span>
                               </>
                             )}
                           </Button>
                         </td>
                       </tr>
 
-                      {/* Expanded Sub-table: Danh sách buổi học */}
+                      {/* Expanded Split View: Stats (left) + Session Days List (right) */}
                       {isExpanded && (
-                        <tr className="bg-surface-subtle/65">
-                          <td colSpan={5} className="px-6 py-4 border-t border-border-hairline">
-                            <div className="space-y-2.5">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="font-semibold text-ink-primary flex items-center gap-2">
-                                  <Calendar className="w-3.5 h-3.5 text-brand-red" />
-                                  <span>
-                                    Danh sách buổi học — {row.subjectCode} ({row.subjectName}) ·{' '}
-                                    {row.className}
-                                  </span>
-                                </div>
-                                <span className="text-[11px] text-ink-muted font-mono tabular-nums">
-                                  Tổng {row.sessionDays.length} ngày học ({row.countedSessions}/
-                                  {row.totalSchedSessions} buổi đã điểm danh
-                                  {row.uncountedPastDaysCount > 0
-                                    ? ` · ${row.uncountedPastDaysCount} ngày (${row.uncountedPastSlotsCount} slots) chưa điểm danh`
-                                    : ''}
-                                  )
-                                </span>
-                              </div>
-
-                              {row.sessionDays.length === 0 ? (
-                                <div className="bg-surface rounded-[var(--radius-md)] border border-border-hairline px-4 py-3 text-xs text-ink-muted">
-                                  Chưa có lịch buổi học nào trong bảng sched_list / attendance cho
-                                  lớp này.
-                                </div>
-                              ) : (
-                                <div className="bg-surface rounded-[var(--radius-md)] border border-border-hairline overflow-x-auto">
-                                  <table className="w-full text-[11px] text-left border-collapse">
-                                    <thead className="bg-surface-subtle/80 border-b border-border-hairline text-ink-secondary font-semibold">
-                                      <tr>
-                                        <th className="py-2.5 px-3 w-12 text-center">STT</th>
-                                        <th className="py-2.5 px-3 whitespace-nowrap">Ngày học</th>
-                                        <th className="py-2.5 px-3 whitespace-nowrap">Slot</th>
-                                        <th className="py-2.5 px-3 whitespace-nowrap">Phòng</th>
-                                        <th className="py-2.5 px-3 min-w-[170px]">
-                                          Giảng viên đứng lớp
-                                        </th>
-                                        <th className="py-2.5 px-3 min-w-[190px]">
-                                          Nội dung buổi học
-                                        </th>
-                                        <th className="py-2.5 px-3 whitespace-nowrap">
-                                          Trạng thái điểm danh
-                                        </th>
-                                        <th className="py-2.5 px-3 w-[170px] text-right whitespace-nowrap">
-                                          Điểm danh hộ
-                                        </th>
-                                      </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-border-hairline/70">
-                                      {row.sessionDays.map((day, dIdx) => {
-                                        const ev =
-                                          evidencesByKey[day.evidenceKey] ||
-                                          buildEmptyEvidenceRecord(row, day);
-                                        const isDirty = Boolean(ev.isDirty);
-                                        const hasEv = hasAnyEvidence(ev);
-                                        const isUploadOpen =
-                                          openUploadDayKeys.has(day.evidenceKey) || isDirty;
-                                        const isSaving = savingKeys.has(day.evidenceKey);
-                                        const isDragOver = dragOverKey === day.evidenceKey;
-                                        const totalAttachments =
-                                          ev.emlItems.length + ev.screenshots.length;
-                                        const dayErr = dayErrors[day.evidenceKey];
-                                        const dayNotice = dayNotices[day.evidenceKey];
-
-                                        const statusClass =
-                                          day.attendanceState === 'taken'
-                                            ? 'text-status-completed font-semibold'
-                                            : day.attendanceState === 'uncounted'
-                                            ? 'text-amber-700 font-semibold'
-                                            : day.attendanceState === 'future'
-                                            ? 'text-sky-700 font-medium'
-                                            : 'text-ink-muted font-medium';
-
-                                        return (
-                                          <React.Fragment key={day.evidenceKey}>
-                                            <tr
-                                              className={`align-top transition-colors ${
-                                                isUploadOpen
-                                                  ? 'bg-brand-navy/3'
-                                                  : hasEv
-                                                  ? 'bg-emerald-50/25 hover:bg-emerald-50/45'
-                                                  : 'hover:bg-surface-subtle/40'
-                                              }`}
-                                            >
-                                              <td className="py-2.5 px-3 text-center font-mono tabular-nums text-ink-muted">
-                                                {dIdx + 1}
-                                              </td>
-                                              <td className="py-2.5 px-3 font-mono tabular-nums font-semibold text-ink-primary whitespace-nowrap">
-                                                {day.dayOfWeek ? `${day.dayOfWeek}, ` : ''}
-                                                {day.dateDisplay}
-                                              </td>
-                                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                                <span className="inline-flex items-center gap-1 font-mono font-semibold text-ink-primary">
-                                                  <Clock className="w-3 h-3 text-ink-muted shrink-0" />
-                                                  <span>{day.slotLabel}</span>
-                                                </span>
-                                              </td>
-                                              <td className="py-2.5 px-3 font-mono text-ink-secondary whitespace-nowrap">
-                                                {day.roomDisplay ? (
-                                                  <span className="inline-flex items-center gap-1">
-                                                    <MapPin className="w-3 h-3 text-ink-muted shrink-0" />
-                                                    <span>{day.roomDisplay}</span>
-                                                  </span>
-                                                ) : (
-                                                  '—'
-                                                )}
-                                              </td>
-                                              <td className="py-2.5 px-3 text-ink-primary font-medium">
-                                                <span className="inline-flex items-center gap-1">
-                                                  <User className="w-3 h-3 text-brand-navy shrink-0" />
-                                                  <span>{day.lecturerDisplay}</span>
-                                                </span>
-                                              </td>
-                                              <td className="py-2.5 px-3 text-ink-secondary">
-                                                <div>{day.sessionTitleDisplay}</div>
-                                                {day.sessionTitles.length > 1 && (
-                                                  <div
-                                                    className="text-[10px] text-ink-muted mt-0.5"
-                                                    title={day.sessionTitles.join(' | ')}
-                                                  >
-                                                    +{day.sessionTitles.length - 1} buổi cùng ngày
-                                                  </div>
-                                                )}
-                                              </td>
-                                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                                <span className={statusClass}>
-                                                  {day.attendanceStatusLabel}
-                                                </span>
-                                                {day.attendanceNote && (
-                                                  <div className="text-[10px] text-ink-muted mt-0.5">
-                                                    {day.attendanceNote}
-                                                  </div>
-                                                )}
-                                              </td>
-                                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                                <Button
-                                                  variant={isUploadOpen ? 'navy' : 'outline'}
-                                                  size="sm"
-                                                  onClick={() =>
-                                                    toggleDayUploadPanel(day.evidenceKey)
-                                                  }
-                                                  className={
-                                                    hasEv && !isUploadOpen
-                                                      ? 'border-status-completed-border text-status-completed bg-status-completed-bg/60'
-                                                      : ''
-                                                  }
-                                                >
-                                                  <Mail className="w-3 h-3" />
-                                                  <span>
-                                                    {totalAttachments > 0
-                                                      ? `Điểm danh hộ (${totalAttachments})`
-                                                      : hasEv
-                                                      ? 'Điểm danh hộ (Note)'
-                                                      : 'Điểm danh hộ'}
-                                                  </span>
-                                                  {isUploadOpen ? (
-                                                    <ChevronDown className="w-3 h-3" />
-                                                  ) : (
-                                                    <ChevronRight className="w-3 h-3" />
-                                                  )}
-                                                </Button>
-                                              </td>
-                                            </tr>
-
-                                            {/* Inline Upload Space per Day */}
-                                            {isUploadOpen && (
-                                              <tr className="bg-surface-subtle/35">
-                                                <td
-                                                  colSpan={8}
-                                                  className="px-4 py-3 border-t border-dashed border-border-hairline"
-                                                >
-                                                  <div
-                                                    onDragOver={(e) => {
-                                                      e.preventDefault();
-                                                      if (dragOverKey !== day.evidenceKey) {
-                                                        setDragOverKey(day.evidenceKey);
-                                                      }
-                                                    }}
-                                                    onDragLeave={() => {
-                                                      if (dragOverKey === day.evidenceKey) {
-                                                        setDragOverKey(null);
-                                                      }
-                                                    }}
-                                                    onDrop={(e) => {
-                                                      e.preventDefault();
-                                                      setDragOverKey(null);
-                                                      if (e.dataTransfer.files?.length) {
-                                                        handleFilesAddedToDay(
-                                                          row,
-                                                          day,
-                                                          e.dataTransfer.files
-                                                        );
-                                                      }
-                                                    }}
-                                                    className={`rounded-[var(--radius-md)] border p-3 transition-colors space-y-2.5 bg-surface ${
-                                                      isDragOver
-                                                        ? 'border-brand-navy bg-brand-navy/5'
-                                                        : 'border-border-hairline'
-                                                    }`}
-                                                  >
-                                                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
-                                                      <div className="flex-1 space-y-2">
-                                                        {/* Controls Row */}
-                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                          <input
-                                                            ref={(el) => {
-                                                              emlInputRefs.current[
-                                                                day.evidenceKey
-                                                              ] = el;
-                                                            }}
-                                                            type="file"
-                                                            accept=".eml,.msg,message/rfc822"
-                                                            multiple
-                                                            className="hidden"
-                                                            onChange={(e) => {
-                                                              if (e.target.files?.length) {
-                                                                handleFilesAddedToDay(
-                                                                  row,
-                                                                  day,
-                                                                  e.target.files
-                                                                );
-                                                                e.target.value = '';
-                                                              }
-                                                            }}
-                                                          />
-                                                          <input
-                                                            ref={(el) => {
-                                                              imgInputRefs.current[
-                                                                day.evidenceKey
-                                                              ] = el;
-                                                            }}
-                                                            type="file"
-                                                            accept="image/*"
-                                                            multiple
-                                                            className="hidden"
-                                                            onChange={(e) => {
-                                                              if (e.target.files?.length) {
-                                                                handleFilesAddedToDay(
-                                                                  row,
-                                                                  day,
-                                                                  e.target.files
-                                                                );
-                                                                e.target.value = '';
-                                                              }
-                                                            }}
-                                                          />
-
-                                                          <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                              emlInputRefs.current[
-                                                                day.evidenceKey
-                                                              ]?.click()
-                                                            }
-                                                            title="Tải file Outlook .eml hoặc .msg từ máy"
-                                                          >
-                                                            <Upload className="w-3 h-3 text-brand-navy" />
-                                                            <span>Upload .eml/.msg</span>
-                                                          </Button>
-
-                                                          <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() => {
-                                                              setPasteModalTarget({ row, day });
-                                                              setPasteRawText('');
-                                                              setPasteFileName(
-                                                                `${row.subjectCode}_${row.className}_${day.date}.eml`
-                                                              );
-                                                            }}
-                                                            title="Dán nội dung nguồn email .eml"
-                                                          >
-                                                            <Mail className="w-3 h-3 text-ink-secondary" />
-                                                            <span>Paste .eml</span>
-                                                          </Button>
-
-                                                          <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                              imgInputRefs.current[
-                                                                day.evidenceKey
-                                                              ]?.click()
-                                                            }
-                                                            title="Chọn ảnh chụp màn hình từ máy"
-                                                          >
-                                                            <ImagePlus className="w-3 h-3 text-emerald-700" />
-                                                            <span>Upload Ảnh</span>
-                                                          </Button>
-
-                                                          <div
-                                                            tabIndex={0}
-                                                            role="textbox"
-                                                            aria-label={`Dán screenshot hoặc email cho ngày ${day.dateDisplay}`}
-                                                            onPaste={(e) =>
-                                                              handlePasteIntoDay(row, day, e)
-                                                            }
-                                                            className="flex-1 min-w-[210px] px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-dashed border-slate-300 bg-surface-subtle/50 text-[11px] text-ink-muted hover:border-brand-navy/60 focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/20 focus:outline-none flex items-center gap-1.5 cursor-text select-none"
-                                                            title="Click vào ô này rồi bấm Ctrl+V (hoặc Cmd+V) để dán ảnh screenshot / nội dung .eml / file từ clipboard"
-                                                          >
-                                                            <ClipboardPaste className="w-3.5 h-3.5 shrink-0 text-brand-navy" />
-                                                            <span className="truncate">
-                                                              Click &amp; Ctrl+V (ảnh / .eml)
-                                                            </span>
-                                                          </div>
-                                                        </div>
-
-                                                        {/* Attached Outlook Mail Items */}
-                                                        {ev.emlItems.length > 0 && (
-                                                          <div className="space-y-1.5">
-                                                            {ev.emlItems.map((mail) => (
-                                                              <div
-                                                                key={mail.id}
-                                                                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-sm)] bg-surface-subtle/60 border border-border-hairline"
-                                                              >
-                                                                <button
-                                                                  type="button"
-                                                                  onClick={() =>
-                                                                    setPreviewEmail(mail)
-                                                                  }
-                                                                  className="flex items-center gap-2 min-w-0 text-left flex-1 cursor-pointer group"
-                                                                  title="Xem nội dung email"
-                                                                >
-                                                                  <Mail className="w-4 h-4 text-slate-500 shrink-0 group-hover:text-brand-navy" />
-                                                                  <div className="min-w-0 flex-1">
-                                                                    <div className="font-medium text-ink-primary truncate group-hover:text-brand-navy">
-                                                                      {mail.subject ||
-                                                                        mail.fileName}
-                                                                    </div>
-                                                                    <div className="text-[10px] text-ink-muted truncate">
-                                                                      {mail.fileType === 'msg'
-                                                                        ? 'Outlook Item (.msg)'
-                                                                        : 'Outlook Email (.eml)'}
-                                                                      {mail.from
-                                                                        ? ` · ${mail.from}`
-                                                                        : ''}
-                                                                      {mail.date
-                                                                        ? ` · ${mail.date}`
-                                                                        : ''}
-                                                                    </div>
-                                                                  </div>
-                                                                </button>
-
-                                                                <div className="flex items-center gap-1 shrink-0">
-                                                                  <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                      setPreviewEmail(mail)
-                                                                    }
-                                                                    className="p-1 rounded hover:bg-surface text-ink-muted hover:text-ink-primary cursor-pointer"
-                                                                    title="Xem trước nội dung"
-                                                                  >
-                                                                    <Eye className="w-3.5 h-3.5" />
-                                                                  </button>
-                                                                  <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                      downloadEmailEvidenceItem(mail)
-                                                                    }
-                                                                    className="p-1 rounded hover:bg-surface text-ink-muted hover:text-brand-navy cursor-pointer"
-                                                                    title="Tải file email về máy"
-                                                                  >
-                                                                    <Download className="w-3.5 h-3.5" />
-                                                                  </button>
-                                                                  <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                      updateDayEvidence(
-                                                                        row,
-                                                                        day,
-                                                                        (curr) => ({
-                                                                          ...curr,
-                                                                          emlItems:
-                                                                            curr.emlItems.filter(
-                                                                              (x) =>
-                                                                                x.id !== mail.id
-                                                                            ),
-                                                                        })
-                                                                      )
-                                                                    }
-                                                                    className="p-1 rounded hover:bg-rose-50 text-ink-muted hover:text-status-failed cursor-pointer"
-                                                                    title="Gỡ email này"
-                                                                  >
-                                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                                  </button>
-                                                                </div>
-                                                              </div>
-                                                            ))}
-                                                          </div>
-                                                        )}
-
-                                                        {/* Attached Screenshots */}
-                                                        {ev.screenshots.length > 0 && (
-                                                          <div className="flex flex-wrap gap-2">
-                                                            {ev.screenshots.map((shot) => (
-                                                              <div
-                                                                key={shot.id}
-                                                                className="relative group rounded-[var(--radius-sm)] border border-border-hairline bg-surface overflow-hidden"
-                                                              >
-                                                                <button
-                                                                  type="button"
-                                                                  onClick={() =>
-                                                                    setPreviewScreenshot(shot)
-                                                                  }
-                                                                  className="block cursor-pointer"
-                                                                  title={`Xem ảnh ${shot.fileName}`}
-                                                                >
-                                                                  <img
-                                                                    src={shot.dataUrl}
-                                                                    alt={shot.fileName}
-                                                                    className="h-14 w-22 object-cover block"
-                                                                  />
-                                                                </button>
-                                                                <button
-                                                                  type="button"
-                                                                  onClick={() =>
-                                                                    updateDayEvidence(
-                                                                      row,
-                                                                      day,
-                                                                      (curr) => ({
-                                                                        ...curr,
-                                                                        screenshots:
-                                                                          curr.screenshots.filter(
-                                                                            (x) => x.id !== shot.id
-                                                                          ),
-                                                                      })
-                                                                    )
-                                                                  }
-                                                                  className="absolute top-1 right-1 p-0.5 rounded bg-slate-900/70 text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                                                                  title="Xóa ảnh này"
-                                                                >
-                                                                  <Trash2 className="w-3 h-3" />
-                                                                </button>
-                                                              </div>
-                                                            ))}
-                                                          </div>
-                                                        )}
-
-                                                        {/* Notes input */}
-                                                        <input
-                                                          type="text"
-                                                          value={ev.notes || ''}
-                                                          onChange={(e) => {
-                                                            const val = e.target.value;
-                                                            updateDayEvidence(row, day, (curr) => ({
-                                                              ...curr,
-                                                              notes: val,
-                                                            }));
-                                                          }}
-                                                          placeholder="Ghi chú ngày xin điểm danh hộ / lý do (tuỳ chọn)..."
-                                                          className="w-full px-2.5 py-1.5 text-[11px] bg-surface border border-border-hairline rounded-[var(--radius-sm)] text-ink-primary placeholder:text-ink-muted focus:outline-none focus:ring-1 focus:ring-brand-navy/35"
-                                                        />
-
-                                                        {dayNotice && (
-                                                          <div className="text-[11px] text-brand-navy font-medium">
-                                                            {dayNotice}
-                                                          </div>
-                                                        )}
-                                                        {dayErr && (
-                                                          <div className="text-[11px] text-status-failed font-medium">
-                                                            {dayErr}
-                                                          </div>
-                                                        )}
-                                                      </div>
-
-                                                      {/* Save / Clear controls for this day */}
-                                                      <div className="flex lg:flex-col items-center lg:items-end justify-end gap-1.5 shrink-0 lg:w-[125px]">
-                                                        <Button
-                                                          variant={isDirty ? 'primary' : 'outline'}
-                                                          size="sm"
-                                                          loading={isSaving}
-                                                          onClick={() => handleSaveDay(row, day)}
-                                                          className="lg:w-full justify-center"
-                                                        >
-                                                          {isSaving ? (
-                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                          ) : (
-                                                            <Save className="w-3.5 h-3.5" />
-                                                          )}
-                                                          <span>{isDirty ? 'Save*' : 'Save'}</span>
-                                                        </Button>
-
-                                                        {hasEv && (
-                                                          <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() =>
-                                                              setPendingDeleteTarget({ row, day })
-                                                            }
-                                                            className="lg:w-full justify-center text-ink-muted hover:text-status-failed"
-                                                            title="Xóa toàn bộ minh chứng của ngày này"
-                                                          >
-                                                            <Trash2 className="w-3.5 h-3.5" />
-                                                            <span>Clear</span>
-                                                          </Button>
-                                                        )}
-
-                                                        <div className="text-[10px] text-ink-muted text-right leading-tight tabular-nums">
-                                                          {isDirty ? (
-                                                            <span className="text-amber-700 font-semibold">
-                                                              Chưa lưu DB
-                                                            </span>
-                                                          ) : ev.updatedAt ? (
-                                                            <span className="text-status-completed font-medium">
-                                                              Đã lưu ·{' '}
-                                                              {new Date(
-                                                                ev.updatedAt
-                                                              ).toLocaleDateString('vi-VN')}
-                                                            </span>
-                                                          ) : (
-                                                            <span>Chưa có dữ liệu</span>
-                                                          )}
-                                                        </div>
-                                                      </div>
-                                                    </div>
-                                                  </div>
-                                                </td>
-                                              </tr>
-                                            )}
-                                          </React.Fragment>
-                                        );
-                                      })}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              )}
-                            </div>
+                        <tr>
+                          <td colSpan={7} className="p-0">
+                            <ClassDetailPanel
+                              row={row}
+                              evidencesByKey={evidencesByKey}
+                              openUploadDayKeys={openUploadDayKeys}
+                              savingKeys={savingKeys}
+                              dragOverKey={dragOverKey}
+                              dayErrors={dayErrors}
+                              dayNotices={dayNotices}
+                              emlInputRefs={emlInputRefs}
+                              imgInputRefs={imgInputRefs}
+                              buildEmptyEvidenceRecord={buildEmptyEvidenceRecord}
+                              onToggleDayUploadPanel={toggleDayUploadPanel}
+                              onSetDragOverKey={setDragOverKey}
+                              onFilesAddedToDay={handleFilesAddedToDay}
+                              onPasteIntoDay={handlePasteIntoDay}
+                              onUpdateDayEvidence={updateDayEvidence}
+                              onOpenPasteModal={(targetRow, targetDay) => {
+                                setPasteModalTarget({ row: targetRow, day: targetDay });
+                                setPasteRawText('');
+                                setPasteFileName(
+                                  `${targetRow.subjectCode}_${targetRow.className}_${targetDay.date}.eml`
+                                );
+                              }}
+                              onSaveDay={handleSaveDay}
+                              onRequestDeleteDay={(targetRow, targetDay) =>
+                                setPendingDeleteTarget({ row: targetRow, day: targetDay })
+                              }
+                              onPreviewEmail={setPreviewEmail}
+                              onPreviewScreenshot={setPreviewScreenshot}
+                            />
                           </td>
                         </tr>
                       )}
