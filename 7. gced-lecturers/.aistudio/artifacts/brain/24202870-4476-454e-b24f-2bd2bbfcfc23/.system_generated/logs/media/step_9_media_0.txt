@@ -1,0 +1,625 @@
+tôi muốn tạo 1 cái app mới tên là "GCED Lectuers" trên nền app style, cơ chế, và nguồn dữ liệu của app hiện tại cũng có cái chỗ để đăng nhập từ ban đầu
+			
+Mỗi giảng viên (của các lớp có tiền tố là EGC / GCS) có tồn tại trong thời khóa biểu (dạng như locnth, hantp9, anhvv, paul….) sẽ được tạo 1 cái tài khoản dạng như locnth@fpt.edu.vn và mật khẩu cũng được cung cấp (như admin hiện tại bên authentication của supabase) không cần cơ chế phân quyền phức tạp, đơn giản thế thôi.
+
+thì khi đăng nhập vô thì sẽ welcone Lecturer ... to ... (kỳ latest) và toàn bộ phần dưới sẽ tailor cho riêng lecturer đó match với database
+
+toàn bộ app bằng tiếng anh, thông minh, logic, thẩm mỹ, tiện lợi, dễ hiểu dễ xài nhé
+
+	
+filter kỳ: Mmm-YY
+							
+Student performance weekly report by class => tự map cái giảng viên đó với bảng lecturer, sched_list, stt_list cho đúng với những lớp mà giảng viên đó có dạy (tham khảo cơ chế nghiệp vụ của app hiện tại)
+
+(một lớp có nhiều giảng viên dạy nên tôi muốn lấy hết ý kiến), anyway cái này như là 1 cái form ở dạng bảng z, và cần có cơ chế lưu lên database supabase phù hợp (viết sql query)
+
+Class					
+							
+	1st week	2nd week	3rd week	…			
+Student name	… - …	… - …	… - …	…			
+student 1							
+student 2							
+student 3							
+student 4							
+student 5							
+student 6							
+student 7							
+student 8							
+student 9							
+student 10							
+student 11							
+…							
+							
+Class performance weekly report => cũng vậy, (một lớp có nhiều giảng viên dạy nên tôi muốn lấy hết ý kiến), anyway cái này như là 1 cái form ở dạng bảng z, và cần có cơ chế lưu lên database supabase phù hợp (viết sql query)							
+							
+		Lecturer comments					
+1st week	… - …						
+2nd week	… - …						
+3rd week	… - …						
+…	…						
+							
+Attendance review (tham khảo app)							
+							
+Tutoring booking							
+- Date							
+- Time	from…	to…	total là mấy tiếng …				
+- Room / location	hiển thị drop list những phòng có sẵn (tham khảo bên app)						
+- Full class / by studens							
+- Tutoring topic							
+nút Send for approval							
+phía dưới là bảng thống kê lịch sử đã book, lúc send approve rồi thì không được xóa / sửa / hủy nữa							
+							
+COD booking							
+- Date							
+- Time	from…	to…	total là mấy tiếng …				
+- Room / location	hiển thị drop list những phòng có sẵn (tham khảo bên app), ưu tiên hiển thị at home trên đầu						
+- Details describe:							
+nút Send for approval							
+							
+Teaching hours confirmation (tham khảo app)							
+- chỉ hiện cá nhân giảng viên đó, bên app kia nhập nhiêu lên database thì ở tài khoản của giảng viên đó chỉ được xem bản thân							
+- bản thân giảng viên không có quyền edit, trên data base đổ xuống ntn thì hiển thị như thế đó							
+- nếu tổng cộng h COD + tutoring không đủ 8 tiếng thì không cho hiện teaching hours confirmation							
+- có nút hướng dẫn là hãy chụp cái file này, chủ động gửi lên email globalcitizen_dn@fe.edu.vn							
+- thời hạn từ ngày 10 tới ngày 13 hằng tháng							
+- draft sẵn email xin phép confirm teaching hour							
+							
+Project logistics request							
+- chỗ này để giảng viên order logistics các thứ thì lập 1 cái bảng order							
+- các danh mục ví dụ: bàn, ghế, pin micro, quà, phòng…							
+- có một phần note rất rõ ràng quy định là Academic Dept hỗ trợ cung cấp các logistics được order nếu approve, giảng viên tự chịu trách nhiệm phân công và điều động sinh viên hỗ trợ setup và trả lại nguyên hiện trạng							
+- nếu ngày hiện tại và cái ngày mà sẽ request book xài mà <4 ngày thì không cho send for approve							
+
+cơ sở dữ liệu đang có:
+
+table_name,column_name,data_type,is_nullable,column_default
+aca_trans,id,bigint,NO,nextval('aca_trans_id_seq'::regclass)
+aca_trans,semester,text,NO,null
+aca_trans,year,integer,NO,null
+aca_trans,half,text,NO,null
+aca_trans,user,text,NO,null
+aca_trans,std_id_vn,text,YES,null
+aca_trans,name,text,YES,null
+aca_trans,category,text,YES,null
+aca_trans,no,text,YES,null
+aca_trans,unit_code,text,YES,null
+aca_trans,unit_name,text,YES,null
+aca_trans,credit_points,text,YES,null
+aca_trans,mark,text,YES,null
+aca_trans,status,text,YES,null
+aca_trans,subject_semester,text,YES,null
+aca_trans,no_of_enrollment,text,YES,null
+aca_trans,created_at,timestamp with time zone,YES,now()
+aca_trans,updated_at,timestamp with time zone,YES,now()
+added_courses,id,uuid,NO,gen_random_uuid()
+added_courses,code,text,NO,null
+added_courses,name,text,NO,null
+added_courses,requisites,text,NO,'None'::text
+added_courses,cps,numeric,NO,12.5
+added_courses,type,text,NO,'Elective'::text
+added_courses,category,text,NO,'ELECTIVE'::text
+added_courses,faculty,text,NO,null
+added_courses,source_type,text,NO,'off_sequence'::text
+added_courses,note,text,YES,null
+added_courses,suggested_term,text,YES,null
+added_courses,created_by,uuid,YES,null
+added_courses,created_by_email,text,YES,null
+added_courses,is_active,boolean,NO,true
+added_courses,created_at,timestamp with time zone,NO,now()
+added_courses,updated_at,timestamp with time zone,NO,now()
+attendance,id,bigint,NO,nextval('attendance_id_seq'::regclass)
+attendance,semester,text,NO,null
+attendance,year,integer,NO,null
+attendance,half,text,NO,null
+attendance,class,text,NO,null
+attendance,user,text,YES,null
+attendance,std_id_vn,text,YES,null
+attendance,name,text,YES,null
+attendance,attendance_date,date,YES,null
+attendance,status,text,YES,null
+attendance,note,text,YES,null
+attendance,created_at,timestamp with time zone,YES,now()
+attendance,updated_at,timestamp with time zone,YES,now()
+categories,id,text,NO,(uuid_generate_v4())::text
+categories,name,text,NO,null
+categories,slug,text,NO,null
+categories,section,text,NO,null
+categories,description,text,YES,''::text
+categories,color,text,YES,'#C8102E'::text
+categories,created_at,timestamp with time zone,YES,now()
+categories,updated_at,timestamp with time zone,YES,now()
+class_arrangement,id,uuid,NO,gen_random_uuid()
+class_arrangement,term_code,text,NO,null
+class_arrangement,term_label,text,YES,null
+class_arrangement,arrangement_name,text,NO,'Phương án chính'::text
+class_arrangement,status,text,NO,'draft'::text
+class_arrangement,open_courses,jsonb,NO,'[]'::jsonb
+class_arrangement,classes,jsonb,NO,'[]'::jsonb
+class_arrangement,placements,jsonb,NO,'[]'::jsonb
+class_arrangement,created_by,text,YES,null
+class_arrangement,created_by_email,text,YES,null
+class_arrangement,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+class_arrangement,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+closed_courses,id,integer,NO,nextval('closed_courses_id_seq'::regclass)
+closed_courses,term_code,text,NO,null
+closed_courses,term_label,text,YES,null
+closed_courses,unit_code,text,NO,null
+closed_courses,unit_name,text,YES,null
+closed_courses,is_active,boolean,NO,true
+closed_courses,closed_by,uuid,YES,null
+closed_courses,closed_by_email,text,YES,null
+closed_courses,closed_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+closed_courses,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+course_list,id,bigint,NO,nextval('course_list_id_seq'::regclass)
+course_list,semester,text,NO,null
+course_list,year,integer,NO,null
+course_list,half,text,NO,null
+course_list,stt,integer,YES,null
+course_list,class_name,text,NO,null
+course_list,subject_code,text,YES,null
+course_list,subject_name,text,YES,null
+course_list,block,text,YES,null
+course_list,blended,text,YES,null
+course_list,slot,text,YES,null
+course_list,lecturers,text,YES,null
+course_list,number_of_student,integer,YES,0
+course_list,fail,integer,YES,0
+course_list,start_day,date,YES,null
+course_list,end_day,date,YES,null
+course_list,action,text,YES,null
+course_list,created_at,timestamp with time zone,YES,now()
+course_list,updated_at,timestamp with time zone,YES,now()
+exam_evidences,id,uuid,NO,gen_random_uuid()
+exam_evidences,exam_schedule_id,text,NO,null
+exam_evidences,semester,text,NO,null
+exam_evidences,year,integer,NO,null
+exam_evidences,term_code,text,NO,null
+exam_evidences,subject_code,text,NO,null
+exam_evidences,subject_name,text,NO,null
+exam_evidences,class_name,text,NO,null
+exam_evidences,exam_title,text,NO,null
+exam_evidences,eml_items,jsonb,NO,'[]'::jsonb
+exam_evidences,screenshots,jsonb,NO,'[]'::jsonb
+exam_evidences,notes,text,NO,''::text
+exam_evidences,updated_by_email,text,YES,null
+exam_evidences,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+exam_evidences,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+exam_schedules,id,uuid,NO,gen_random_uuid()
+exam_schedules,semester,text,NO,null
+exam_schedules,year,integer,NO,null
+exam_schedules,term_code,text,NO,null
+exam_schedules,subject_code,text,NO,null
+exam_schedules,subject_name,text,NO,null
+exam_schedules,class_name,text,NO,null
+exam_schedules,exam_title,text,NO,null
+exam_schedules,exam_date,date,YES,null
+exam_schedules,exam_slot,text,NO,'Slot 1 - Slot 2 (08:00 - 10:00)'::text
+exam_schedules,exam_room,text,NO,''::text
+exam_schedules,proctor_1,text,NO,''::text
+exam_schedules,proctor_2,text,NO,''::text
+exam_schedules,academic_officer_role,text,NO,'rep_duc'::text
+exam_schedules,academic_officer_name,text,NO,'Nguyễn Đăng Minh Đức'::text
+exam_schedules,notes,text,YES,''::text
+exam_schedules,created_by,text,YES,null
+exam_schedules,created_by_email,text,YES,null
+exam_schedules,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+exam_schedules,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+exemption,id,bigint,NO,nextval('exemption_id_seq'::regclass)
+exemption,semester,text,NO,null
+exemption,year,integer,NO,null
+exemption,half,text,NO,null
+exemption,no,integer,YES,null
+exemption,user,text,NO,null
+exemption,user_code,text,YES,null
+exemption,subject_code,text,YES,null
+exemption,subject_name,text,YES,null
+exemption,number_credit,numeric,YES,null
+exemption,note,text,YES,null
+exemption,created_at,timestamp with time zone,YES,now()
+exemption,updated_at,timestamp with time zone,YES,now()
+gced_survey_admin_credentials,id,text,NO,'primary'::text
+gced_survey_admin_credentials,password_hash,text,NO,null
+gced_survey_admin_credentials,updated_at,timestamp with time zone,NO,now()
+gced_survey_form_lecturers,survey_id,text,NO,null
+gced_survey_form_lecturers,lecturer_id,text,NO,null
+gced_survey_form_lecturers,sort_order,integer,NO,0
+gced_survey_form_lecturers,assigned_at,timestamp with time zone,NO,now()
+gced_survey_forms,id,text,NO,null
+gced_survey_forms,type,text,NO,'student_feedback'::text
+gced_survey_forms,template,text,YES,null
+gced_survey_forms,title,text,NO,null
+gced_survey_forms,description,text,NO,''::text
+gced_survey_forms,class_id,text,NO,null
+gced_survey_forms,badge,text,YES,null
+gced_survey_forms,module_questions,jsonb,NO,'[]'::jsonb
+gced_survey_forms,lecturer_questions,jsonb,NO,'[]'::jsonb
+gced_survey_forms,observation_teacher_options,jsonb,YES,null
+gced_survey_forms,observation_class_options,jsonb,YES,null
+gced_survey_forms,access_code,text,NO,null
+gced_survey_forms,access_code_mode,text,NO,'shared'::text
+gced_survey_forms,one_time_codes,jsonb,NO,'[]'::jsonb
+gced_survey_forms,is_active,boolean,NO,true
+gced_survey_forms,open_from,timestamp with time zone,YES,null
+gced_survey_forms,open_until,timestamp with time zone,YES,null
+gced_survey_forms,created_at,timestamp with time zone,NO,now()
+gced_survey_forms,updated_at,timestamp with time zone,NO,now()
+gced_survey_forms,semester,text,NO,'Fall'::text
+gced_survey_forms,year,integer,NO,2026
+gced_survey_forms,half,text,NO,''::text
+gced_survey_lecturers,id,text,NO,null
+gced_survey_lecturers,name,text,NO,null
+gced_survey_lecturers,email,text,YES,null
+gced_survey_lecturers,department,text,NO,'Global Citizenship Education'::text
+gced_survey_lecturers,avatar_color,text,NO,'#06283D'::text
+gced_survey_lecturers,created_at,timestamp with time zone,NO,now()
+gced_survey_lecturers,updated_at,timestamp with time zone,NO,now()
+gced_survey_settings,id,text,NO,'global'::text
+gced_survey_settings,program_title,text,NO,null
+gced_survey_settings,program_subtitle,text,NO,null
+gced_survey_settings,current_term,jsonb,NO,"'{""half"": ""Half 2"", ""year"": 2026, ""season"": ""Fall"", ""showInTitle"": true}'::jsonb"
+gced_survey_settings,updated_at,timestamp with time zone,NO,now()
+gced_survey_submissions,id,uuid,NO,gen_random_uuid()
+gced_survey_submissions,confirmation_code,text,NO,null
+gced_survey_submissions,submitted_at,timestamp with time zone,NO,now()
+gced_survey_submissions,survey_id,text,YES,null
+gced_survey_submissions,survey_title,text,YES,null
+gced_survey_submissions,survey_type,text,NO,'student_feedback'::text
+gced_survey_submissions,survey_template,text,YES,null
+gced_survey_submissions,class_id,text,NO,null
+gced_survey_submissions,module_feedback,jsonb,NO,'{}'::jsonb
+gced_survey_submissions,module_answers,jsonb,NO,'{}'::jsonb
+gced_survey_submissions,lecturer_feedback,jsonb,NO,'{}'::jsonb
+gced_survey_submissions,lecturer_answers,jsonb,NO,'{}'::jsonb
+gced_survey_submissions,observation_metadata,jsonb,YES,null
+gced_survey_submissions,created_at,timestamp with time zone,NO,now()
+gced_survey_submissions,semester,text,NO,'Fall'::text
+gced_survey_submissions,year,integer,NO,2026
+gced_survey_submissions,half,text,NO,''::text
+hq_duty_roster,duty_date,date,NO,null
+hq_duty_roster,officer,text,YES,null
+hq_duty_roster,updated_by_email,text,YES,null
+hq_duty_roster,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+hq_duty_roster,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+lecturer,id,bigint,NO,nextval('lecturer_id_seq'::regclass)
+lecturer,stt,integer,YES,null
+lecturer,full_name,text,YES,null
+lecturer,local_user,text,YES,null
+lecturer,email,text,YES,null
+lecturer,email_au,text,YES,null
+lecturer,email_fpt,text,YES,null
+lecturer,major,text,YES,null
+lecturer,phone,text,YES,null
+lecturer,title,text,YES,null
+lecturer,academic_rank,text,YES,null
+lecturer,rate,text,YES,null
+lecturer,fulltime_parttime,text,YES,null
+lecturer,total_teaching_hours,numeric,YES,null
+lecturer,cv,text,YES,null
+lecturer,action,text,YES,null
+lecturer,created_at,timestamp with time zone,YES,now()
+lecturer,updated_at,timestamp with time zone,YES,now()
+ne_plans,id,uuid,NO,gen_random_uuid()
+ne_plans,student_code,text,NO,null
+ne_plans,student_name,text,NO,null
+ne_plans,sheet_code,text,NO,null
+ne_plans,intake_code,text,NO,null
+ne_plans,exempted_courses,jsonb,NO,'[]'::jsonb
+ne_plans,exempted_electives_count,integer,NO,0
+ne_plans,exemption_reason,text,YES,''::text
+ne_plans,custom_plan_terms,jsonb,YES,null
+ne_plans,is_ojt_enabled,boolean,NO,true
+ne_plans,hide_exemptions,boolean,NO,false
+ne_plans,updated_by_email,text,YES,null
+ne_plans,is_active,boolean,NO,true
+ne_plans,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+ne_plans,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+posts,id,text,NO,(uuid_generate_v4())::text
+posts,title,text,NO,null
+posts,slug,text,NO,null
+posts,section,text,NO,null
+posts,category_id,text,YES,null
+posts,featured_image,text,YES,''::text
+posts,summary,text,YES,''::text
+posts,body,text,NO,null
+posts,status,text,NO,'published'::text
+posts,author,text,YES,'Academic Department - Swinburne Vietnam (Danang)'::text
+posts,view_count,integer,YES,0
+posts,created_at,timestamp with time zone,YES,now()
+posts,updated_at,timestamp with time zone,YES,now()
+posts,is_raw_html,boolean,YES,false
+posts,key_highlights,text,YES,''::text
+posts,quick_overview,text,YES,''::text
+preterm_fail,id,bigint,NO,nextval('preterm_fail_id_seq'::regclass)
+preterm_fail,semester,text,NO,null
+preterm_fail,year,integer,NO,null
+preterm_fail,half,text,NO,null
+preterm_fail,preterm,text,YES,null
+preterm_fail,stt,integer,YES,null
+preterm_fail,student_name,text,YES,null
+preterm_fail,student_code,text,YES,null
+preterm_fail,group_name,text,YES,null
+preterm_fail,subject_name,text,YES,null
+preterm_fail,subject_code,text,YES,null
+preterm_fail,grade,text,YES,null
+preterm_fail,status,text,YES,null
+preterm_fail,percent_of_absences,text,YES,null
+preterm_fail,start_date,date,YES,null
+preterm_fail,end_date,date,YES,null
+preterm_fail,class_status,text,YES,null
+preterm_fail,created_at,timestamp with time zone,YES,now()
+preterm_fail,updated_at,timestamp with time zone,YES,now()
+roll_call_evidences,id,uuid,NO,gen_random_uuid()
+roll_call_evidences,evidence_key,text,NO,null
+roll_call_evidences,class_term_key,text,NO,null
+roll_call_evidences,semester,text,NO,null
+roll_call_evidences,year,integer,NO,null
+roll_call_evidences,term_code,text,NO,null
+roll_call_evidences,subject_code,text,NO,null
+roll_call_evidences,subject_name,text,NO,null
+roll_call_evidences,class_name,text,NO,null
+roll_call_evidences,session_date,text,NO,null
+roll_call_evidences,slot_label,text,NO,''::text
+roll_call_evidences,slot_count,integer,NO,1
+roll_call_evidences,room,text,NO,''::text
+roll_call_evidences,lecturers,text,NO,''::text
+roll_call_evidences,attendance_status_at_save,text,NO,''::text
+roll_call_evidences,eml_items,jsonb,NO,'[]'::jsonb
+roll_call_evidences,screenshots,jsonb,NO,'[]'::jsonb
+roll_call_evidences,notes,text,NO,''::text
+roll_call_evidences,updated_by_email,text,YES,null
+roll_call_evidences,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+roll_call_evidences,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+roll_call_evidences,is_student_markup,boolean,NO,false
+sched_list,id,bigint,NO,nextval('sched_list_id_seq'::regclass)
+sched_list,semester,text,NO,null
+sched_list,year,integer,NO,null
+sched_list,half,text,NO,null
+sched_list,class,text,NO,null
+sched_list,lec_sequence,text,YES,null
+sched_list,desc,text,YES,null
+sched_list,date,date,YES,null
+sched_list,slot,text,YES,null
+sched_list,lecturer1,text,YES,null
+sched_list,lecturer2,text,YES,null
+sched_list,room,text,YES,null
+sched_list,created_at,timestamp with time zone,YES,now()
+sched_list,updated_at,timestamp with time zone,YES,now()
+staff,id,uuid,NO,gen_random_uuid()
+staff,email,text,NO,null
+staff,full_name,text,YES,null
+staff,role,text,NO,'staff'::text
+staff,google_email,text,YES,null
+staff,is_active,boolean,YES,true
+staff,created_at,timestamp with time zone,YES,now()
+staff,updated_at,timestamp with time zone,YES,now()
+std_inf,id,bigint,NO,nextval('std_inf_id_seq'::regclass)
+std_inf,stt,integer,YES,null
+std_inf,student_code,text,YES,null
+std_inf,student_code_au,text,YES,null
+std_inf,full_name,text,YES,null
+std_inf,dob,date,YES,null
+std_inf,gender,text,YES,null
+std_inf,scholarship,text,YES,null
+std_inf,email,text,YES,null
+std_inf,curriculum,text,YES,null
+std_inf,course,text,YES,null
+std_inf,major,text,YES,null
+std_inf,address,text,YES,null
+std_inf,status,text,YES,null
+std_inf,phone_student,text,YES,null
+std_inf,phone_parent,text,YES,null
+std_inf,personal_email,text,YES,null
+std_inf,parent_email1,text,YES,null
+std_inf,ccid,text,YES,null
+std_inf,created_at,timestamp with time zone,YES,now()
+std_inf,updated_at,timestamp with time zone,YES,now()
+std_list,id,bigint,NO,nextval('std_list_id_seq'::regclass)
+std_list,semester,text,NO,null
+std_list,year,integer,NO,null
+std_list,half,text,NO,null
+std_list,class,text,NO,null
+std_list,user,text,NO,null
+std_list,std_id_vn,text,YES,null
+std_list,std_id_aus,text,YES,null
+std_list,name,text,YES,null
+std_list,joint_date,date,YES,null
+std_list,status,text,YES,null
+std_list,fee,text,YES,null
+std_list,created_at,timestamp with time zone,YES,now()
+std_list,updated_at,timestamp with time zone,YES,now()
+std_stt,id,bigint,NO,nextval('std_stt_id_seq'::regclass)
+std_stt,stt,integer,YES,null
+std_stt,student_login,text,YES,null
+std_stt,full_name,text,YES,null
+std_stt,student_code,text,YES,null
+std_stt,student_code_au,text,YES,null
+std_stt,gender,text,YES,null
+std_stt,cccd,text,YES,null
+std_stt,dob,date,YES,null
+std_stt,personal_email,text,YES,null
+std_stt,course_intake,text,YES,null
+std_stt,major_intake,text,YES,null
+std_stt,intake_gc,text,YES,null
+std_stt,intake,text,YES,null
+std_stt,intake_course,text,YES,null
+std_stt,change_status_term,text,YES,null
+std_stt,semester_return,text,YES,null
+std_stt,scholarship,text,YES,null
+std_stt,total_credit,numeric,YES,null
+std_stt,total_credit_complete,numeric,YES,null
+std_stt,semester_credit,numeric,YES,null
+std_stt,total_group,integer,YES,null
+std_stt,semester_group,integer,YES,null
+std_stt,status,text,YES,null
+std_stt,date_change,text,YES,null
+std_stt,description,text,YES,null
+std_stt,created_at,timestamp with time zone,YES,now()
+std_stt,updated_at,timestamp with time zone,YES,now()
+sync_log,id,bigint,NO,nextval('sync_log_id_seq'::regclass)
+sync_log,semester,text,YES,null
+sync_log,year,integer,YES,null
+sync_log,half,text,YES,null
+sync_log,table_name,text,YES,null
+sync_log,rows_affected,integer,YES,null
+sync_log,status,text,YES,null
+sync_log,message,text,YES,null
+sync_log,synced_at,timestamp with time zone,YES,now()
+teaching_adjustments,id,uuid,NO,gen_random_uuid()
+teaching_adjustments,lecturer_local_user,text,NO,null
+teaching_adjustments,session_date,date,NO,null
+teaching_adjustments,class_name,text,NO,null
+teaching_adjustments,overtime_hours,numeric,NO,0
+teaching_adjustments,note,text,YES,null
+teaching_adjustments,updated_by,uuid,YES,null
+teaching_adjustments,updated_at,timestamp with time zone,NO,now()
+teaching_deductions,id,uuid,NO,gen_random_uuid()
+teaching_deductions,lecturer_local_user,text,NO,null
+teaching_deductions,lecturer_full_name,text,YES,null
+teaching_deductions,session_date,date,NO,null
+teaching_deductions,class_name,text,NO,null
+teaching_deductions,official_hours,numeric,NO,0
+teaching_deductions,note,text,YES,null
+teaching_deductions,source_sched_id,bigint,YES,null
+teaching_deductions,updated_by,uuid,YES,null
+teaching_deductions,updated_by_email,text,YES,null
+teaching_deductions,updated_at,timestamp with time zone,NO,now()
+teaching_manual_sessions,id,uuid,NO,gen_random_uuid()
+teaching_manual_sessions,lecturer_local_user,text,NO,null
+teaching_manual_sessions,session_date,date,NO,null
+teaching_manual_sessions,class_name,text,NO,null
+teaching_manual_sessions,slots,ARRAY,NO,'{}'::text[]
+teaching_manual_sessions,overtime_hours,numeric,NO,0
+teaching_manual_sessions,note,text,YES,null
+teaching_manual_sessions,created_by,uuid,YES,null
+teaching_manual_sessions,created_by_email,text,YES,null
+teaching_manual_sessions,is_deleted,boolean,NO,false
+teaching_manual_sessions,created_at,timestamp with time zone,NO,now()
+teaching_manual_sessions,updated_at,timestamp with time zone,NO,now()
+teaching_report_sessions,id,uuid,NO,gen_random_uuid()
+teaching_report_sessions,report_id,uuid,NO,null
+teaching_report_sessions,lecturer_local_user,text,NO,null
+teaching_report_sessions,lecturer_full_name,text,YES,null
+teaching_report_sessions,session_date,date,NO,null
+teaching_report_sessions,class_name,text,NO,null
+teaching_report_sessions,slots,ARRAY,NO,'{}'::text[]
+teaching_report_sessions,official_hours,numeric,NO,0
+teaching_report_sessions,overtime_hours,numeric,NO,0
+teaching_report_sessions,note,text,YES,null
+teaching_report_sessions,is_manual,boolean,NO,false
+teaching_report_sessions,source_sched_id,bigint,YES,null
+teaching_report_sessions,created_at,timestamp with time zone,NO,now()
+teaching_report_sessions,updated_at,timestamp with time zone,NO,now()
+teaching_report_sessions,is_excluded,boolean,NO,false
+teaching_reports,id,uuid,NO,gen_random_uuid()
+teaching_reports,name,text,NO,null
+teaching_reports,semester,text,NO,null
+teaching_reports,year,integer,NO,null
+teaching_reports,half,text,NO,null
+teaching_reports,from_date,date,NO,null
+teaching_reports,to_date,date,NO,null
+teaching_reports,filters,jsonb,NO,'{}'::jsonb
+teaching_reports,signatures,jsonb,NO,'{}'::jsonb
+teaching_reports,total_official,numeric,NO,0
+teaching_reports,total_overtime,numeric,NO,0
+teaching_reports,total_hours,numeric,NO,0
+teaching_reports,status,text,NO,'draft'::text
+teaching_reports,note,text,YES,null
+teaching_reports,created_by,uuid,YES,null
+teaching_reports,created_by_email,text,YES,null
+teaching_reports,updated_by,uuid,YES,null
+teaching_reports,created_at,timestamp with time zone,NO,now()
+teaching_reports,updated_at,timestamp with time zone,NO,now()
+teaching_reports,is_stale,boolean,NO,false
+teaching_reports,stale_reason,text,YES,null
+vov_exemptions,id,uuid,NO,gen_random_uuid()
+vov_exemptions,student_code,text,NO,null
+vov_exemptions,student_login,text,YES,null
+vov_exemptions,full_name,text,YES,null
+vov_exemptions,exemption_scope,text,NO,'ALL_VOV'::text
+vov_exemptions,exempted_levels,ARRAY,NO,"ARRAY['VOV101'::text, 'VOV201'::text, 'VOV301'::text]"
+vov_exemptions,reason,text,YES,''::text
+vov_exemptions,decision_no,text,YES,''::text
+vov_exemptions,exempted_date,date,YES,null
+vov_exemptions,evidence_url,text,YES,null
+vov_exemptions,evidence_path,text,YES,null
+vov_exemptions,evidence_name,text,YES,null
+vov_exemptions,evidence_mime,text,YES,null
+vov_exemptions,evidence_size,bigint,YES,0
+vov_exemptions,evidence_data_url,text,YES,null
+vov_exemptions,status,text,NO,'Approved'::text
+vov_exemptions,note,text,YES,''::text
+vov_exemptions,updated_by_email,text,YES,null
+vov_exemptions,is_active,boolean,NO,true
+vov_exemptions,created_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+vov_exemptions,updated_at,timestamp with time zone,NO,"timezone('utc'::text, now())"
+
+tablename,policyname,cmd,qual,with_check
+std_stt,allow_read_std_stt,SELECT,true,null
+aca_trans,allow_read_aca_trans,SELECT,true,null
+course_list,allow_read_course_list,SELECT,true,null
+std_inf,allow_read_std_inf,SELECT,true,null
+exemption,allow_read_exemption,SELECT,true,null
+preterm_fail,allow_read_preterm_fail,SELECT,true,null
+closed_courses,Allow authenticated update closed_courses,UPDATE,true,true
+closed_courses,Allow authenticated delete closed_courses,DELETE,true,null
+class_arrangement,Allow read class_arrangement,SELECT,true,null
+class_arrangement,Allow insert class_arrangement,INSERT,null,true
+class_arrangement,Allow update class_arrangement,UPDATE,true,true
+class_arrangement,Allow delete class_arrangement,DELETE,true,null
+attendance,allow_read_attendance,SELECT,true,null
+exam_schedules,Allow read exam_schedules,SELECT,true,null
+exam_schedules,Allow insert exam_schedules,INSERT,null,true
+exam_schedules,Allow update exam_schedules,UPDATE,true,true
+exam_schedules,Allow delete exam_schedules,DELETE,true,null
+exam_evidences,Allow update exam_evidences,UPDATE,true,true
+exam_evidences,Allow delete exam_evidences,DELETE,true,null
+roll_call_evidences,Allow read roll_call_evidences,SELECT,true,null
+roll_call_evidences,Allow insert roll_call_evidences,INSERT,null,true
+categories,Allow public read access to categories,SELECT,true,null
+added_courses,added_courses_update_authenticated,UPDATE,true,true
+ne_plans,Allow read ne_plans,SELECT,true,null
+ne_plans,Allow insert ne_plans,INSERT,null,true
+ne_plans,Allow update ne_plans,UPDATE,true,true
+ne_plans,Allow delete ne_plans,DELETE,true,null
+hq_duty_roster,Allow read hq_duty_roster,SELECT,true,null
+hq_duty_roster,Allow insert hq_duty_roster,INSERT,null,true
+hq_duty_roster,Allow update hq_duty_roster,UPDATE,true,true
+hq_duty_roster,Allow delete hq_duty_roster,DELETE,true,null
+vov_exemptions,Allow read vov_exemptions,SELECT,true,null
+vov_exemptions,Allow insert vov_exemptions,INSERT,null,true
+vov_exemptions,Allow update vov_exemptions,UPDATE,true,true
+vov_exemptions,Allow delete vov_exemptions,DELETE,true,null
+exam_evidences,Allow read exam_evidences,SELECT,true,null
+exam_evidences,Allow insert exam_evidences,INSERT,null,true
+posts,Allow public read access to published posts,SELECT,((status = 'published'::text) OR (auth.role() = 'authenticated'::text)),null
+categories,Allow public insert categories,INSERT,null,true
+posts,Allow public insert posts,INSERT,null,true
+posts,Allow public update posts,UPDATE,true,true
+posts,Allow public delete posts,DELETE,true,null
+categories,Allow public update categories,UPDATE,true,true
+categories,Allow public delete categories,DELETE,true,null
+staff,Staff can read,SELECT,(auth.role() = 'authenticated'::text),null
+staff,Authenticated can manage staff,ALL,(auth.role() = 'authenticated'::text),null
+added_courses,added_courses_select_authenticated,SELECT,(is_active = true),null
+added_courses,added_courses_insert_authenticated,INSERT,null,true
+teaching_reports,Staff can manage teaching reports,ALL,(auth.role() = 'authenticated'::text),(auth.role() = 'authenticated'::text)
+teaching_report_sessions,Staff can manage teaching report sessions,ALL,(auth.role() = 'authenticated'::text),(auth.role() = 'authenticated'::text)
+teaching_reports,Allow all for authenticated on teaching_reports,ALL,true,true
+teaching_report_sessions,Allow all for authenticated on teaching_report_sessions,ALL,true,true
+sched_list,anon read sched_list,SELECT,true,null
+teaching_manual_sessions,teaching_manual_sessions_select_authenticated,SELECT,(auth.uid() IS NOT NULL),null
+teaching_manual_sessions,teaching_manual_sessions_insert_authenticated,INSERT,null,(auth.uid() IS NOT NULL)
+teaching_manual_sessions,teaching_manual_sessions_update_authenticated,UPDATE,(auth.uid() IS NOT NULL),(auth.uid() IS NOT NULL)
+teaching_manual_sessions,teaching_manual_sessions_delete_authenticated,DELETE,(auth.uid() IS NOT NULL),null
+gced_survey_settings,gced_survey_settings_all_policy,ALL,true,true
+gced_survey_lecturers,gced_survey_lecturers_all_policy,ALL,true,true
+gced_survey_forms,gced_survey_forms_all_policy,ALL,true,true
+gced_survey_form_lecturers,gced_survey_form_lecturers_all_policy,ALL,true,true
+gced_survey_submissions,gced_survey_submissions_all_policy,ALL,true,true
+gced_survey_admin_credentials,gced_survey_admin_credentials_service_policy,ALL,true,true
+closed_courses,Allow authenticated read closed_courses,SELECT,true,null
+closed_courses,Allow authenticated insert closed_courses,INSERT,null,true
+roll_call_evidences,Allow update roll_call_evidences,UPDATE,true,true
+roll_call_evidences,Allow delete roll_call_evidences,DELETE,true,null
+
+hiểu rồi ha!

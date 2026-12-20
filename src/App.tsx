@@ -24,6 +24,7 @@ import { LecturerReportView } from './components/lecturerReport/LecturerReportVi
 import { AttendanceReviewView } from './components/AttendanceReviewView';
 import { VovManagementView } from './components/VovManagementView';
 import { GcedSurveyView } from './components/gcedSurvey/GcedSurveyView';
+import { GcedLecturersAdminView } from './components/gcedLecturers/GcedLecturersAdminView';
 import { ExamDocumentsHandoff } from './types/examSchedule';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
@@ -118,6 +119,7 @@ function AcademicAppContent() {
   const [hasVisitedAttendanceReview, setHasVisitedAttendanceReview] = useState<boolean>(false);
   const [hasVisitedVovManagement, setHasVisitedVovManagement] = useState<boolean>(false);
   const [hasVisitedGcedSurvey, setHasVisitedGcedSurvey] = useState<boolean>(false);
+  const [hasVisitedGcedLecturers, setHasVisitedGcedLecturers] = useState<boolean>(false);
   const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
   useEffect(() => {
@@ -141,6 +143,8 @@ function AcademicAppContent() {
       setHasVisitedVovManagement(true);
     } else if (activeView === 'gced_survey') {
       setHasVisitedGcedSurvey(true);
+    } else if (activeView === 'gced_lecturers') {
+      setHasVisitedGcedLecturers(true);
     }
   }, [activeView]);
 
@@ -299,6 +303,7 @@ function AcademicAppContent() {
     activeView === 'exam_schedule' ||
     activeView === 'lecturer_report' ||
     activeView === 'gced_survey' ||
+    activeView === 'gced_lecturers' ||
     activeView === 'placement_check' ||
     activeView === 'exam_evidence' ||
     activeView === 'roll_call_attendance';
@@ -344,6 +349,14 @@ function AcademicAppContent() {
             aria-hidden={activeView !== 'gced_survey'}
           >
             <GcedSurveyView />
+          </div>
+        )}
+        {(hasVisitedGcedLecturers || activeView === 'gced_lecturers') && (
+          <div
+            className={activeView === 'gced_lecturers' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'gced_lecturers'}
+          >
+            <GcedLecturersAdminView />
           </div>
         )}
         {activeView === 'placement_check' && (

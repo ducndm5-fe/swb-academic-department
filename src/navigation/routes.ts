@@ -24,6 +24,7 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   attendance_review: '/attendance-review',
   vov_management: '/vov-management',
   gced_survey: '/gced-vov-survey',
+  gced_lecturers: '/gced-lecturers',
   placement_check: '/placement-check',
   exam_evidence: '/exam-evidence',
   roll_call_attendance: '/roll-call-attendance',
@@ -54,7 +55,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'gced_vov',
     label: 'GCED & VOV',
-    itemIds: ['vov_management', 'gced_survey', 'placement_check'],
+    itemIds: ['vov_management', 'gced_survey', 'gced_lecturers', 'placement_check'],
   },
   {
     id: 'lecturer_qa',
@@ -84,6 +85,7 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   { id: 'attendance_review', path: TAB_TO_PATH.attendance_review, label: 'Attendance review' },
   { id: 'vov_management', path: TAB_TO_PATH.vov_management, label: 'VOV management' },
   { id: 'gced_survey', path: TAB_TO_PATH.gced_survey, label: 'GCED & VOV survey' },
+  { id: 'gced_lecturers', path: TAB_TO_PATH.gced_lecturers, label: 'GCED lecturers' },
   { id: 'placement_check', path: TAB_TO_PATH.placement_check, label: 'Placement check' },
   { id: 'exam_evidence', path: TAB_TO_PATH.exam_evidence, label: 'Exam evidence' },
   {

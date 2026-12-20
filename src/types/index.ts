@@ -296,6 +296,7 @@ export type ActiveTab =
   | 'attendance_review'
   | 'vov_management'
   | 'gced_survey'
+  | 'gced_lecturers'
   | 'placement_check'
   | 'exam_evidence'
   | 'roll_call_attendance';
