@@ -42,6 +42,10 @@ export interface ClassAttendanceStats {
   proxySlots: number;
   proxyEmails: number;
   proxyScreenshots: number;
+  markupDays: number;
+  markupSlots: number;
+  markupEmails: number;
+  markupScreenshots: number;
   dirtyDays: number;
   takenSlotPct: number;
   uncountedSlotPct: number;
@@ -78,6 +82,10 @@ export function computeClassAttendanceStats(
   let proxySlots = 0;
   let proxyEmails = 0;
   let proxyScreenshots = 0;
+  let markupDays = 0;
+  let markupSlots = 0;
+  let markupEmails = 0;
+  let markupScreenshots = 0;
   let dirtyDays = 0;
 
   for (const day of row.sessionDays) {
@@ -100,11 +108,18 @@ export function computeClassAttendanceStats(
 
     const ev = evidencesByKey[day.evidenceKey];
     if (ev?.isDirty) dirtyDays++;
-    if (hasAnyRollCallEvidence(ev)) {
-      proxyDays++;
-      proxySlots += slots;
-      proxyEmails += ev.emlItems.length;
-      proxyScreenshots += ev.screenshots.length;
+    if (ev && hasAnyRollCallEvidence(ev)) {
+      if (ev.isStudentMarkup) {
+        markupDays++;
+        markupSlots += slots;
+        markupEmails += ev.emlItems.length;
+        markupScreenshots += ev.screenshots.length;
+      } else {
+        proxyDays++;
+        proxySlots += slots;
+        proxyEmails += ev.emlItems.length;
+        proxyScreenshots += ev.screenshots.length;
+      }
     }
   }
 
@@ -127,6 +142,10 @@ export function computeClassAttendanceStats(
     proxySlots,
     proxyEmails,
     proxyScreenshots,
+    markupDays,
+    markupSlots,
+    markupEmails,
+    markupScreenshots,
     dirtyDays,
     takenSlotPct: pct(takenSlots, effectiveTotalSlots),
     uncountedSlotPct: pct(uncountedSlots, effectiveTotalSlots),
@@ -141,7 +160,7 @@ function formatPct(value: number): string {
   return Number.isInteger(value) ? `${value}%` : `${value.toFixed(1)}%`;
 }
 
-type DayListFilter = 'all' | 'taken' | 'uncounted' | 'proxy';
+type DayListFilter = 'all' | 'taken' | 'uncounted' | 'proxy' | 'markup';
 
 interface ClassDetailPanelProps {
   row: RollCallClassRow;
@@ -215,7 +234,9 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
     return row.sessionDays.filter((day) => {
       if (dayFilter === 'taken') return day.attendanceState === 'taken';
       if (dayFilter === 'uncounted') return day.attendanceState === 'uncounted';
-      return hasAnyRollCallEvidence(evidencesByKey[day.evidenceKey]);
+      const ev = evidencesByKey[day.evidenceKey];
+      if (dayFilter === 'proxy') return Boolean(ev && hasAnyRollCallEvidence(ev) && !ev.isStudentMarkup);
+      return Boolean(ev && hasAnyRollCallEvidence(ev) && ev.isStudentMarkup);
     });
   }, [row.sessionDays, dayFilter, evidencesByKey]);
 
@@ -312,6 +333,11 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                   {classStats.proxySlots} slots · {classStats.proxyEmails} mail ·{' '}
                   {classStats.proxyScreenshots} ảnh
                 </div>
+                {classStats.markupDays > 0 && (
+                  <div className="mt-0.5 text-[11px] text-sky-700 font-semibold font-mono tabular-nums">
+                    + {classStats.markupDays} mark-up SV ({classStats.markupSlots} slots)
+                  </div>
+                )}
               </div>
 
               {/* Proxy Percentage */}
@@ -453,6 +479,17 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                   </span>
                 )}
               </div>
+              {classStats.markupDays > 0 && (
+                <div className="pt-1.5 border-t border-border-hairline/70 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-sky-800 font-medium">
+                    <span className="w-2 h-2 rounded-[2px] bg-sky-400 shrink-0" />
+                    Student mark-up (không tính ĐD hộ lớp)
+                  </span>
+                  <span className="font-mono tabular-nums font-semibold text-sky-900">
+                    {classStats.markupDays} ngày · {classStats.markupSlots} slots
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </aside>
@@ -460,43 +497,62 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
         {/* RIGHT COLUMN: Session Day List */}
         <div className="lg:col-span-8 xl:col-span-8 min-w-0 space-y-3">
           {/* Toolbar above Session Day Table */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-surface rounded-[var(--radius-lg)] border border-border-hairline px-4 py-2.5">
-            <div className="flex items-center gap-2 min-w-0 text-xs">
-              <Calendar className="w-3.5 h-3.5 text-brand-red shrink-0" />
-              <span className="font-semibold text-ink-primary whitespace-nowrap">
-                Danh sách ngày học
-              </span>
-              <span className="text-ink-muted font-mono tabular-nums text-[11px]">
-                · {visibleDays.length}/{classStats.totalDays} ngày
-              </span>
+          <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline px-4 py-2.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0 text-xs">
+                <Calendar className="w-3.5 h-3.5 text-brand-red shrink-0" />
+                <span className="font-semibold text-ink-primary whitespace-nowrap">
+                  Danh sách ngày học
+                </span>
+                <span className="text-ink-muted font-mono tabular-nums text-[11px]">
+                  · {visibleDays.length}/{classStats.totalDays} ngày
+                </span>
+              </div>
+
+              <div
+                className="inline-flex flex-wrap items-center gap-0.5 p-0.5 bg-surface-subtle rounded-[var(--radius-md)] border border-border-hairline"
+                role="group"
+                aria-label={`Lọc ngày học lớp ${row.className}`}
+              >
+                {(
+                  [
+                    { id: 'all', label: `Tất cả (${classStats.totalDays})` },
+                    { id: 'taken', label: `Đã ĐD (${classStats.takenDays})` },
+                    { id: 'uncounted', label: `Chưa ĐD (${classStats.uncountedDays})` },
+                    { id: 'proxy', label: `ĐD hộ (${classStats.proxyDays})` },
+                    { id: 'markup', label: `Mark-up (${classStats.markupDays})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setDayFilter(tab.id)}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-[var(--radius-sm)] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 ${
+                      dayFilter === tab.id
+                        ? 'bg-surface text-ink-primary shadow-(--shadow-card)'
+                        : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div
-              className="inline-flex items-center gap-0.5 p-0.5 bg-surface-subtle rounded-[var(--radius-md)] border border-border-hairline"
-              role="group"
-              aria-label={`Lọc ngày học lớp ${row.className}`}
-            >
-              {(
-                [
-                  { id: 'all', label: `Tất cả (${classStats.totalDays})` },
-                  { id: 'taken', label: `Đã ĐD (${classStats.takenDays})` },
-                  { id: 'uncounted', label: `Chưa ĐD (${classStats.uncountedDays})` },
-                  { id: 'proxy', label: `ĐD hộ (${classStats.proxyDays})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setDayFilter(tab.id)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-[var(--radius-sm)] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 ${
-                    dayFilter === tab.id
-                      ? 'bg-surface text-ink-primary shadow-(--shadow-card)'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            {/* Color Meaning Legend */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-border-hairline/70 text-[11px] text-ink-secondary">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-[3px] bg-emerald-200 border border-emerald-400 shrink-0" />
+                <span>
+                  <strong className="font-semibold text-emerald-900">Xanh lá:</strong> Điểm danh hộ cả lớp
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-[3px] bg-sky-200 border border-sky-400 shrink-0" />
+                <span>
+                  <strong className="font-semibold text-sky-900">Xanh dương nhạt:</strong> Student mark-up (chỉ sửa ĐD cho SV, không tính là quên ĐD cả lớp)
+                </span>
+              </span>
             </div>
           </div>
 
@@ -535,6 +591,8 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                     const ev = evidencesByKey[day.evidenceKey] || buildEmptyEvidenceRecord(row, day);
                     const isDirty = Boolean(ev.isDirty);
                     const hasEv = hasAnyRollCallEvidence(ev);
+                    const isStudentMarkup = Boolean(ev.isStudentMarkup);
+                    const isMarkupRow = isStudentMarkup && (hasEv || isDirty);
                     const isUploadOpen = openUploadDayKeys.has(day.evidenceKey) || isDirty;
                     const isSaving = savingKeys.has(day.evidenceKey);
                     const isDragOver = dragOverKey === day.evidenceKey;
@@ -555,7 +613,11 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                       <React.Fragment key={day.evidenceKey}>
                         <tr
                           className={`align-top transition-colors ${
-                            hasEv
+                            isMarkupRow
+                              ? isUploadOpen
+                                ? 'bg-sky-100/75 hover:bg-sky-100'
+                                : 'bg-sky-100/90 hover:bg-sky-200/70'
+                              : hasEv
                               ? isUploadOpen
                                 ? 'bg-emerald-100/75 hover:bg-emerald-100'
                                 : 'bg-emerald-100/90 hover:bg-emerald-200/75'
@@ -632,14 +694,22 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                               size="sm"
                               onClick={() => onToggleDayUploadPanel(day.evidenceKey)}
                               className={`whitespace-nowrap shrink-0 ${
-                                hasEv && !isUploadOpen
+                                isMarkupRow && !isUploadOpen
+                                  ? 'border-sky-400 text-sky-900 bg-sky-200/80 hover:bg-sky-200'
+                                  : hasEv && !isStudentMarkup && !isUploadOpen
                                   ? 'border-emerald-400 text-emerald-900 bg-emerald-200/80 hover:bg-emerald-200'
                                   : ''
                               }`}
                             >
                               <Mail className="w-3 h-3" />
                               <span>
-                                {totalAttachments > 0
+                                {isMarkupRow
+                                  ? totalAttachments > 0
+                                    ? `Mark-up (${totalAttachments})`
+                                    : hasEv
+                                    ? 'Mark-up (Note)'
+                                    : 'Mark-up'
+                                  : totalAttachments > 0
                                   ? `ĐD hộ (${totalAttachments})`
                                   : hasEv
                                   ? 'ĐD hộ (Note)'
@@ -880,20 +950,49 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                                       </div>
                                     )}
 
-                                    {/* Notes input */}
-                                    <input
-                                      type="text"
-                                      value={ev.notes || ''}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        onUpdateDayEvidence(row, day, (curr) => ({
-                                          ...curr,
-                                          notes: val,
-                                        }));
-                                      }}
-                                      placeholder="Ghi chú ngày xin điểm danh hộ / lý do (tuỳ chọn)..."
-                                      className="w-full px-2.5 py-1.5 text-[11px] bg-surface border border-border-hairline rounded-[var(--radius-sm)] text-ink-primary placeholder:text-ink-muted focus:outline-none focus:ring-1 focus:ring-brand-navy/35"
-                                    />
+                                    {/* Notes input + Student mark-up checkbox */}
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                      <input
+                                        type="text"
+                                        value={ev.notes || ''}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          onUpdateDayEvidence(row, day, (curr) => ({
+                                            ...curr,
+                                            notes: val,
+                                          }));
+                                        }}
+                                        placeholder={
+                                          isStudentMarkup
+                                            ? 'Ghi chú tên SV / lý do sửa điểm danh (tuỳ chọn)...'
+                                            : 'Ghi chú ngày xin điểm danh hộ / lý do (tuỳ chọn)...'
+                                        }
+                                        className="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] bg-surface border border-border-hairline rounded-[var(--radius-sm)] text-ink-primary placeholder:text-ink-muted focus:outline-none focus:ring-1 focus:ring-brand-navy/35"
+                                      />
+
+                                      <label
+                                        title="Đánh dấu nếu minh chứng này chỉ sửa điểm danh cho sinh viên cụ thể, không tính là giảng viên quên điểm danh cả lớp"
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)] border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors ${
+                                          isStudentMarkup
+                                            ? 'bg-sky-100 border-sky-400 text-sky-900'
+                                            : 'bg-surface border-border-hairline text-ink-secondary hover:bg-surface-subtle'
+                                        }`}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={isStudentMarkup}
+                                          onChange={(e) => {
+                                            const checked = e.target.checked;
+                                            onUpdateDayEvidence(row, day, (curr) => ({
+                                              ...curr,
+                                              isStudentMarkup: checked,
+                                            }));
+                                          }}
+                                          className="w-3.5 h-3.5 rounded accent-sky-600 cursor-pointer"
+                                        />
+                                        <span>Student mark-up</span>
+                                      </label>
+                                    </div>
 
                                     {dayNotice && (
                                       <div className="text-[11px] text-brand-navy font-medium">

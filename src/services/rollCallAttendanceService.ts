@@ -681,6 +681,7 @@ export async function fetchRollCallTermBundle(
           ? (row.screenshots as ExamEvidenceScreenshot[])
           : [],
         notes: row.notes ? String(row.notes) : '',
+        isStudentMarkup: Boolean(row.is_student_markup),
         updatedByEmail: row.updated_by_email || null,
         updatedAt: row.updated_at || undefined,
         isDirty: false,
@@ -735,6 +736,7 @@ export async function saveRollCallEvidenceRecord(
     eml_items: record.emlItems,
     screenshots: record.screenshots,
     notes: (record.notes || '').trim(),
+    is_student_markup: Boolean(record.isStudentMarkup),
     updated_by_email: userEmail || null,
     updated_at: nowIso,
   };
@@ -749,6 +751,7 @@ export async function saveRollCallEvidenceRecord(
       room: day.roomDisplay || '',
       lecturers: day.lecturerDisplay,
       attendanceStatusAtSave: day.attendanceStatusLabel,
+      isStudentMarkup: Boolean(record.isStudentMarkup),
       updatedByEmail: userEmail || null,
       updatedAt: nowIso,
       isDirty: false,
@@ -798,6 +801,7 @@ export async function saveRollCallEvidenceRecord(
       emlItems: Array.isArray(data.eml_items) ? data.eml_items : [],
       screenshots: Array.isArray(data.screenshots) ? data.screenshots : [],
       notes: data.notes ? String(data.notes) : '',
+      isStudentMarkup: Boolean(data.is_student_markup),
       updatedByEmail: data.updated_by_email || null,
       updatedAt: data.updated_at || nowIso,
       isDirty: false,
@@ -870,6 +874,7 @@ export function exportRollCallEvidenceSummaryCsv(
     'EML Count',
     'EML Subjects',
     'Screenshot Count',
+    'Evidence Type',
     'Notes',
     'Last Updated',
   ];
@@ -885,6 +890,11 @@ export function exportRollCallEvidenceSummaryCsv(
       );
       if (onlyProxyRows && !hasEv) continue;
 
+      const evidenceType = !hasEv
+        ? ''
+        : ev?.isStudentMarkup
+        ? 'Student mark-up'
+        : 'Điểm danh hộ cả lớp';
       const emlSubjects = (ev?.emlItems || []).map((e) => e.subject || e.fileName).join(' | ');
       csvRows.push([
         String(rowIndex++),
@@ -901,6 +911,7 @@ export function exportRollCallEvidenceSummaryCsv(
         String(ev?.emlItems.length || 0),
         emlSubjects,
         String(ev?.screenshots.length || 0),
+        evidenceType,
         ev?.notes || '',
         ev?.updatedAt || '',
       ]);

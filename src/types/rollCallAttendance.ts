@@ -62,6 +62,7 @@ export interface RollCallEvidenceRecord {
   emlItems: ExamEvidenceEmailItem[];
   screenshots: ExamEvidenceScreenshot[];
   notes: string;
+  isStudentMarkup?: boolean;
   updatedByEmail?: string | null;
   updatedAt?: string;
   isDirty?: boolean;

@@ -51,6 +51,10 @@ import {
   hasAnyRollCallEvidence,
 } from './ClassDetailPanel';
 
+const ROLL_CALL_MARKUP_MIGRATION_SQL = `-- Migration nhanh (giữ nguyên toàn bộ dữ liệu cũ trên Supabase):
+ALTER TABLE public.roll_call_evidences
+ADD COLUMN IF NOT EXISTS is_student_markup BOOLEAN NOT NULL DEFAULT false;`;
+
 const ROLL_CALL_EVIDENCES_SQL = `-- Clean schema & RLS for public.roll_call_evidences
 -- Lưu bằng chứng email (.eml/.msg) và screenshot xin điểm danh hộ theo từng ngày học của mỗi lớp & kỳ.
 
@@ -75,6 +79,7 @@ CREATE TABLE public.roll_call_evidences (
     eml_items JSONB NOT NULL DEFAULT '[]'::jsonb,
     screenshots JSONB NOT NULL DEFAULT '[]'::jsonb,
     notes TEXT NOT NULL DEFAULT '',
+    is_student_markup BOOLEAN NOT NULL DEFAULT false,
     updated_by_email TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
@@ -135,6 +140,7 @@ function buildEmptyEvidenceRecord(
     emlItems: [],
     screenshots: [],
     notes: '',
+    isStudentMarkup: false,
     isDirty: false,
   };
 }
@@ -176,6 +182,7 @@ export const RollCallAttendanceView: React.FC = () => {
   // Modals
   const [isSqlModalOpen, setIsSqlModalOpen] = useState<boolean>(false);
   const [sqlCopied, setSqlCopied] = useState<boolean>(false);
+  const [migrationCopied, setMigrationCopied] = useState<boolean>(false);
   const [previewEmail, setPreviewEmail] = useState<ExamEvidenceEmailItem | null>(null);
   const [previewScreenshot, setPreviewScreenshot] = useState<ExamEvidenceScreenshot | null>(null);
   const [pasteModalTarget, setPasteModalTarget] = useState<{
@@ -580,11 +587,23 @@ export const RollCallAttendanceView: React.FC = () => {
   }, [rows, evidencesByKey]);
 
   const classEvidenceCountMap = useMemo(() => {
-    const counts = new Map<string, { savedCount: number; dirtyCount: number }>();
+    const counts = new Map<
+      string,
+      { savedCount: number; proxySavedCount: number; markupSavedCount: number; dirtyCount: number }
+    >();
     for (const ev of Object.values(evidencesByKey)) {
       if (!hasAnyEvidence(ev) && !ev.isDirty) continue;
-      const entry = counts.get(ev.classTermKey) || { savedCount: 0, dirtyCount: 0 };
-      if (hasAnyEvidence(ev)) entry.savedCount++;
+      const entry = counts.get(ev.classTermKey) || {
+        savedCount: 0,
+        proxySavedCount: 0,
+        markupSavedCount: 0,
+        dirtyCount: 0,
+      };
+      if (hasAnyEvidence(ev)) {
+        entry.savedCount++;
+        if (ev.isStudentMarkup) entry.markupSavedCount++;
+        else entry.proxySavedCount++;
+      }
       if (ev.isDirty) entry.dirtyCount++;
       counts.set(ev.classTermKey, entry);
     }
@@ -595,9 +614,9 @@ export const RollCallAttendanceView: React.FC = () => {
     const q = searchQuery.trim().toLowerCase();
     return rows.filter((row) => {
       const evStats = classEvidenceCountMap.get(row.classTermKey);
-      const hasEv = Boolean(evStats && (evStats.savedCount > 0 || evStats.dirtyCount > 0));
+      const hasProxyEv = Boolean(evStats && (evStats.proxySavedCount > 0 || evStats.dirtyCount > 0));
 
-      if (statusFilter === 'proxy_evidence' && !hasEv) return false;
+      if (statusFilter === 'proxy_evidence' && !hasProxyEv) return false;
       if (statusFilter === 'missing' && row.uncountedPastDaysCount === 0) return false;
 
       if (!q) return true;
@@ -647,6 +666,8 @@ export const RollCallAttendanceView: React.FC = () => {
     let classesWithMissingCount = 0;
     let daysWithEvidence = 0;
     let proxySlots = 0;
+    let markupDays = 0;
+    let markupSlots = 0;
     let totalEmails = 0;
     let totalScreenshots = 0;
 
@@ -660,13 +681,15 @@ export const RollCallAttendanceView: React.FC = () => {
         if (cs.uncountedDays > 0) classesWithMissingCount++;
         daysWithEvidence += cs.proxyDays;
         proxySlots += cs.proxySlots;
+        markupDays += cs.markupDays;
+        markupSlots += cs.markupSlots;
         totalEmails += cs.proxyEmails;
         totalScreenshots += cs.proxyScreenshots;
       }
     }
 
     const classesWithEvidenceCount = Array.from(classEvidenceCountMap.values()).filter(
-      (v) => v.savedCount > 0
+      (v) => v.proxySavedCount > 0
     ).length;
 
     const proxySlotPct =
@@ -682,6 +705,8 @@ export const RollCallAttendanceView: React.FC = () => {
       daysWithEvidence,
       proxySlots,
       proxySlotPct,
+      markupDays,
+      markupSlots,
       classesWithEvidenceCount,
       dirtyCount: dirtyEntries.length,
       totalEmails,
@@ -694,6 +719,16 @@ export const RollCallAttendanceView: React.FC = () => {
       await navigator.clipboard.writeText(ROLL_CALL_EVIDENCES_SQL);
       setSqlCopied(true);
       window.setTimeout(() => setSqlCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  }, []);
+
+  const handleCopyMigrationSql = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(ROLL_CALL_MARKUP_MIGRATION_SQL);
+      setMigrationCopied(true);
+      window.setTimeout(() => setMigrationCopied(false), 2000);
     } catch {
       // ignore clipboard errors
     }
@@ -883,6 +918,27 @@ export const RollCallAttendanceView: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Color Legend for Evidence Types */}
+        <div className="mt-3 pt-2.5 border-t border-border-hairline/70 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-ink-secondary">
+          <span className="font-semibold text-ink-muted uppercase tracking-wider text-[10px]">
+            Chú thích màu minh chứng:
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-[3px] bg-emerald-200 border border-emerald-400 shrink-0" />
+            <span>
+              <strong className="font-semibold text-emerald-900">Xanh lá — Điểm danh hộ cả lớp</strong>{' '}
+              (tính vào thống kê ĐD hộ của lớp / GV)
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-[3px] bg-sky-200 border border-sky-400 shrink-0" />
+            <span>
+              <strong className="font-semibold text-sky-900">Xanh dương nhạt — Student mark-up</strong>{' '}
+              (chỉ sửa điểm danh cho SV cụ thể, không tính là quên ĐD cả lớp)
+            </span>
+          </span>
+        </div>
       </SectionCard>
 
       {/* Toast Notification */}
@@ -951,7 +1007,11 @@ export const RollCallAttendanceView: React.FC = () => {
         <StatCard
           label="Điểm danh hộ"
           value={stats.daysWithEvidence}
-          sublabel={`${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.totalEmails} mail · ${stats.totalScreenshots} ảnh`}
+          sublabel={
+            stats.markupDays > 0
+              ? `${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.markupDays} mark-up SV`
+              : `${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.totalEmails} mail · ${stats.totalScreenshots} ảnh`
+          }
           accent="completed"
           icon={<CheckCircle2 className="w-4 h-4" />}
         />
@@ -1169,8 +1229,13 @@ export const RollCallAttendanceView: React.FC = () => {
                                 {cs.proxySlots} slots ({cs.proxyEmails}m · {cs.proxyScreenshots}a)
                               </div>
                             </div>
-                          ) : (
+                          ) : cs.markupDays === 0 ? (
                             <span className="text-[11px] text-ink-muted font-mono">—</span>
+                          ) : null}
+                          {cs.markupDays > 0 && (
+                            <div className="text-[10.5px] font-semibold text-sky-700 font-mono tabular-nums mt-0.5">
+                              {cs.markupDays} mark-up SV ({cs.markupSlots} slots)
+                            </div>
                           )}
                           {evStats && evStats.dirtyCount > 0 && (
                             <div className="text-[10px] text-status-warning font-semibold mt-0.5">
@@ -1427,7 +1492,7 @@ export const RollCallAttendanceView: React.FC = () => {
         isOpen={isSqlModalOpen}
         onClose={() => setIsSqlModalOpen(false)}
         title="Supabase SQL Schema — roll_call_evidences"
-        subtitle="Chạy đoạn SQL này trong Supabase SQL Editor để build lại bảng roll_call_evidences chuẩn"
+        subtitle="Chạy Migration nhanh nếu bảng đã có dữ liệu cũ, hoặc chạy Full Schema nếu tạo bảng mới"
         icon={<Database className="w-4 h-4" />}
         maxWidthClass="max-w-3xl"
         headerActions={
@@ -1435,20 +1500,51 @@ export const RollCallAttendanceView: React.FC = () => {
             {sqlCopied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-status-completed" />
-                <span>Đã copy</span>
+                <span>Đã copy Full SQL</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copy SQL</span>
+                <span>Copy Full SQL</span>
               </>
             )}
           </Button>
         }
       >
-        <pre className="text-[11px] leading-relaxed font-mono bg-slate-900 text-slate-100 p-4 rounded-[var(--radius-md)] overflow-x-auto">
-          {ROLL_CALL_EVIDENCES_SQL}
-        </pre>
+        <div className="space-y-4">
+          <div className="rounded-[var(--radius-md)] border border-sky-300 bg-sky-50/70 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-sky-900">
+                1. Thêm cột Student mark-up (Khuyên dùng — không mất dữ liệu cũ)
+              </div>
+              <Button variant="outline" size="sm" onClick={handleCopyMigrationSql}>
+                {migrationCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-status-completed" />
+                    <span>Đã copy</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy Migration</span>
+                  </>
+                )}
+              </Button>
+            </div>
+            <pre className="text-[11px] leading-relaxed font-mono bg-slate-900 text-slate-100 p-3 rounded-[var(--radius-sm)] overflow-x-auto">
+              {ROLL_CALL_MARKUP_MIGRATION_SQL}
+            </pre>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold text-ink-secondary">
+              2. Full Schema (chỉ chạy khi tạo mới bảng — có lệnh DROP TABLE)
+            </div>
+            <pre className="text-[11px] leading-relaxed font-mono bg-slate-900 text-slate-100 p-4 rounded-[var(--radius-md)] overflow-x-auto">
+              {ROLL_CALL_EVIDENCES_SQL}
+            </pre>
+          </div>
+        </div>
       </ModalShell>
     </div>
   );
