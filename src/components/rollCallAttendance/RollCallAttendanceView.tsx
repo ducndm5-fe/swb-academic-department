@@ -21,6 +21,7 @@ import {
   Search,
   Trash2,
   UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../AuthGate';
 import { ExamEvidenceEmailItem, ExamEvidenceScreenshot } from '../../types/examEvidence';
@@ -40,6 +41,7 @@ import {
 } from '../../services/rollCallAttendanceService';
 import {
   compressImageBlobToScreenshot,
+  getReadableEmailPlainText,
   looksLikeEmlText,
   parseEmailFileToEvidenceItem,
   parseEmlText,
@@ -168,7 +170,9 @@ export const RollCallAttendanceView: React.FC = () => {
   const [rawAttendanceCount, setRawAttendanceCount] = useState<number>(0);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'missing' | 'proxy_evidence'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'missing' | 'proxy_evidence' | 'markup'>(
+    'all'
+  );
   const [expandedRowKeys, setExpandedRowKeys] = useState<Set<string>>(new Set());
   const [openUploadDayKeys, setOpenUploadDayKeys] = useState<Set<string>>(new Set());
 
@@ -184,6 +188,7 @@ export const RollCallAttendanceView: React.FC = () => {
   const [sqlCopied, setSqlCopied] = useState<boolean>(false);
   const [migrationCopied, setMigrationCopied] = useState<boolean>(false);
   const [previewEmail, setPreviewEmail] = useState<ExamEvidenceEmailItem | null>(null);
+  const [emailPreviewMode, setEmailPreviewMode] = useState<'plain' | 'raw'>('plain');
   const [previewScreenshot, setPreviewScreenshot] = useState<ExamEvidenceScreenshot | null>(null);
   const [pasteModalTarget, setPasteModalTarget] = useState<{
     row: RollCallClassRow;
@@ -614,9 +619,16 @@ export const RollCallAttendanceView: React.FC = () => {
     const q = searchQuery.trim().toLowerCase();
     return rows.filter((row) => {
       const evStats = classEvidenceCountMap.get(row.classTermKey);
-      const hasProxyEv = Boolean(evStats && (evStats.proxySavedCount > 0 || evStats.dirtyCount > 0));
+      const cs = classStatsMap.get(row.classTermKey);
+      const hasProxyEv = Boolean(
+        (evStats && evStats.proxySavedCount > 0) || (cs && cs.proxyDays > 0)
+      );
+      const hasMarkupEv = Boolean(
+        (evStats && evStats.markupSavedCount > 0) || (cs && cs.markupDays > 0)
+      );
 
       if (statusFilter === 'proxy_evidence' && !hasProxyEv) return false;
+      if (statusFilter === 'markup' && !hasMarkupEv) return false;
       if (statusFilter === 'missing' && row.uncountedPastDaysCount === 0) return false;
 
       if (!q) return true;
@@ -644,7 +656,7 @@ export const RollCallAttendanceView: React.FC = () => {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [rows, evidencesByKey, classEvidenceCountMap, searchQuery, statusFilter]);
+  }, [rows, evidencesByKey, classEvidenceCountMap, classStatsMap, searchQuery, statusFilter]);
 
   const expandAllRows = useCallback(() => {
     setExpandedRowKeys(new Set(filteredRows.map((r) => r.classTermKey)));
@@ -668,6 +680,8 @@ export const RollCallAttendanceView: React.FC = () => {
     let proxySlots = 0;
     let markupDays = 0;
     let markupSlots = 0;
+    let markupEmails = 0;
+    let markupScreenshots = 0;
     let totalEmails = 0;
     let totalScreenshots = 0;
 
@@ -683,6 +697,8 @@ export const RollCallAttendanceView: React.FC = () => {
         proxySlots += cs.proxySlots;
         markupDays += cs.markupDays;
         markupSlots += cs.markupSlots;
+        markupEmails += cs.markupEmails;
+        markupScreenshots += cs.markupScreenshots;
         totalEmails += cs.proxyEmails;
         totalScreenshots += cs.proxyScreenshots;
       }
@@ -690,6 +706,9 @@ export const RollCallAttendanceView: React.FC = () => {
 
     const classesWithEvidenceCount = Array.from(classEvidenceCountMap.values()).filter(
       (v) => v.proxySavedCount > 0
+    ).length;
+    const classesWithMarkupCount = Array.from(classEvidenceCountMap.values()).filter(
+      (v) => v.markupSavedCount > 0
     ).length;
 
     const proxySlotPct =
@@ -707,7 +726,10 @@ export const RollCallAttendanceView: React.FC = () => {
       proxySlotPct,
       markupDays,
       markupSlots,
+      markupEmails,
+      markupScreenshots,
       classesWithEvidenceCount,
+      classesWithMarkupCount,
       dirtyCount: dirtyEntries.length,
       totalEmails,
       totalScreenshots,
@@ -874,6 +896,7 @@ export const RollCallAttendanceView: React.FC = () => {
                   { id: 'all', label: `Tất cả (${stats.totalClasses})` },
                   { id: 'missing', label: `Chưa ĐD (${stats.classesWithMissingCount})` },
                   { id: 'proxy_evidence', label: `ĐD hộ (${stats.classesWithEvidenceCount})` },
+                  { id: 'markup', label: `Mark-up (${stats.classesWithMarkupCount})` },
                 ] as const
               ).map((opt) => (
                 <button
@@ -986,7 +1009,7 @@ export const RollCallAttendanceView: React.FC = () => {
       {loadError && <ErrorCard title="Lỗi tải dữ liệu" message={loadError} />}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
         <StatCard
           label="Classes in Term"
           value={stats.totalClasses}
@@ -1007,19 +1030,22 @@ export const RollCallAttendanceView: React.FC = () => {
         <StatCard
           label="Điểm danh hộ"
           value={stats.daysWithEvidence}
-          sublabel={
-            stats.markupDays > 0
-              ? `${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.markupDays} mark-up SV`
-              : `${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.totalEmails} mail · ${stats.totalScreenshots} ảnh`
-          }
+          sublabel={`${stats.proxySlots} slots (${Number.isInteger(stats.proxySlotPct) ? `${stats.proxySlotPct}%` : `${stats.proxySlotPct.toFixed(1)}%`}) · ${stats.totalEmails} mail · ${stats.totalScreenshots} ảnh`}
           accent="completed"
           icon={<CheckCircle2 className="w-4 h-4" />}
+        />
+        <StatCard
+          label="Student mark-up"
+          value={stats.markupDays}
+          sublabel={`${stats.markupSlots} slots · ${stats.markupEmails} mail · ${stats.markupScreenshots} ảnh`}
+          accent="studying"
+          icon={<UserPlus className="w-4 h-4" />}
         />
         <StatCard
           label="Unsaved Changes"
           value={stats.dirtyCount}
           sublabel={stats.dirtyCount > 0 ? 'Chờ bấm Save' : 'Đã đồng bộ'}
-          accent={stats.dirtyCount > 0 ? 'studying' : 'neutral'}
+          accent={stats.dirtyCount > 0 ? 'warning' : 'neutral'}
           icon={<Save className="w-4 h-4" />}
         />
       </div>
@@ -1047,7 +1073,9 @@ export const RollCallAttendanceView: React.FC = () => {
           title="Không tìm thấy lớp phù hợp"
           description={
             statusFilter === 'proxy_evidence'
-              ? 'Chưa có lớp nào được đính kèm minh chứng điểm danh hộ trong kỳ này.'
+              ? 'Chưa có lớp nào được đính kèm minh chứng điểm danh hộ cả lớp trong kỳ này.'
+              : statusFilter === 'markup'
+              ? 'Chưa có lớp nào có minh chứng Student mark-up trong kỳ này.'
               : statusFilter === 'missing'
               ? 'Tất cả các lớp trong kỳ đã được điểm danh đầy đủ đến hiện tại.'
               : 'Thử thay đổi từ khóa tìm kiếm.'
@@ -1301,7 +1329,10 @@ export const RollCallAttendanceView: React.FC = () => {
                               onRequestDeleteDay={(targetRow, targetDay) =>
                                 setPendingDeleteTarget({ row: targetRow, day: targetDay })
                               }
-                              onPreviewEmail={setPreviewEmail}
+                              onPreviewEmail={(mail) => {
+                                setEmailPreviewMode('plain');
+                                setPreviewEmail(mail);
+                              }}
                               onPreviewScreenshot={setPreviewScreenshot}
                             />
                           </td>
@@ -1377,60 +1408,107 @@ export const RollCallAttendanceView: React.FC = () => {
       <ModalShell
         isOpen={Boolean(previewEmail)}
         onClose={() => setPreviewEmail(null)}
-        title={previewEmail?.subject || previewEmail?.fileName || 'Email Preview'}
+        title={previewEmail?.fileName || previewEmail?.subject || 'Email Preview'}
         subtitle={
           previewEmail
-            ? `${previewEmail.fileName}${previewEmail.date ? ` · ${previewEmail.date}` : ''}`
+            ? `${previewEmail.subject && previewEmail.subject !== previewEmail.fileName ? `Subject: ${previewEmail.subject}` : ''}${previewEmail.subject && previewEmail.subject !== previewEmail.fileName && previewEmail.date ? ' · ' : ''}${previewEmail.date || ''}` || undefined
             : undefined
         }
         icon={<Mail className="w-4 h-4" />}
         maxWidthClass="max-w-3xl"
         headerActions={
           previewEmail && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => downloadEmailEvidenceItem(previewEmail)}
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download</span>
-            </Button>
+            <div className="flex items-center gap-1.5">
+              {previewEmail.fileType !== 'msg' &&
+                previewEmail.rawContent &&
+                !previewEmail.rawContent.startsWith('data:') && (
+                  <div className="inline-flex items-center bg-surface-subtle p-0.5 rounded-[var(--radius-sm)] border border-border-hairline">
+                    <button
+                      type="button"
+                      onClick={() => setEmailPreviewMode('plain')}
+                      className={`px-2 py-1 text-[11px] font-semibold rounded-[4px] transition-colors cursor-pointer ${
+                        emailPreviewMode === 'plain'
+                          ? 'bg-surface text-ink-primary shadow-(--shadow-card)'
+                          : 'text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      Plain text
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEmailPreviewMode('raw')}
+                      className={`px-2 py-1 text-[11px] font-semibold rounded-[4px] transition-colors cursor-pointer ${
+                        emailPreviewMode === 'raw'
+                          ? 'bg-surface text-ink-primary shadow-(--shadow-card)'
+                          : 'text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      Raw .eml
+                    </button>
+                  </div>
+                )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => downloadEmailEvidenceItem(previewEmail)}
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download</span>
+              </Button>
+            </div>
           )
         }
       >
-        {previewEmail && (
-          <div className="space-y-3 text-xs">
-            <div className="rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline p-3 space-y-1">
-              <div>
-                <span className="font-semibold text-ink-muted">Subject:</span>{' '}
-                <span className="font-semibold text-ink-primary">{previewEmail.subject}</span>
+        {previewEmail && (() => {
+          const plainText = getReadableEmailPlainText(previewEmail);
+          return (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline p-3 space-y-1">
+                <div>
+                  <span className="font-semibold text-ink-muted">File:</span>{' '}
+                  <span className="font-mono font-semibold text-brand-navy">
+                    {previewEmail.fileName}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-ink-muted">Subject:</span>{' '}
+                  <span className="font-semibold text-ink-primary">{previewEmail.subject}</span>
+                </div>
+                {previewEmail.from && (
+                  <div>
+                    <span className="font-semibold text-ink-muted">From:</span>{' '}
+                    <span className="text-ink-primary">{previewEmail.from}</span>
+                  </div>
+                )}
+                {previewEmail.to && (
+                  <div>
+                    <span className="font-semibold text-ink-muted">To:</span>{' '}
+                    <span className="text-ink-primary">{previewEmail.to}</span>
+                  </div>
+                )}
+                {previewEmail.date && (
+                  <div>
+                    <span className="font-semibold text-ink-muted">Date:</span>{' '}
+                    <span className="text-ink-primary">{previewEmail.date}</span>
+                  </div>
+                )}
               </div>
-              {previewEmail.from && (
-                <div>
-                  <span className="font-semibold text-ink-muted">From:</span>{' '}
-                  <span className="text-ink-primary">{previewEmail.from}</span>
-                </div>
-              )}
-              {previewEmail.to && (
-                <div>
-                  <span className="font-semibold text-ink-muted">To:</span>{' '}
-                  <span className="text-ink-primary">{previewEmail.to}</span>
-                </div>
-              )}
-              {previewEmail.date && (
-                <div>
-                  <span className="font-semibold text-ink-muted">Date:</span>{' '}
-                  <span className="text-ink-primary">{previewEmail.date}</span>
-                </div>
-              )}
-            </div>
 
-            <div className="rounded-[var(--radius-md)] border border-border-hairline bg-surface p-3.5 whitespace-pre-wrap leading-relaxed text-ink-primary max-h-[420px] overflow-y-auto">
-              {previewEmail.bodyPreview ||
-                '(Không có nội dung text xem trước — bấm Download để mở nguyên bản trong Outlook.)'}
+              {emailPreviewMode === 'raw' &&
+              previewEmail.rawContent &&
+              !previewEmail.rawContent.startsWith('data:') ? (
+                <pre className="rounded-[var(--radius-md)] border border-border-hairline bg-slate-900 text-slate-100 p-3.5 text-[11px] font-mono whitespace-pre-wrap break-words leading-relaxed max-h-[460px] overflow-y-auto">
+                  {previewEmail.rawContent}
+                </pre>
+              ) : (
+                <div className="rounded-[var(--radius-md)] border border-border-hairline bg-surface p-4 whitespace-pre-wrap break-words leading-relaxed text-ink-primary max-h-[460px] overflow-y-auto font-sans">
+                  {plainText ||
+                    '(Không có nội dung plain text xem trước — thử chuyển sang Raw .eml hoặc bấm Download để mở trong Outlook.)'}
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </ModalShell>
 
       {/* Screenshot Lightbox Modal */}

@@ -860,7 +860,7 @@ export const ClassDetailPanel: React.FC<ClassDetailPanelProps> = ({
                                               <Mail className="w-4 h-4 text-ink-muted shrink-0 group-hover:text-brand-navy" />
                                               <div className="min-w-0 flex-1">
                                                 <div className="font-medium text-ink-primary truncate group-hover:text-brand-navy">
-                                                  {mail.subject || mail.fileName}
+                                                  {mail.fileName || mail.subject}
                                                 </div>
                                                 <div className="text-[10px] text-ink-muted truncate">
                                                   {mail.fileType === 'msg'
