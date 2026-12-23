@@ -91,25 +91,58 @@ CREATE POLICY gced_roles_admin_write ON public.gced_lecturer_roles
   WITH CHECK (true);
 
 -- ----------------------------------------------------------------------------
--- 2. Ensure review audit columns exist on booking / logistics tables
+-- 2. Ensure review & edit audit columns exist on booking / logistics tables
+--    - review_note: ý kiến / đề nghị của Admin (khi duyệt, từ chối, trả về nháp)
+--    - review_action: 'approved' | 'partially_approved' | 'rejected' | 'returned_to_draft' | 'edited'
+--    - admin_edited_by / admin_edited_at: theo dõi khi Admin chỉnh sửa nội dung phiếu
 -- ----------------------------------------------------------------------------
 ALTER TABLE IF EXISTS public.gced_tutoring_bookings
   ADD COLUMN IF NOT EXISTS reviewed_by text,
   ADD COLUMN IF NOT EXISTS reviewed_at timestamptz,
-  ADD COLUMN IF NOT EXISTS review_note text;
+  ADD COLUMN IF NOT EXISTS review_note text,
+  ADD COLUMN IF NOT EXISTS review_action text,
+  ADD COLUMN IF NOT EXISTS admin_edited_by text,
+  ADD COLUMN IF NOT EXISTS admin_edited_at timestamptz;
 
 ALTER TABLE IF EXISTS public.gced_cod_bookings
   ADD COLUMN IF NOT EXISTS reviewed_by text,
   ADD COLUMN IF NOT EXISTS reviewed_at timestamptz,
-  ADD COLUMN IF NOT EXISTS review_note text;
+  ADD COLUMN IF NOT EXISTS review_note text,
+  ADD COLUMN IF NOT EXISTS review_action text,
+  ADD COLUMN IF NOT EXISTS admin_edited_by text,
+  ADD COLUMN IF NOT EXISTS admin_edited_at timestamptz;
 
 ALTER TABLE IF EXISTS public.gced_logistics_requests
   ADD COLUMN IF NOT EXISTS reviewed_by text,
   ADD COLUMN IF NOT EXISTS reviewed_at timestamptz,
-  ADD COLUMN IF NOT EXISTS review_note text;
+  ADD COLUMN IF NOT EXISTS review_note text,
+  ADD COLUMN IF NOT EXISTS review_action text,
+  ADD COLUMN IF NOT EXISTS admin_edited_by text,
+  ADD COLUMN IF NOT EXISTS admin_edited_at timestamptz;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('public.gced_tutoring_bookings')) THEN
+    ALTER TABLE public.gced_tutoring_bookings DROP CONSTRAINT IF EXISTS gced_tutoring_review_action_check;
+    ALTER TABLE public.gced_tutoring_bookings ADD CONSTRAINT gced_tutoring_review_action_check
+      CHECK (review_action IS NULL OR review_action IN ('approved', 'partially_approved', 'rejected', 'returned_to_draft', 'edited'));
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('public.gced_cod_bookings')) THEN
+    ALTER TABLE public.gced_cod_bookings DROP CONSTRAINT IF EXISTS gced_cod_review_action_check;
+    ALTER TABLE public.gced_cod_bookings ADD CONSTRAINT gced_cod_review_action_check
+      CHECK (review_action IS NULL OR review_action IN ('approved', 'partially_approved', 'rejected', 'returned_to_draft', 'edited'));
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('public.gced_logistics_requests')) THEN
+    ALTER TABLE public.gced_logistics_requests DROP CONSTRAINT IF EXISTS gced_logistics_review_action_check;
+    ALTER TABLE public.gced_logistics_requests ADD CONSTRAINT gced_logistics_review_action_check
+      CHECK (review_action IS NULL OR review_action IN ('approved', 'partially_approved', 'rejected', 'returned_to_draft', 'edited'));
+  END IF;
+END $$;
 
 -- ----------------------------------------------------------------------------
--- 3. Admin Review RLS Policies (cho phép Admin Approve / Reject / Revert Draft)
+-- 3. Admin Review & Edit RLS Policies (Approve / Reject / Revert Draft / Edit)
 --    Lưu ý: Nếu muốn giới hạn chặt theo danh sách email Admin, thay `USING (true)`
 --    bằng `USING ((auth.jwt() ->> 'email') IN ('ducndm5@fpt.edu.vn', ...))`.
 -- ----------------------------------------------------------------------------
@@ -129,4 +162,59 @@ DROP POLICY IF EXISTS gced_logistics_admin_review ON public.gced_logistics_reque
 CREATE POLICY gced_logistics_admin_review ON public.gced_logistics_requests
   FOR UPDATE TO authenticated
   USING (true)
-  WITH CHECK (status IN ('draft', 'pending_approval', 'approved', 'rejected'));
+  WITH CHECK (status IN ('draft', 'pending_approval', 'partially_approved', 'approved', 'rejected'));
+
+-- ----------------------------------------------------------------------------
+-- 4. Logistics Item-Level Approval Migration (mở rộng status + backfill items)
+-- ----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_constraint text;
+BEGIN
+  FOR v_constraint IN
+    SELECT con.conname
+    FROM pg_constraint con
+    JOIN pg_class rel ON rel.oid = con.conrelid
+    JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+    WHERE nsp.nspname = 'public'
+      AND rel.relname = 'gced_logistics_requests'
+      AND con.contype = 'c'
+      AND pg_get_constraintdef(con.oid) ILIKE '%status%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.gced_logistics_requests DROP CONSTRAINT IF EXISTS %I', v_constraint);
+  END LOOP;
+END $$;
+
+ALTER TABLE public.gced_logistics_requests
+  ADD CONSTRAINT gced_logistics_status_check
+  CHECK (status IN ('draft', 'pending_approval', 'partially_approved', 'approved', 'rejected'));
+
+UPDATE public.gced_logistics_requests
+SET items = (
+  SELECT jsonb_agg(
+    elem || jsonb_build_object(
+      'item_id', COALESCE(NULLIF(elem->>'item_id', ''), gen_random_uuid()::text),
+      'item_status', COALESCE(
+        NULLIF(elem->>'item_status', ''),
+        CASE
+          WHEN status = 'approved' THEN 'approved'
+          WHEN status = 'rejected' THEN 'rejected'
+          ELSE 'pending'
+        END
+      ),
+      'approved_quantity', CASE
+        WHEN elem ? 'approved_quantity' THEN elem->'approved_quantity'
+        WHEN status = 'approved' THEN elem->'quantity'
+        WHEN status = 'rejected' THEN '0'::jsonb
+        ELSE 'null'::jsonb
+      END,
+      'admin_note', COALESCE(elem->'admin_note', 'null'::jsonb),
+      'reviewed_by', COALESCE(elem->'reviewed_by', 'null'::jsonb),
+      'reviewed_at', COALESCE(elem->'reviewed_at', 'null'::jsonb)
+    )
+    ORDER BY ord
+  )
+  FROM jsonb_array_elements(items) WITH ORDINALITY AS t(elem, ord)
+)
+WHERE jsonb_typeof(items) = 'array'
+  AND jsonb_array_length(items) > 0;

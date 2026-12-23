@@ -223,7 +223,7 @@ const STUDENT_QUANTITY_REPORT = {
   href: 'https://docs.google.com/spreadsheets/d/106OcTQTqNmME46f9SblZuFIAHYn74xjpib8K5u31Kn8/edit?gid=1317422955#gid=1317422955',
 };
 
-const HANDBOOKS: HandbookDocument[] = [
+const GUIDELINES: HandbookDocument[] = [
   {
     id: 'supplementary-assessment-dec-2026',
     category: 'Assessment Policy',
@@ -247,39 +247,6 @@ const HANDBOOKS: HandbookDocument[] = [
     icon: ListChecks,
   },
   {
-    id: 'qea-handbook-2026',
-    category: 'Quality Assurance',
-    title: 'QEA Handbook 2026',
-    description:
-      'TNE Partnerships QEA levels, Smartsheet workflows, timelines, and capstone rules.',
-    href: '/assets/aistudio/QEA_Handbook_2026_8279d2bc.pdf',
-    downloadName: 'QEA_Handbook_2026.pdf',
-    meta: 'PDF · 26 pages',
-    icon: BookOpen,
-  },
-  {
-    id: 'academic-integrity-handbook-2026',
-    category: 'Integrity & Misconduct',
-    title: 'Academic Integrity Handbook 2026',
-    description:
-      'Misconduct tiers, intervention matrix, Smartsheet tracker, and outcome procedures.',
-    href: '/assets/aistudio/Academic_Integrity_Handbook_2026_d5a0ed22.pdf',
-    downloadName: 'Academic_Integrity_Handbook_2026.pdf',
-    meta: 'PDF · 33 pages',
-    icon: ShieldAlert,
-  },
-  {
-    id: 'svap-student-handbook-2026',
-    category: 'Student Regulations',
-    title: 'SVAP Student Handbook 2026',
-    description:
-      'Course plans, academic policies, key contacts, and the 2026 calendar across locations.',
-    href: '/assets/aistudio/SVAP_Student_Handbook_Jan_2026_-_Final_All_Locations_13bd319c.pdf',
-    downloadName: 'SVAP_Student_Handbook_Jan_2026.pdf',
-    meta: 'PDF · 64 pages',
-    icon: FileText,
-  },
-  {
     id: 'academic-manual-ver2',
     category: 'Academic Operations · 07-QT/FIA',
     title: 'Academic Operations Manual (Ver 2)',
@@ -300,6 +267,53 @@ const HANDBOOKS: HandbookDocument[] = [
     downloadName: 'Partner_Relations_Quality_Process_10-QT.pdf',
     meta: 'PDF · 11 pages',
     icon: Handshake,
+  },
+];
+
+const HANDBOOKS: HandbookDocument[] = [
+  {
+    id: 'svap-student-handbook-jan-2027',
+    category: 'Student Regulations · Jan-27',
+    title: 'SVAP Student Handbook 2027 (Jan-27)',
+    description:
+      'Official handbook for Semester January 2027: courses, majors & minors, academic policies, key dates, and student support.',
+    href: '/assets/aistudio/3411_SUT_Vietnam_SVAP_Handbook_Jan_2027_c56148b7.pdf',
+    downloadName: 'SVAP_Student_Handbook_Jan_2027.pdf',
+    meta: 'PDF · 56 pages',
+    icon: FileText,
+  },
+  {
+    id: 'svap-student-handbook-2026',
+    category: 'Student Regulations · Sep-26',
+    title: 'SVAP Student Handbook 2026 (Sep-26)',
+    description:
+      'Course plans, academic policies, key contacts, and the 2026 calendar across locations.',
+    href: '/assets/aistudio/SVAP_Student_Handbook_Jan_2026_-_Final_All_Locations_13bd319c.pdf',
+    downloadName: 'SVAP_Student_Handbook_Sep_2026.pdf',
+    meta: 'PDF · 64 pages',
+    icon: FileText,
+  },
+  {
+    id: 'qea-handbook-2026',
+    category: 'Quality Assurance',
+    title: 'QEA Handbook 2026',
+    description:
+      'TNE Partnerships QEA levels, Smartsheet workflows, timelines, and capstone rules.',
+    href: '/assets/aistudio/QEA_Handbook_2026_8279d2bc.pdf',
+    downloadName: 'QEA_Handbook_2026.pdf',
+    meta: 'PDF · 26 pages',
+    icon: BookOpen,
+  },
+  {
+    id: 'academic-integrity-handbook-2026',
+    category: 'Integrity & Misconduct',
+    title: 'Academic Integrity Handbook 2026',
+    description:
+      'Misconduct tiers, intervention matrix, Smartsheet tracker, and outcome procedures.',
+    href: '/assets/aistudio/Academic_Integrity_Handbook_2026_d5a0ed22.pdf',
+    downloadName: 'Academic_Integrity_Handbook_2026.pdf',
+    meta: 'PDF · 33 pages',
+    icon: ShieldAlert,
   },
 ];
 
@@ -412,6 +426,64 @@ const STAFF_WORKLOAD_CALENDAR = {
 };
 
 const LOGO_SRC = '/logo-sut.png';
+
+const DocumentCard: React.FC<{ doc: HandbookDocument }> = ({ doc }) => {
+  const IconComponent = doc.icon;
+  return (
+    <article className="flex flex-col justify-between bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)">
+      <div>
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div
+            className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <IconComponent className="w-5 h-5" strokeWidth={2} />
+          </div>
+
+          <div className="text-right text-xs text-ink-muted">
+            <span className="block font-medium text-ink-secondary">
+              {doc.category}
+            </span>
+            <span className="block font-mono tabular-nums">
+              {doc.meta}
+            </span>
+          </div>
+        </div>
+
+        <h3 className="text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
+          {doc.title}
+        </h3>
+
+        <p className="mt-2 text-sm text-ink-secondary">
+          {doc.description}
+        </p>
+      </div>
+
+      <div className="mt-6 pt-2 flex flex-wrap gap-2.5">
+        <a
+          href={doc.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${doc.title} PDF in a new tab`}
+          className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+        >
+          <span>Open PDF</span>
+          <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+        </a>
+
+        <a
+          href={doc.href}
+          download={doc.downloadName}
+          aria-label={`Download ${doc.title} PDF`}
+          className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-surface border border-brand-red/35 text-brand-red-hover text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+        >
+          <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Download</span>
+        </a>
+      </div>
+    </article>
+  );
+};
 
 export const LandingView: React.FC = () => {
   const [logoError, setLogoError] = useState(false);
@@ -748,88 +820,60 @@ export const LandingView: React.FC = () => {
         </div>
       </section>
 
-      {/* Handbooks & Guidelines */}
-      <section aria-labelledby="section-handbooks">
-        <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <div>
-            <h2
-              id="section-handbooks"
-              className="text-lg sm:text-xl font-bold text-brand-navy"
-            >
-              Handbooks &amp; Guidelines
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              Official academic handbooks, operational manuals, and quality assurance guidelines.
-            </p>
-          </div>
-          <span className="text-xs font-mono tabular-nums text-ink-muted">
-            {String(HANDBOOKS.length).padStart(2, '0')} PDF documents
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {HANDBOOKS.map((doc) => {
-            const IconComponent = doc.icon;
-            return (
-              <article
-                key={doc.id}
-                className="flex flex-col justify-between bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)"
+      {/* Guidelines & Handbooks (Split side-by-side) */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-stretch">
+        {/* Guidelines */}
+        <section aria-labelledby="section-guidelines" className="flex flex-col">
+          <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
+            <div>
+              <h2
+                id="section-guidelines"
+                className="text-lg sm:text-xl font-bold text-brand-navy"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-3 mb-4">
-                    <div
-                      className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
-                      aria-hidden="true"
-                    >
-                      <IconComponent className="w-5 h-5" strokeWidth={2} />
-                    </div>
+                Guidelines
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-secondary">
+                Operational manuals, assessment policies, and quality guidelines.
+              </p>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">
+              {String(GUIDELINES.length).padStart(2, '0')} PDF documents
+            </span>
+          </div>
 
-                    <div className="text-right text-xs text-ink-muted">
-                      <span className="block font-medium text-ink-secondary">
-                        {doc.category}
-                      </span>
-                      <span className="block font-mono tabular-nums">
-                        {doc.meta}
-                      </span>
-                    </div>
-                  </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 flex-1">
+            {GUIDELINES.map((doc) => (
+              <DocumentCard key={doc.id} doc={doc} />
+            ))}
+          </div>
+        </section>
 
-                  <h3 className="text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
-                    {doc.title}
-                  </h3>
+        {/* Handbooks */}
+        <section aria-labelledby="section-handbooks" className="flex flex-col">
+          <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
+            <div>
+              <h2
+                id="section-handbooks"
+                className="text-lg sm:text-xl font-bold text-brand-navy"
+              >
+                Handbooks
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-secondary">
+                Official academic and student handbooks across semesters.
+              </p>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">
+              {String(HANDBOOKS.length).padStart(2, '0')} PDF documents
+            </span>
+          </div>
 
-                  <p className="mt-2 text-sm text-ink-secondary">
-                    {doc.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 pt-2 flex flex-wrap gap-2.5">
-                  <a
-                    href={doc.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${doc.title} PDF in a new tab`}
-                    className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-                  >
-                    <span>Open PDF</span>
-                    <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </a>
-
-                  <a
-                    href={doc.href}
-                    download={doc.downloadName}
-                    aria-label={`Download ${doc.title} PDF`}
-                    className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-surface border border-brand-red/35 text-brand-red-hover text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-                  >
-                    <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Download</span>
-                  </a>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 flex-1">
+            {HANDBOOKS.map((doc) => (
+              <DocumentCard key={doc.id} doc={doc} />
+            ))}
+          </div>
+        </section>
+      </div>
 
       {/* Academic Calendar 2027 */}
       <section aria-labelledby="section-academic-calendar">

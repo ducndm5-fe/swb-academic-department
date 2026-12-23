@@ -10,7 +10,9 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Lock,
+  MessageSquareText,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Unlock,
   X,
@@ -23,6 +25,7 @@ import {
   GcedAdminSubTab,
   GcedLecturerOverviewRow,
   GcedLecturerRoleRecord,
+  GcedLogisticsItem,
   GcedPayrollCycle,
   GcedPositionType,
   GcedRequestStatus,
@@ -37,14 +40,17 @@ import {
   exportGcedOverviewCsv,
   formatDisplayDate,
   formatHours,
+  formatLogisticsSummaryLabel,
   getRecentPayrollCycles,
   isDateInRange,
   loadGcedAdminBundle,
   loadGcedAdminTerms,
   reviewGcedRequest,
+  reviewLogisticsItems,
+  updateGcedRequestDetails,
   upsertGcedLecturerRole,
 } from '../../services/gcedAdminService';
-import { Button, DrawerShell, SectionCard, StatusBadge } from '../ui';
+import { Button, DrawerShell, ModalShell, SectionCard, StatusBadge } from '../ui';
 import { GcedAdminOverviewTab } from './GcedAdminOverviewTab';
 import { GcedApprovalsTab } from './GcedApprovalsTab';
 import { GcedRolesQuotaTab } from './GcedRolesQuotaTab';
@@ -90,6 +96,11 @@ export const GcedLecturersAdminView: React.FC = () => {
 
   // Drawer inline role editor state
   const [drawerRoleDraft, setDrawerRoleDraft] = useState<GcedLecturerRoleRecord | null>(null);
+  const [drawerDecisionModal, setDrawerDecisionModal] = useState<{
+    item: GcedUnifiedApprovalItem;
+    decision: 'rejected' | 'draft';
+  } | null>(null);
+  const [drawerReviewNote, setDrawerReviewNote] = useState<string>('');
 
   const showToast = useCallback((tone: ToastState['tone'], message: string) => {
     setToast({ tone, message });
@@ -156,7 +167,10 @@ export const GcedLecturersAdminView: React.FC = () => {
   );
 
   const totalPendingCount = useMemo(
-    () => unifiedApprovals.filter((i) => i.status === 'pending_approval').length,
+    () =>
+      unifiedApprovals.filter(
+        (i) => i.status === 'pending_approval' || i.status === 'partially_approved'
+      ).length,
     [unifiedApprovals]
   );
 
@@ -306,6 +320,7 @@ export const GcedLecturersAdminView: React.FC = () => {
         decision,
         reviewerEmail,
         reviewNote: note,
+        logisticsItems: item.rawLogistics?.items,
       });
       if (!res.success) {
         showToast('error', res.error || 'Không thể cập nhật trạng thái.');
@@ -323,6 +338,8 @@ export const GcedLecturersAdminView: React.FC = () => {
                 reviewed_by: reviewerEmail || 'admin',
                 reviewed_at: nowIso,
                 review_note: (note || '').trim() || null,
+                ...(res.reviewAction ? { review_action: res.reviewAction } : {}),
+                ...(item.kind === 'logistics' && res.updatedItems ? { items: res.updatedItems } : {}),
               }
             : row
         );
@@ -341,6 +358,105 @@ export const GcedLecturersAdminView: React.FC = () => {
           ? 'Đã từ chối'
           : 'Đã trả về nháp';
       showToast('success', `${actionLabel}: ${item.summary_title}`);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleReviewLogisticsItems = async (
+    item: GcedUnifiedApprovalItem,
+    draftItems: GcedLogisticsItem[],
+    note?: string
+  ): Promise<boolean> => {
+    setIsMutating(true);
+    try {
+      const res = await reviewLogisticsItems({
+        id: item.id,
+        items: draftItems,
+        reviewerEmail,
+        reviewNote: note,
+      });
+      if (!res.success || !res.nextStatus || !res.nextItems) {
+        showToast('error', res.error || 'Không thể lưu kết quả duyệt từng vật tư.');
+        if (res.tableMissing) setIsSqlModalOpen(true);
+        return false;
+      }
+
+      const nowIso = new Date().toISOString();
+      setBundle((prev) =>
+        prev
+          ? {
+              ...prev,
+              logisticsRequests: prev.logisticsRequests.map((row) =>
+                row.id === item.id
+                  ? {
+                      ...row,
+                      status: res.nextStatus!,
+                      items: res.nextItems!,
+                      reviewed_by: reviewerEmail || 'admin',
+                      reviewed_at: nowIso,
+                      review_note: (note || '').trim() || null,
+                      ...(res.reviewAction ? { review_action: res.reviewAction } : {}),
+                    }
+                  : row
+              ),
+            }
+          : prev
+      );
+
+      const stText =
+        res.nextStatus === 'approved'
+          ? 'Đã duyệt toàn bộ'
+          : res.nextStatus === 'rejected'
+          ? 'Đã từ chối toàn bộ'
+          : res.nextStatus === 'partially_approved'
+          ? 'Duyệt một phần'
+          : 'Chờ duyệt';
+      showToast('success', `Đã lưu kết quả duyệt vật tư (${stText}): ${item.summary_title}`);
+      return true;
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleUpdateRequestDetails = async (
+    item: GcedUnifiedApprovalItem,
+    fields: Record<string, any>
+  ): Promise<boolean> => {
+    setIsMutating(true);
+    try {
+      const res = await updateGcedRequestDetails({
+        kind: item.kind,
+        id: item.id,
+        fields,
+        editorEmail: reviewerEmail,
+      });
+      if (!res.success || !res.savedFields) {
+        showToast('error', res.error || 'Không thể lưu thay đổi thông tin phiếu.');
+        if (res.tableMissing) setIsSqlModalOpen(true);
+        return false;
+      }
+
+      const patch = res.savedFields;
+      const applyEdit = <T extends { id: string }>(arr: T[]): T[] =>
+        arr.map((row) => (row.id === item.id ? { ...row, ...patch } : row));
+
+      setBundle((prev) => {
+        if (!prev) return prev;
+        if (item.kind === 'tutoring') return { ...prev, tutoringBookings: applyEdit(prev.tutoringBookings) };
+        if (item.kind === 'cod') return { ...prev, codBookings: applyEdit(prev.codBookings) };
+        return { ...prev, logisticsRequests: applyEdit(prev.logisticsRequests) };
+      });
+
+      if (res.auditColumnsMissing) {
+        showToast(
+          'warning',
+          `Đã lưu thay đổi (${item.summary_title}). Chạy bổ sung SQL Schema để lưu vết người chỉnh sửa (admin_edited_by/at).`
+        );
+      } else {
+        showToast('success', `Đã cập nhật thông tin: ${item.summary_title}`);
+      }
+      return true;
     } finally {
       setIsMutating(false);
     }
@@ -500,7 +616,15 @@ export const GcedLecturersAdminView: React.FC = () => {
           <div className="flex items-start gap-2.5 text-amber-950 text-xs">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              {missingTablesCount === 1 && !bundle.tableState.rolesTermScoped && bundle.tableState.lecturerRoles ? (
+              {missingTablesCount === 1 && !bundle.tableState.reviewAuditColumns ? (
+                <>
+                  <strong>Cần bổ sung cột ghi vết duyệt & chỉnh sửa Admin.</strong> Bấm{' '}
+                  <strong>SQL Schema</strong> để copy đoạn migration thêm{' '}
+                  <code className="font-mono">review_action</code>,{' '}
+                  <code className="font-mono">admin_edited_by</code>,{' '}
+                  <code className="font-mono">admin_edited_at</code> (dữ liệu hiện tại vẫn hoạt động bình thường).
+                </>
+              ) : missingTablesCount === 1 && !bundle.tableState.rolesTermScoped && bundle.tableState.lecturerRoles ? (
                 <>
                   <strong>Bảng gced_lecturer_roles cần nâng cấp theo từng học kỳ.</strong> Bấm{' '}
                   <strong>SQL Schema</strong> để copy đoạn migration bổ sung cột{' '}
@@ -512,7 +636,7 @@ export const GcedLecturersAdminView: React.FC = () => {
                   <strong>Phát hiện {missingTablesCount} mục Supabase cần thiết lập/nâng cấp.</strong>{' '}
                   Bấm <strong>SQL Schema</strong> để copy đoạn migration tạo/nâng cấp{' '}
                   <code className="font-mono">gced_lecturer_roles</code> (theo từng kỳ +{' '}
-                  Programme Head) và cấp quyền phê duyệt Admin (không mất dữ liệu cũ).
+                  Programme Head), cột audit <code className="font-mono">review_action / admin_edited_*</code> và cấp quyền phê duyệt Admin (không mất dữ liệu cũ).
                 </>
               )}
             </div>
@@ -572,6 +696,8 @@ export const GcedLecturersAdminView: React.FC = () => {
           {activeSubTab === 'overview' && (
             <GcedAdminOverviewTab
               rows={overviewRows}
+              codBookings={bundle.codBookings}
+              tutoringBookings={bundle.tutoringBookings}
               cycle={activeCycle}
               termCode={selectedTermCode}
               onInspectLecturer={(row) => setInspectedUser(row.profile.localUser)}
@@ -590,6 +716,8 @@ export const GcedLecturersAdminView: React.FC = () => {
               lecturerFilter={approvalLecturerFilter}
               onChangeLecturerFilter={setApprovalLecturerFilter}
               onReviewOne={handleReviewOne}
+              onReviewLogisticsItems={handleReviewLogisticsItems}
+              onUpdateRequestDetails={handleUpdateRequestDetails}
               onBatchApprove={handleBatchApprove}
               isMutating={isMutating}
             />
@@ -873,6 +1001,9 @@ export const GcedLecturersAdminView: React.FC = () => {
                               <div className="text-[11px] text-ink-muted font-mono">
                                 {formatDisplayDate(it.target_date)} · {it.time_label}
                                 {it.hours > 0 ? ` · ${formatHours(it.hours)}h` : ''}
+                                {it.rawLogistics && it.logisticsSummary
+                                  ? ` · ${formatLogisticsSummaryLabel(it.logisticsSummary)}`
+                                  : ''}
                                 {inCycle ? ' · Trong chu kỳ' : ''}
                               </div>
                             </div>
@@ -880,6 +1011,8 @@ export const GcedLecturersAdminView: React.FC = () => {
                               variant={
                                 it.status === 'approved'
                                   ? 'completed'
+                                  : it.status === 'partially_approved'
+                                  ? 'studying'
                                   : it.status === 'pending_approval'
                                   ? 'warning'
                                   : it.status === 'rejected'
@@ -889,6 +1022,8 @@ export const GcedLecturersAdminView: React.FC = () => {
                             >
                               {it.status === 'approved'
                                 ? 'Đã duyệt'
+                                : it.status === 'partially_approved'
+                                ? 'Duyệt một phần'
                                 : it.status === 'pending_approval'
                                 ? 'Chờ duyệt'
                                 : it.status === 'rejected'
@@ -896,8 +1031,15 @@ export const GcedLecturersAdminView: React.FC = () => {
                                 : 'Nháp'}
                             </StatusBadge>
                           </div>
-                          {it.status === 'pending_approval' && (
-                            <div className="flex items-center gap-1.5 pt-1">
+                          {it.review_note && (
+                            <div className="flex items-start gap-1.5 text-[11px] text-ink-secondary bg-surface-subtle/80 border border-border-hairline rounded-[var(--radius-sm)] px-2 py-1">
+                              <MessageSquareText className="w-3.5 h-3.5 text-ink-muted shrink-0 mt-0.5" />
+                              <span className="break-words">{it.review_note}</span>
+                            </div>
+                          )}
+                          {(it.status === 'pending_approval' ||
+                            it.status === 'partially_approved') && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
                               <Button
                                 variant="navy"
                                 size="sm"
@@ -905,18 +1047,31 @@ export const GcedLecturersAdminView: React.FC = () => {
                                 onClick={() => handleReviewOne(it, 'approved')}
                               >
                                 <Check className="w-3 h-3" />
-                                <span>Duyệt</span>
+                                <span>{it.kind === 'logistics' ? 'Duyệt hết' : 'Duyệt'}</span>
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={isMutating}
+                                onClick={() => {
+                                  setDrawerReviewNote(it.review_note || '');
+                                  setDrawerDecisionModal({ item: it, decision: 'draft' });
+                                }}
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Trả nháp</span>
                               </Button>
                               <Button
                                 variant="danger"
                                 size="sm"
                                 disabled={isMutating}
-                                onClick={() =>
-                                  handleReviewOne(it, 'rejected', 'Từ chối nhanh từ bảng chi tiết')
-                                }
+                                onClick={() => {
+                                  setDrawerReviewNote(it.review_note || '');
+                                  setDrawerDecisionModal({ item: it, decision: 'rejected' });
+                                }}
                               >
                                 <X className="w-3 h-3" />
-                                <span>Từ chối</span>
+                                <span>{it.kind === 'logistics' ? 'Từ chối hết' : 'Từ chối'}</span>
                               </Button>
                             </div>
                           )}
@@ -930,6 +1085,85 @@ export const GcedLecturersAdminView: React.FC = () => {
           </div>
         )}
       </DrawerShell>
+
+      {/* Drawer Reject / Return to Draft Comment Modal */}
+      <ModalShell
+        isOpen={Boolean(drawerDecisionModal)}
+        onClose={() => setDrawerDecisionModal(null)}
+        maxWidthClass="max-w-md"
+        ariaLabel={
+          drawerDecisionModal?.decision === 'draft'
+            ? 'Trả yêu cầu về nháp'
+            : 'Từ chối yêu cầu'
+        }
+      >
+        {drawerDecisionModal && (
+          <div className="p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-ink-primary">
+                  {drawerDecisionModal.decision === 'draft'
+                    ? 'Trả yêu cầu về nháp'
+                    : 'Từ chối yêu cầu'}
+                </h3>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  [{drawerDecisionModal.item.kind.toUpperCase()}]{' '}
+                  {drawerDecisionModal.item.summary_title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerDecisionModal(null)}
+                aria-label="Đóng"
+                className="p-1 rounded-[var(--radius-sm)] text-ink-muted hover:text-ink-primary hover:bg-surface-subtle cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold uppercase text-ink-muted">
+                Ý kiến / đề nghị cho giảng viên (không bắt buộc)
+              </label>
+              <textarea
+                rows={3}
+                value={drawerReviewNote}
+                onChange={(e) => setDrawerReviewNote(e.target.value)}
+                placeholder={
+                  drawerDecisionModal.decision === 'draft'
+                    ? 'Ví dụ: Vui lòng bổ sung phòng học hoặc cập nhật lại khung giờ…'
+                    : 'Ví dụ: Trùng lịch sự kiện khoa, đề nghị đổi sang ngày khác…'
+                }
+                className="w-full px-3 py-2 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-xs text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-navy/20 resize-y"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDrawerDecisionModal(null)}
+                disabled={isMutating}
+              >
+                Hủy
+              </Button>
+              <Button
+                variant={drawerDecisionModal.decision === 'draft' ? 'navy' : 'danger'}
+                size="sm"
+                loading={isMutating}
+                onClick={async () => {
+                  const target = drawerDecisionModal;
+                  await handleReviewOne(target.item, target.decision, drawerReviewNote);
+                  setDrawerDecisionModal(null);
+                  setDrawerReviewNote('');
+                }}
+              >
+                {drawerDecisionModal.decision === 'draft' ? 'Xác nhận trả nháp' : 'Xác nhận từ chối'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </ModalShell>
 
       {/* SQL Schema Modal */}
       {bundle && (

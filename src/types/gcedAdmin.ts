@@ -1,8 +1,22 @@
 export type GcedAdminSubTab = 'overview' | 'approvals' | 'roles' | 'reports';
 
-export type GcedRequestStatus = 'draft' | 'pending_approval' | 'approved' | 'rejected';
+export type GcedRequestStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'partially_approved'
+  | 'approved'
+  | 'rejected';
+
+export type GcedLogisticsItemStatus = 'pending' | 'approved' | 'rejected';
 
 export type GcedRequestKind = 'tutoring' | 'cod' | 'logistics';
+
+export type GcedReviewAction =
+  | 'approved'
+  | 'partially_approved'
+  | 'rejected'
+  | 'returned_to_draft'
+  | 'edited';
 
 export type GcedPositionType =
   | 'programme_head'
@@ -143,6 +157,9 @@ export interface GcedTutoringBooking {
   reviewed_by?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  review_action?: GcedReviewAction | null;
+  admin_edited_by?: string | null;
+  admin_edited_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -166,16 +183,32 @@ export interface GcedCodBooking {
   reviewed_by?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  review_action?: GcedReviewAction | null;
+  admin_edited_by?: string | null;
+  admin_edited_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
 
 export interface GcedLogisticsItem {
+  item_id?: string;
   category: string;
   item_name: string;
   quantity: number;
   unit: string;
   note?: string;
+  item_status?: GcedLogisticsItemStatus;
+  approved_quantity?: number | null;
+  admin_note?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface GcedLogisticsItemSummary {
+  total: number;
+  approved: number;
+  rejected: number;
+  pending: number;
 }
 
 export interface GcedLogisticsRequest {
@@ -199,6 +232,9 @@ export interface GcedLogisticsRequest {
   reviewed_by?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  review_action?: GcedReviewAction | null;
+  admin_edited_by?: string | null;
+  admin_edited_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -224,10 +260,14 @@ export interface GcedUnifiedApprovalItem {
   reviewed_by?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  review_action?: GcedReviewAction | null;
+  admin_edited_by?: string | null;
+  admin_edited_at?: string | null;
   created_at?: string;
   rawTutoring?: GcedTutoringBooking;
   rawCod?: GcedCodBooking;
   rawLogistics?: GcedLogisticsRequest;
+  logisticsSummary?: GcedLogisticsItemSummary;
 }
 
 export interface GcedStudentWeeklyReport {
@@ -304,6 +344,7 @@ export interface GcedLecturerOverviewRow {
   pendingTutoring: number;
   pendingCod: number;
   pendingLogistics: number;
+  partialLogistics: number;
   totalPending: number;
   // Weekly report counts in selected term
   studentReportsCount: number;
@@ -322,6 +363,7 @@ export interface GcedAdminTableState {
   tutoringBookings: boolean;
   codBookings: boolean;
   logisticsRequests: boolean;
+  reviewAuditColumns: boolean;
 }
 
 export interface GcedAdminBundle {

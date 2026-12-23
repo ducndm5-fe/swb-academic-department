@@ -8,11 +8,15 @@ import {
   GcedLecturerOverviewRow,
   GcedLecturerProfile,
   GcedLecturerRoleRecord,
+  GcedLogisticsItem,
+  GcedLogisticsItemStatus,
+  GcedLogisticsItemSummary,
   GcedLogisticsRequest,
   GcedPayrollCycle,
   GcedPositionType,
   GcedRequestKind,
   GcedRequestStatus,
+  GcedReviewAction,
   GcedStudentWeeklyReport,
   GcedStudentRosterItem,
   GcedTermOption,
@@ -111,10 +115,164 @@ export function formatHours(value: number): string {
   return Number.isInteger(n) ? `${n}` : n.toFixed(1);
 }
 
+export function calculateDurationHours(timeFrom?: string, timeTo?: string): number | null {
+  if (!timeFrom || !timeTo) return null;
+  const parse = (t: string): number | null => {
+    const m = String(t).trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (!Number.isFinite(h) || !Number.isFinite(min) || h < 0 || h > 23 || min < 0 || min > 59) {
+      return null;
+    }
+    return h * 60 + min;
+  };
+  const start = parse(timeFrom);
+  const end = parse(timeTo);
+  if (start === null || end === null || end <= start) return null;
+  return Math.round(((end - start) / 60) * 100) / 100;
+}
+
 export function isDateInRange(isoDate: string | null | undefined, start: string, end: string): boolean {
   const normalized = toIsoDate(isoDate);
   if (!normalized) return false;
   return normalized >= start && normalized <= end;
+}
+
+export function normalizeLogisticsItems(
+  rawItems: unknown,
+  ticketStatus?: GcedRequestStatus
+): GcedLogisticsItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems.map((raw: any, idx) => {
+    const qty = Math.max(0, Number(raw?.quantity) || 0);
+    const inferredStatus: GcedLogisticsItemStatus =
+      ticketStatus === 'approved'
+        ? 'approved'
+        : ticketStatus === 'rejected'
+        ? 'rejected'
+        : 'pending';
+    const itemStatus: GcedLogisticsItemStatus =
+      raw?.item_status === 'approved' ||
+      raw?.item_status === 'rejected' ||
+      raw?.item_status === 'pending'
+        ? raw.item_status
+        : inferredStatus;
+
+    let approvedQty: number | null = null;
+    if (raw?.approved_quantity !== undefined && raw?.approved_quantity !== null && raw?.approved_quantity !== '') {
+      const parsed = Number(raw.approved_quantity);
+      approvedQty = Number.isFinite(parsed) ? Math.max(0, parsed) : null;
+    } else if (itemStatus === 'approved') {
+      approvedQty = qty;
+    } else if (itemStatus === 'rejected') {
+      approvedQty = 0;
+    }
+
+    const fallbackId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `item-${idx}-${Date.now()}`;
+
+    return {
+      item_id: String(raw?.item_id || '').trim() || fallbackId,
+      category: String(raw?.category || 'General').trim(),
+      item_name: String(raw?.item_name || '').trim(),
+      quantity: qty,
+      unit: String(raw?.unit || '').trim(),
+      note: raw?.note ? String(raw.note) : '',
+      item_status: itemStatus,
+      approved_quantity: approvedQty,
+      admin_note: raw?.admin_note !== undefined && raw?.admin_note !== null ? String(raw.admin_note) : null,
+      reviewed_by: raw?.reviewed_by ? String(raw.reviewed_by) : null,
+      reviewed_at: raw?.reviewed_at ? String(raw.reviewed_at) : null,
+    };
+  });
+}
+
+export function summarizeLogisticsItems(
+  items: GcedLogisticsItem[],
+  ticketStatus?: GcedRequestStatus
+): GcedLogisticsItemSummary {
+  const norm = normalizeLogisticsItems(items, ticketStatus);
+  let approved = 0;
+  let rejected = 0;
+  let pending = 0;
+  for (const it of norm) {
+    if (it.item_status === 'approved') approved++;
+    else if (it.item_status === 'rejected') rejected++;
+    else pending++;
+  }
+  return { total: norm.length, approved, rejected, pending };
+}
+
+export function formatLogisticsSummaryLabel(summary?: GcedLogisticsItemSummary): string {
+  if (!summary || summary.total === 0) return '';
+  const parts: string[] = [];
+  if (summary.approved > 0) parts.push(`${summary.approved}/${summary.total} duyệt`);
+  if (summary.rejected > 0) parts.push(`${summary.rejected} từ chối`);
+  if (summary.pending > 0) parts.push(`${summary.pending} chờ`);
+  return parts.join(' · ');
+}
+
+export function computeLogisticsTicketStatus(items: GcedLogisticsItem[]): GcedRequestStatus {
+  if (!items || items.length === 0) return 'pending_approval';
+  let approved = 0;
+  let rejected = 0;
+  let pending = 0;
+  for (const it of items) {
+    if (it.item_status === 'approved') approved++;
+    else if (it.item_status === 'rejected') rejected++;
+    else pending++;
+  }
+  if (approved === items.length) return 'approved';
+  if (rejected === items.length) return 'rejected';
+  if (pending === items.length) return 'pending_approval';
+  return 'partially_approved';
+}
+
+export function applyBulkStatusToLogisticsItems(
+  items: GcedLogisticsItem[],
+  decision: GcedRequestStatus,
+  reviewerEmail?: string,
+  reviewNote?: string,
+  nowIso: string = new Date().toISOString()
+): GcedLogisticsItem[] {
+  const normalized = normalizeLogisticsItems(items);
+  const cleanNote = (reviewNote || '').trim();
+  const reviewer = reviewerEmail || 'admin';
+
+  if (decision === 'approved') {
+    return normalized.map((it) => ({
+      ...it,
+      item_status: 'approved',
+      approved_quantity: it.quantity,
+      admin_note: cleanNote ? cleanNote : it.admin_note ?? null,
+      reviewed_by: reviewer,
+      reviewed_at: nowIso,
+    }));
+  }
+  if (decision === 'rejected') {
+    return normalized.map((it) => ({
+      ...it,
+      item_status: 'rejected',
+      approved_quantity: 0,
+      admin_note: cleanNote ? cleanNote : it.admin_note ?? null,
+      reviewed_by: reviewer,
+      reviewed_at: nowIso,
+    }));
+  }
+  if (decision === 'draft' || decision === 'pending_approval') {
+    return normalized.map((it) => ({
+      ...it,
+      item_status: 'pending',
+      approved_quantity: null,
+      admin_note: decision === 'draft' ? null : it.admin_note ?? null,
+      reviewed_by: null,
+      reviewed_at: null,
+    }));
+  }
+  return normalized;
 }
 
 export function getPayrollCycleRange(referenceDate: Date = new Date()): GcedPayrollCycle {
@@ -228,6 +386,7 @@ export async function probeGcedAdminTables(): Promise<GcedAdminTableState> {
       tutoringBookings: false,
       codBookings: false,
       logisticsRequests: false,
+      reviewAuditColumns: false,
     };
   }
 
@@ -249,6 +408,9 @@ export async function probeGcedAdminTables(): Promise<GcedAdminTableState> {
     tutoringBookings,
     codBookings,
     logisticsRequests,
+    tutAudit,
+    codAudit,
+    logAudit,
   ] = await Promise.all([
     probe('gced_lecturer_roles', 'id'),
     probe('gced_lecturer_roles', 'term_code'),
@@ -257,6 +419,9 @@ export async function probeGcedAdminTables(): Promise<GcedAdminTableState> {
     probe('gced_tutoring_bookings'),
     probe('gced_cod_bookings'),
     probe('gced_logistics_requests'),
+    probe('gced_tutoring_bookings', 'review_action, admin_edited_by'),
+    probe('gced_cod_bookings', 'review_action, admin_edited_by'),
+    probe('gced_logistics_requests', 'review_action, admin_edited_by'),
   ]);
 
   return {
@@ -267,6 +432,7 @@ export async function probeGcedAdminTables(): Promise<GcedAdminTableState> {
     tutoringBookings,
     codBookings,
     logisticsRequests,
+    reviewAuditColumns: tutAudit && codAudit && logAudit,
   };
 }
 
@@ -435,6 +601,10 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
       rolesErrorCode === 'PGRST204' ||
       rolesErrorMsg.includes('term_code'));
 
+  const hasAuditCols = (rows: any[] | null | undefined, err: any) =>
+    !(err && isMissingTableOrColumnError(err)) &&
+    (!Array.isArray(rows) || rows.length === 0 || ('review_action' in rows[0] && 'admin_edited_by' in rows[0]));
+
   const tableState: GcedAdminTableState = {
     lecturerRoles: !rolesTableMissing,
     rolesTermScoped: !rolesTableMissing && !rolesTermColMissing,
@@ -443,6 +613,10 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
     logisticsRequests: !(logRes.error && isMissingTableOrColumnError(logRes.error)),
     studentWeeklyReports: !(swrRes.error && isMissingTableOrColumnError(swrRes.error)),
     classWeeklyReports: !(cwrRes.error && isMissingTableOrColumnError(cwrRes.error)),
+    reviewAuditColumns:
+      hasAuditCols(tutRes.data, tutRes.error) &&
+      hasAuditCols(codRes.data, codRes.error) &&
+      hasAuditCols(logRes.data, logRes.error),
   };
 
   // 1. Build lecturer master directory
@@ -756,7 +930,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
       ...r,
       id: String(r.id),
       lecturer_user: key || normalizeGcedHandle(r.lecturer_user),
-      items: Array.isArray(r.items) ? r.items : [],
+      items: normalizeLogisticsItems(r.items, r.status as GcedRequestStatus),
     } as GcedLogisticsRequest;
   });
 
@@ -859,6 +1033,9 @@ export function buildUnifiedApprovalItems(
       reviewed_by: t.reviewed_by,
       reviewed_at: t.reviewed_at,
       review_note: t.review_note,
+      review_action: t.review_action,
+      admin_edited_by: t.admin_edited_by,
+      admin_edited_at: t.admin_edited_at,
       created_at: t.created_at,
       rawTutoring: t,
     });
@@ -887,6 +1064,9 @@ export function buildUnifiedApprovalItems(
       reviewed_by: c.reviewed_by,
       reviewed_at: c.reviewed_at,
       review_note: c.review_note,
+      review_action: c.review_action,
+      admin_edited_by: c.admin_edited_by,
+      admin_edited_at: c.admin_edited_at,
       created_at: c.created_at,
       rawCod: c,
     });
@@ -895,12 +1075,14 @@ export function buildUnifiedApprovalItems(
   for (const l of bundle.logisticsRequests) {
     const prof = nameMap.get(l.lecturer_user);
     const role = bundle.rolesByUser[l.lecturer_user];
+    const normItems = normalizeLogisticsItems(l.items, l.status);
+    const logisticsSummary = summarizeLogisticsItems(normItems, l.status);
     const itemsPreview =
-      l.items.length > 0
-        ? l.items
+      normItems.length > 0
+        ? normItems
             .slice(0, 3)
             .map((it) => `${it.quantity} ${it.unit} ${it.item_name}`)
-            .join(', ') + (l.items.length > 3 ? ` (+${l.items.length - 3})` : '')
+            .join(', ') + (normItems.length > 3 ? ` (+${normItems.length - 3})` : '')
         : 'Chưa liệt kê vật tư';
     items.push({
       key: `logistics:${l.id}`,
@@ -923,15 +1105,25 @@ export function buildUnifiedApprovalItems(
       reviewed_by: l.reviewed_by,
       reviewed_at: l.reviewed_at,
       review_note: l.review_note,
+      review_action: l.review_action,
+      admin_edited_by: l.admin_edited_by,
+      admin_edited_at: l.admin_edited_at,
       created_at: l.created_at,
-      rawLogistics: l,
+      rawLogistics: { ...l, items: normItems },
+      logisticsSummary,
     });
   }
 
+  const statusRank = (s: GcedRequestStatus) => {
+    if (s === 'pending_approval') return 0;
+    if (s === 'partially_approved') return 1;
+    return 2;
+  };
+
   return items.sort((a, b) => {
-    const aPend = a.status === 'pending_approval' ? 0 : 1;
-    const bPend = b.status === 'pending_approval' ? 0 : 1;
-    if (aPend !== bPend) return aPend - bPend;
+    const ra = statusRank(a.status);
+    const rb = statusRank(b.status);
+    if (ra !== rb) return ra - rb;
     return (b.target_date || '').localeCompare(a.target_date || '');
   });
 }
@@ -986,6 +1178,7 @@ export function buildLecturerOverviewRows(
     const pendingTutoring = myTut.filter((b) => b.status === 'pending_approval').length;
     const pendingCod = myCod.filter((b) => b.status === 'pending_approval').length;
     const pendingLogistics = myLog.filter((r) => r.status === 'pending_approval').length;
+    const partialLogistics = myLog.filter((r) => r.status === 'partially_approved').length;
 
     const mySwr = bundle.studentReports.filter((r) => r.lecturer_user === profile.localUser);
     const myCwr = bundle.classReports.filter((r) => r.lecturer_user === profile.localUser);
@@ -1026,7 +1219,8 @@ export function buildLecturerOverviewRows(
       pendingTutoring,
       pendingCod,
       pendingLogistics,
-      totalPending: pendingTutoring + pendingCod + pendingLogistics,
+      partialLogistics,
+      totalPending: pendingTutoring + pendingCod + pendingLogistics + partialLogistics,
       studentReportsCount: mySwr.length,
       classReportsCount: myCwr.length,
       atRiskStudentsCount,
@@ -1060,40 +1254,236 @@ function getTableNameForKind(kind: GcedRequestKind): string {
   return 'gced_logistics_requests';
 }
 
+function statusToReviewAction(status: GcedRequestStatus): GcedReviewAction {
+  if (status === 'approved') return 'approved';
+  if (status === 'partially_approved') return 'partially_approved';
+  if (status === 'rejected') return 'rejected';
+  return 'returned_to_draft';
+}
+
+function isMissingOptionalAuditColumnError(error: any): boolean {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    (code === '42703' || code === 'PGRST204' || msg.includes('column')) &&
+    (msg.includes('review_action') || msg.includes('admin_edited_by') || msg.includes('admin_edited_at'))
+  );
+}
+
 export async function reviewGcedRequest(params: {
   kind: GcedRequestKind;
   id: string;
   decision: GcedRequestStatus;
   reviewerEmail?: string;
   reviewNote?: string;
-}): Promise<{ success: boolean; error?: string; tableMissing?: boolean }> {
+  logisticsItems?: GcedLogisticsItem[];
+}): Promise<{
+  success: boolean;
+  reviewAction?: GcedReviewAction;
+  updatedItems?: GcedLogisticsItem[];
+  error?: string;
+  tableMissing?: boolean;
+}> {
   if (!isSupabaseConfigured()) {
     return { success: false, error: 'Chưa kết nối Supabase.' };
   }
   const table = getTableNameForKind(params.kind);
   const nowIso = new Date().toISOString();
 
-  const { error } = await supabase
-    .from(table)
-    .update({
-      status: params.decision,
-      reviewed_by: params.reviewerEmail || 'admin',
-      reviewed_at: nowIso,
-      review_note: (params.reviewNote || '').trim() || null,
-      updated_at: nowIso,
-    })
-    .eq('id', params.id);
+  // Safety: never apply 'partially_approved' to Tutoring/COD
+  const safeStatus: GcedRequestStatus =
+    params.kind !== 'logistics' && params.decision === 'partially_approved'
+      ? 'pending_approval'
+      : params.decision;
+  const reviewAction = statusToReviewAction(safeStatus);
+
+  const payload: Record<string, any> = {
+    status: safeStatus,
+    reviewed_by: params.reviewerEmail || 'admin',
+    reviewed_at: nowIso,
+    review_note: (params.reviewNote || '').trim() || null,
+    review_action: reviewAction,
+    updated_at: nowIso,
+  };
+
+  let updatedItems: GcedLogisticsItem[] | undefined;
+  if (params.kind === 'logistics' && Array.isArray(params.logisticsItems)) {
+    updatedItems = applyBulkStatusToLogisticsItems(
+      params.logisticsItems,
+      safeStatus,
+      params.reviewerEmail,
+      params.reviewNote,
+      nowIso
+    );
+    payload.items = updatedItems;
+  }
+
+  let { error } = await supabase.from(table).update(payload).eq('id', params.id);
+
+  // Safe fallback if review_action migration hasn't been run yet
+  if (error && isMissingOptionalAuditColumnError(error)) {
+    delete payload.review_action;
+    const retry = await supabase.from(table).update(payload).eq('id', params.id);
+    error = retry.error;
+  }
 
   if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    const needsMigration =
+      isMissingTableOrColumnError(error) || msg.includes('status_check') || msg.includes('partially_approved');
     return {
       success: false,
-      tableMissing: isMissingTableOrColumnError(error),
-      error: isMissingTableOrColumnError(error)
-        ? 'Thiếu cột/policy phê duyệt Admin trên Supabase. Vui lòng mở nút SQL Schema và chạy đoạn Migration.'
+      tableMissing: needsMigration,
+      error: needsMigration
+        ? 'Thiếu cột/constraint hoặc policy phê duyệt Admin trên Supabase. Vui lòng mở nút SQL Schema và chạy đoạn Migration.'
         : error.message,
     };
   }
-  return { success: true };
+  return { success: true, reviewAction, updatedItems };
+}
+
+export async function updateGcedRequestDetails(params: {
+  kind: GcedRequestKind;
+  id: string;
+  fields: Record<string, any>;
+  editorEmail?: string;
+}): Promise<{
+  success: boolean;
+  savedFields?: Record<string, any>;
+  auditColumnsMissing?: boolean;
+  error?: string;
+  tableMissing?: boolean;
+}> {
+  if (!isSupabaseConfigured()) {
+    return { success: false, error: 'Chưa kết nối Supabase.' };
+  }
+  const table = getTableNameForKind(params.kind);
+  const nowIso = new Date().toISOString();
+  const editor = params.editorEmail || 'admin';
+
+  const basePayload: Record<string, any> = {
+    ...params.fields,
+    updated_at: nowIso,
+  };
+
+  const fullPayload: Record<string, any> = {
+    ...basePayload,
+    admin_edited_by: editor,
+    admin_edited_at: nowIso,
+  };
+
+  let auditColumnsMissing = false;
+  let { error } = await supabase.from(table).update(fullPayload).eq('id', params.id);
+
+  if (error && isMissingOptionalAuditColumnError(error)) {
+    auditColumnsMissing = true;
+    const retry = await supabase.from(table).update(basePayload).eq('id', params.id);
+    error = retry.error;
+  }
+
+  if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    const needsMigration =
+      isMissingTableOrColumnError(error) || msg.includes('row-level security') || msg.includes('permission');
+    return {
+      success: false,
+      tableMissing: needsMigration,
+      error: needsMigration
+        ? `Không thể lưu thay đổi (${error.message}). Vui lòng kiểm tra SQL Schema & RLS policy cho quyền UPDATE.`
+        : error.message,
+    };
+  }
+
+  return {
+    success: true,
+    auditColumnsMissing,
+    savedFields: auditColumnsMissing ? basePayload : fullPayload,
+  };
+}
+
+export async function reviewLogisticsItems(params: {
+  id: string;
+  items: GcedLogisticsItem[];
+  reviewerEmail?: string;
+  reviewNote?: string;
+}): Promise<{
+  success: boolean;
+  nextStatus?: GcedRequestStatus;
+  reviewAction?: GcedReviewAction;
+  nextItems?: GcedLogisticsItem[];
+  error?: string;
+  tableMissing?: boolean;
+}> {
+  if (!isSupabaseConfigured()) {
+    return { success: false, error: 'Chưa kết nối Supabase.' };
+  }
+  const nowIso = new Date().toISOString();
+  const reviewer = params.reviewerEmail || 'admin';
+
+  const normalized = normalizeLogisticsItems(params.items).map((it) => {
+    const status = it.item_status || 'pending';
+    let approvedQty: number | null = it.approved_quantity ?? null;
+    if (status === 'approved') {
+      approvedQty =
+        approvedQty !== null && Number.isFinite(Number(approvedQty))
+          ? Math.max(0, Number(approvedQty))
+          : it.quantity;
+    } else if (status === 'rejected') {
+      approvedQty = 0;
+    } else {
+      approvedQty = null;
+    }
+    return {
+      ...it,
+      item_status: status,
+      approved_quantity: approvedQty,
+      admin_note: (it.admin_note || '').trim() || null,
+      reviewed_by: status === 'pending' ? null : reviewer,
+      reviewed_at: status === 'pending' ? null : nowIso,
+    };
+  });
+
+  const nextStatus = computeLogisticsTicketStatus(normalized);
+  const reviewAction = statusToReviewAction(nextStatus);
+  const payload: Record<string, any> = {
+    items: normalized,
+    status: nextStatus,
+    reviewed_by: reviewer,
+    reviewed_at: nowIso,
+    review_note: (params.reviewNote || '').trim() || null,
+    review_action: reviewAction,
+    updated_at: nowIso,
+  };
+
+  let { error } = await supabase
+    .from('gced_logistics_requests')
+    .update(payload)
+    .eq('id', params.id);
+
+  if (error && isMissingOptionalAuditColumnError(error)) {
+    delete payload.review_action;
+    const retry = await supabase
+      .from('gced_logistics_requests')
+      .update(payload)
+      .eq('id', params.id);
+    error = retry.error;
+  }
+
+  if (error) {
+    const msg = String(error.message || '').toLowerCase();
+    const needsMigration =
+      isMissingTableOrColumnError(error) || msg.includes('status_check') || msg.includes('partially_approved');
+    return {
+      success: false,
+      tableMissing: needsMigration,
+      error: needsMigration
+        ? 'Bảng gced_logistics_requests chưa hỗ trợ trạng thái partially_approved. Vui lòng mở nút SQL Schema và chạy đoạn Migration.'
+        : error.message,
+    };
+  }
+
+  return { success: true, nextStatus, reviewAction, nextItems: normalized };
 }
 
 export async function batchApproveGcedRequests(
@@ -1111,6 +1501,7 @@ export async function batchApproveGcedRequests(
       decision: 'approved',
       reviewerEmail,
       reviewNote: 'Approved in batch by Academic Admin',
+      logisticsItems: item.rawLogistics?.items,
     });
     if (res.success) approved++;
     else {
@@ -1363,24 +1754,167 @@ export function exportGcedApprovalsCsv(
       'Class / Room',
       'Summary',
       'Details',
+      'Logistics Item Summary',
+      'Logistics Items Detail',
       'Reviewed By',
       'Review Note',
     ],
-    items.map((it) => [
-      it.kind.toUpperCase(),
-      it.status,
-      it.term_code,
-      it.lecturer_name,
-      it.lecturer_user,
-      GCED_POSITION_MAP[it.position].label,
-      formatDisplayDate(it.target_date),
-      it.time_label,
-      it.hours || '',
-      [it.class_name, it.room_location].filter(Boolean).join(' · '),
-      it.summary_title,
-      it.details,
-      it.reviewed_by || '',
-      it.review_note || '',
-    ])
+    items.map((it) => {
+      const logSummary = it.rawLogistics
+        ? formatLogisticsSummaryLabel(
+            it.logisticsSummary || summarizeLogisticsItems(it.rawLogistics.items, it.status)
+          )
+        : '';
+      const logDetail = it.rawLogistics
+        ? normalizeLogisticsItems(it.rawLogistics.items, it.status)
+            .map((li) => {
+              const stLabel =
+                li.item_status === 'approved'
+                  ? 'approved'
+                  : li.item_status === 'rejected'
+                  ? 'rejected'
+                  : 'pending';
+              const qtyPart =
+                li.approved_quantity !== null && li.approved_quantity !== undefined
+                  ? `${li.approved_quantity}/${li.quantity}`
+                  : `?/${li.quantity}`;
+              const notePart = li.admin_note ? ` [${li.admin_note}]` : '';
+              return `${li.item_name}: ${stLabel} (${qtyPart} ${li.unit})${notePart}`;
+            })
+            .join('; ')
+        : '';
+      return [
+        it.kind.toUpperCase(),
+        it.status,
+        it.term_code,
+        it.lecturer_name,
+        it.lecturer_user,
+        GCED_POSITION_MAP[it.position].label,
+        formatDisplayDate(it.target_date),
+        it.time_label,
+        it.hours || '',
+        [it.class_name, it.room_location].filter(Boolean).join(' · '),
+        it.summary_title,
+        it.details,
+        logSummary,
+        logDetail,
+        it.reviewed_by || '',
+        it.review_note || '',
+      ];
+    })
+  );
+}
+
+export interface GcedHoursSummaryExportRow {
+  fullName: string;
+  handle: string;
+  positionLabel: string;
+  codApproved: number;
+  codPending: number;
+  codTotal: number;
+  codCount: number;
+  tutorApproved: number;
+  tutorPending: number;
+  tutorTotal: number;
+  tutorCount: number;
+  grandApproved: number;
+  grandPending: number;
+  grandTotal: number;
+  quotaStatus: string;
+}
+
+export function exportGcedHoursSummaryCsv(
+  rows: GcedHoursSummaryExportRow[],
+  scopeLabel: string,
+  termCode: string
+): void {
+  const safeScope = scopeLabel.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const totals = rows.reduce(
+    (acc, r) => ({
+      codApproved: acc.codApproved + r.codApproved,
+      codPending: acc.codPending + r.codPending,
+      codTotal: acc.codTotal + r.codTotal,
+      codCount: acc.codCount + r.codCount,
+      tutorApproved: acc.tutorApproved + r.tutorApproved,
+      tutorPending: acc.tutorPending + r.tutorPending,
+      tutorTotal: acc.tutorTotal + r.tutorTotal,
+      tutorCount: acc.tutorCount + r.tutorCount,
+      grandApproved: acc.grandApproved + r.grandApproved,
+      grandPending: acc.grandPending + r.grandPending,
+      grandTotal: acc.grandTotal + r.grandTotal,
+    }),
+    {
+      codApproved: 0,
+      codPending: 0,
+      codTotal: 0,
+      codCount: 0,
+      tutorApproved: 0,
+      tutorPending: 0,
+      tutorTotal: 0,
+      tutorCount: 0,
+      grandApproved: 0,
+      grandPending: 0,
+      grandTotal: 0,
+    }
+  );
+
+  downloadCsv(
+    `GCED_COD_Tutor_Summary_${termCode}_${safeScope}.csv`,
+    [
+      'STT',
+      'Giảng viên',
+      'Account',
+      'Chức vụ',
+      'COD Đã duyệt (h)',
+      'COD Chờ duyệt (h)',
+      'COD Tổng (h)',
+      'Số lượt COD',
+      'Tutor Đã duyệt (h)',
+      'Tutor Chờ duyệt (h)',
+      'Tutor Tổng (h)',
+      'Số lượt Tutor',
+      'Tổng Đã duyệt (h)',
+      'Tổng Chờ duyệt (h)',
+      'Total (h)',
+      'Trạng thái định mức',
+    ],
+    [
+      ...rows.map((r, i) => [
+        i + 1,
+        r.fullName,
+        r.handle,
+        r.positionLabel,
+        r.codApproved,
+        r.codPending,
+        r.codTotal,
+        r.codCount,
+        r.tutorApproved,
+        r.tutorPending,
+        r.tutorTotal,
+        r.tutorCount,
+        r.grandApproved,
+        r.grandPending,
+        r.grandTotal,
+        r.quotaStatus,
+      ]),
+      [
+        '',
+        'TỔNG CỘNG',
+        '',
+        `${rows.length} GV`,
+        totals.codApproved,
+        totals.codPending,
+        totals.codTotal,
+        totals.codCount,
+        totals.tutorApproved,
+        totals.tutorPending,
+        totals.tutorTotal,
+        totals.tutorCount,
+        totals.grandApproved,
+        totals.grandPending,
+        totals.grandTotal,
+        '',
+      ],
+    ]
   );
 }
