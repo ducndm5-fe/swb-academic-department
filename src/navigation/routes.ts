@@ -29,6 +29,8 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   placement_check: '/placement-check',
   exam_evidence: '/exam-evidence',
   roll_call_attendance: '/roll-call-attendance',
+  transcript_pool: '/transcript-pool',
+  qr_pool: '/qr-pool',
 };
 
 export interface NavSection {
@@ -68,6 +70,11 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Lecturer & QA',
     itemIds: ['lecturer_report', 'exam_evidence', 'roll_call_attendance'],
   },
+  {
+    id: 'material_support',
+    label: 'Material support',
+    itemIds: ['transcript_pool', 'qr_pool'],
+  },
 ];
 
 export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
@@ -100,6 +107,8 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
     path: TAB_TO_PATH.roll_call_attendance,
     label: 'Roll call attendance',
   },
+  { id: 'transcript_pool', path: TAB_TO_PATH.transcript_pool, label: 'Transcript pool' },
+  { id: 'qr_pool', path: TAB_TO_PATH.qr_pool, label: 'QR pool' },
 ];
 
 const PATH_TO_TAB_MAP = new Map<string, ActiveTab>(

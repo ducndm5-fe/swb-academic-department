@@ -38,6 +38,9 @@ import {
   Wrench,
   Globe,
   LayoutDashboard,
+  FileStack,
+  QrCode,
+  Package,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -78,6 +81,8 @@ const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   placement_check: <ListChecks className="w-[18px] h-[18px] shrink-0" />,
   exam_evidence: <FolderCheck className="w-[18px] h-[18px] shrink-0" />,
   roll_call_attendance: <UserCheck className="w-[18px] h-[18px] shrink-0" />,
+  transcript_pool: <FileStack className="w-[18px] h-[18px] shrink-0" />,
+  qr_pool: <QrCode className="w-[18px] h-[18px] shrink-0" />,
 };
 
 interface SectionTheme {
@@ -158,6 +163,17 @@ const SECTION_THEMES: Record<string, SectionTheme> = {
     activeTabText: 'text-indigo-800',
     collapsedDot: 'bg-indigo-600',
     icon: <Award className="w-3 h-3 shrink-0" />,
+  },
+  material_support: {
+    headerBg: 'bg-cyan-50/90 hover:bg-cyan-100/75',
+    headerText: 'text-cyan-800',
+    headerBorder: 'border-cyan-200/90',
+    iconBg: 'bg-cyan-600 text-white',
+    branchBorder: 'border-cyan-200',
+    activeTabBg: 'bg-cyan-50',
+    activeTabText: 'text-cyan-800',
+    collapsedDot: 'bg-cyan-600',
+    icon: <Package className="w-3 h-3 shrink-0" />,
   },
 };
 

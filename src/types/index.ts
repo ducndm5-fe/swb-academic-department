@@ -300,7 +300,9 @@ export type ActiveTab =
   | 'gced_lecturers'
   | 'placement_check'
   | 'exam_evidence'
-  | 'roll_call_attendance';
+  | 'roll_call_attendance'
+  | 'transcript_pool'
+  | 'qr_pool';
 
 export interface NEPlanRecord {
   id: string;

@@ -26,6 +26,8 @@ import { VovManagementView } from './components/VovManagementView';
 import { GcedSurveyView } from './components/gcedSurvey/GcedSurveyView';
 import { GcedLecturersAdminView } from './components/gcedLecturers/GcedLecturersAdminView';
 import { CanvasAccessView } from './components/canvasAccess/CanvasAccessView';
+import { QrPoolView } from './components/materialSupport/QrPoolView';
+import { TranscriptPoolView } from './components/materialSupport/TranscriptPoolView';
 import { ExamDocumentsHandoff } from './types/examSchedule';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
@@ -122,6 +124,8 @@ function AcademicAppContent() {
   const [hasVisitedGcedSurvey, setHasVisitedGcedSurvey] = useState<boolean>(false);
   const [hasVisitedGcedLecturers, setHasVisitedGcedLecturers] = useState<boolean>(false);
   const [hasVisitedCanvasAccess, setHasVisitedCanvasAccess] = useState<boolean>(false);
+  const [hasVisitedTranscriptPool, setHasVisitedTranscriptPool] = useState<boolean>(false);
+  const [hasVisitedQrPool, setHasVisitedQrPool] = useState<boolean>(false);
   const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
   useEffect(() => {
@@ -149,6 +153,10 @@ function AcademicAppContent() {
       setHasVisitedGcedLecturers(true);
     } else if (activeView === 'canvas_access') {
       setHasVisitedCanvasAccess(true);
+    } else if (activeView === 'transcript_pool') {
+      setHasVisitedTranscriptPool(true);
+    } else if (activeView === 'qr_pool') {
+      setHasVisitedQrPool(true);
     }
   }, [activeView]);
 
@@ -311,7 +319,9 @@ function AcademicAppContent() {
     activeView === 'gced_lecturers' ||
     activeView === 'placement_check' ||
     activeView === 'exam_evidence' ||
-    activeView === 'roll_call_attendance';
+    activeView === 'roll_call_attendance' ||
+    activeView === 'transcript_pool' ||
+    activeView === 'qr_pool';
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-app-bg text-ink-primary font-sans">
@@ -394,6 +404,22 @@ function AcademicAppContent() {
             aria-hidden={activeView !== 'roll_call_attendance'}
           >
             <RollCallAttendanceView />
+          </div>
+        )}
+        {(hasVisitedTranscriptPool || activeView === 'transcript_pool') && (
+          <div
+            className={activeView === 'transcript_pool' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'transcript_pool'}
+          >
+            <TranscriptPoolView datasetStudents={dataset.students} />
+          </div>
+        )}
+        {(hasVisitedQrPool || activeView === 'qr_pool') && (
+          <div
+            className={activeView === 'qr_pool' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'qr_pool'}
+          >
+            <QrPoolView datasetStudents={dataset.students} />
           </div>
         )}
         {!isStandaloneView && dataset.isLoading ? (
