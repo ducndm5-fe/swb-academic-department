@@ -281,6 +281,7 @@ export interface DatasetState {
 
 export type ActiveTab =
   | 'landing'
+  | 'canvas_access'
   | 'pathway'
   | 'student_list'
   | 'ne_plan'

@@ -25,6 +25,7 @@ import { AttendanceReviewView } from './components/AttendanceReviewView';
 import { VovManagementView } from './components/VovManagementView';
 import { GcedSurveyView } from './components/gcedSurvey/GcedSurveyView';
 import { GcedLecturersAdminView } from './components/gcedLecturers/GcedLecturersAdminView';
+import { CanvasAccessView } from './components/canvasAccess/CanvasAccessView';
 import { ExamDocumentsHandoff } from './types/examSchedule';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
@@ -120,6 +121,7 @@ function AcademicAppContent() {
   const [hasVisitedVovManagement, setHasVisitedVovManagement] = useState<boolean>(false);
   const [hasVisitedGcedSurvey, setHasVisitedGcedSurvey] = useState<boolean>(false);
   const [hasVisitedGcedLecturers, setHasVisitedGcedLecturers] = useState<boolean>(false);
+  const [hasVisitedCanvasAccess, setHasVisitedCanvasAccess] = useState<boolean>(false);
   const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
   useEffect(() => {
@@ -145,6 +147,8 @@ function AcademicAppContent() {
       setHasVisitedGcedSurvey(true);
     } else if (activeView === 'gced_lecturers') {
       setHasVisitedGcedLecturers(true);
+    } else if (activeView === 'canvas_access') {
+      setHasVisitedCanvasAccess(true);
     }
   }, [activeView]);
 
@@ -300,6 +304,7 @@ function AcademicAppContent() {
 
   const isStandaloneView =
     activeView === 'landing' ||
+    activeView === 'canvas_access' ||
     activeView === 'exam_schedule' ||
     activeView === 'lecturer_report' ||
     activeView === 'gced_survey' ||
@@ -325,6 +330,14 @@ function AcademicAppContent() {
         {/* Main Content Area */}
         <main className="flex-1 max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
         {activeView === 'landing' && <LandingView />}
+        {(hasVisitedCanvasAccess || activeView === 'canvas_access') && (
+          <div
+            className={activeView === 'canvas_access' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'canvas_access'}
+          >
+            <CanvasAccessView />
+          </div>
+        )}
         {(hasVisitedExamSchedule || activeView === 'exam_schedule') && (
           <div
             className={activeView === 'exam_schedule' ? 'block' : 'hidden'}

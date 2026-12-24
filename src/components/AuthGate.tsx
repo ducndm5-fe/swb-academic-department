@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { Mail, KeyRound, AlertCircle, LogIn, GraduationCap, Eye, EyeOff, Building2, Clock } from 'lucide-react';
+import { Mail, KeyRound, AlertCircle, LogIn, GraduationCap, Eye, EyeOff, Building2 } from 'lucide-react';
 
 const SESSION_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 2 hours
 const SESSION_CHECK_INTERVAL_MS = 30 * 1000; // 30s fallback check
@@ -94,7 +94,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [password, setPassword] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<boolean>(false);
   const [campusImgError, setCampusImgError] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -118,7 +117,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       setUser(null);
       setIsSubmitting(false);
       setAuthError(null);
-      setSessionExpiredNotice('Phiên đăng nhập đã hết hạn sau 2 giờ. Vui lòng đăng nhập lại.');
       setIsLoadingAuth(false);
       isExpiringRef.current = false;
     }
@@ -263,7 +261,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    setSessionExpiredNotice(null);
 
     const cleanEmail = email.trim();
     const cleanPassword = password.trim();
@@ -313,7 +310,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const handleSignOut = async () => {
     loginTimestampRef.current = null;
     clearLoginTimestamp();
-    setSessionExpiredNotice(null);
     try {
       if (isConfigured) {
         await supabase.auth.signOut();
@@ -430,17 +426,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                   Swinburne Vietnam (Danang) <span aria-hidden="true">·</span> Academic Department
                 </p>
               </div>
-
-              {/* Session Expired Notice */}
-              {sessionExpiredNotice && !authError && (
-                <div
-                  role="status"
-                  className="mb-5 p-3.5 rounded-[var(--radius-md)] bg-status-warning-bg border border-status-warning-border text-sm text-status-warning flex items-start gap-2.5"
-                >
-                  <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <p className="font-medium leading-relaxed">{sessionExpiredNotice}</p>
-                </div>
-              )}
 
               {/* Error Message */}
               {authError && (

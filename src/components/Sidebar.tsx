@@ -36,6 +36,8 @@ import {
   Layers,
   Award,
   Wrench,
+  Globe,
+  LayoutDashboard,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -56,6 +58,7 @@ const GROUPS_STORAGE_KEY = 'swn_sidebar_groups_v1';
 
 const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   landing: <Home className="w-[18px] h-[18px] shrink-0" />,
+  canvas_access: <Globe className="w-[18px] h-[18px] shrink-0" />,
   pathway: <GraduationCap className="w-[18px] h-[18px] shrink-0" />,
   transcript: <FileText className="w-[18px] h-[18px] shrink-0" />,
   catalog: <BookOpen className="w-[18px] h-[18px] shrink-0" />,
@@ -90,6 +93,17 @@ interface SectionTheme {
 }
 
 const SECTION_THEMES: Record<string, SectionTheme> = {
+  all_of_overall: {
+    headerBg: 'bg-fuchsia-50/90 hover:bg-fuchsia-100/75',
+    headerText: 'text-fuchsia-800',
+    headerBorder: 'border-fuchsia-200/90',
+    iconBg: 'bg-fuchsia-600 text-white',
+    branchBorder: 'border-fuchsia-200',
+    activeTabBg: 'bg-fuchsia-50',
+    activeTabText: 'text-fuchsia-800',
+    collapsedDot: 'bg-fuchsia-600',
+    icon: <LayoutDashboard className="w-3 h-3 shrink-0" />,
+  },
   portal: {
     headerBg: 'bg-[#eef4ff]/90 hover:bg-[#e3edff]',
     headerText: 'text-[#002D72]',
