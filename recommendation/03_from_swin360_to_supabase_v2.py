@@ -983,7 +983,7 @@ def sync_core_layer(
         people_map[h] = {
             "handle": h,
             "full_name": l.get("full_name") or h,
-            "email_primary": l.get("email") or l.get("email_fpt"),
+            "email_primary": l.get("email"),
             "email_fpt": l.get("email_fpt"),
             "email_swin": l.get("email_au"),
             "major": l.get("major"),

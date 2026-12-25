@@ -1457,16 +1457,60 @@ export async function runSwin360Sync(
       const $ = cheerio.load(html);
       const seen = new Set<string>();
       const table = $('table').first();
+      const headerLabels: string[] = [];
+      table
+        .find('thead th, thead td')
+        .each((_, th) => {
+          headerLabels.push(cleanText($(th).text()).toLowerCase());
+        });
+      if (headerLabels.length < 10) {
+        headerLabels.length = 0;
+        table
+          .find('tr')
+          .first()
+          .find('th, td')
+          .each((_, th) => {
+            headerLabels.push(cleanText($(th).text()).toLowerCase());
+          });
+      }
+      const findCol = (matcher: (label: string) => boolean, fallback: number): number => {
+        const idx = headerLabels.findIndex(matcher);
+        return idx >= 0 ? idx : fallback;
+      };
+      const colIdx = {
+        stt: findCol((h) => h === '#' || h === 'stt' || h === 'no' || h === 'no.', 0),
+        fullName: findCol((h) => h.includes('full name') || h.includes('họ tên'), 1),
+        localUser: findCol((h) => h.includes('local user') || h.includes('user'), 2),
+        email: findCol((h) => h === 'email', 3),
+        emailAu: findCol((h) => h.includes('email au') || h.includes('swin'), 4),
+        emailFpt: findCol((h) => h.includes('email fpt') || h.includes('fpt'), 5),
+        major: findCol((h) => h.includes('major') || h.includes('ngành'), 6),
+        phone: findCol((h) => h.includes('phone') || h.includes('sđt') || h.includes('tel'), 7),
+        title: findCol((h) => h.includes('title') || h.includes('chức danh'), 8),
+        rank: findCol((h) => h.includes('academic rank') || h.includes('rank') || h.includes('học vị'), 9),
+        rate: findCol((h) => h.includes('rate'), 10),
+        contract: findCol((h) => h.includes('fulltime') || h.includes('parttime') || h.includes('contract'), 11),
+        hours: findCol((h) => h.includes('teaching hours') || h.includes('total teaching'), 12),
+        cv: findCol((h) => h === 'cv', 13),
+        action: findCol((h) => h === 'action', 14),
+      };
+
+      const cellAt = (tds: cheerio.Cheerio<any>, idx: number) =>
+        idx >= 0 && idx < tds.length ? $(tds[idx]) : null;
+
       table.find('tr').each((_, tr) => {
         const tds = $(tr).find('td');
-        if (tds.length < 10 || !/^\d+$/.test(cleanText($(tds[0]).text()))) return;
-        const handle = normalizeHandle($(tds[2]).text());
+        const sttCell = cellAt(tds, colIdx.stt);
+        const userCell = cellAt(tds, colIdx.localUser);
+        if (tds.length < 10 || !sttCell || !/^\d+$/.test(cleanText(sttCell.text()))) return;
+        const handle = normalizeHandle(userCell?.text());
         if (!handle || seen.has(handle)) return;
         seen.add(handle);
 
         let cvLink = '';
-        if (tds.length >= 14) {
-          const href = $(tds[13]).find('a').first().attr('href') || '';
+        const cvCell = cellAt(tds, colIdx.cv);
+        if (cvCell) {
+          const href = cvCell.find('a').first().attr('href') || '';
           if (href) {
             cvLink = href.startsWith('http')
               ? href
@@ -1474,22 +1518,30 @@ export async function runSwin360Sync(
           }
         }
 
+        const emailCell = cellAt(tds, colIdx.email);
+        const emailAuCell = cellAt(tds, colIdx.emailAu);
+        const emailFptCell = cellAt(tds, colIdx.emailFpt);
+        const rateCell = cellAt(tds, colIdx.rate);
+        const contractCell = cellAt(tds, colIdx.contract);
+        const hoursCell = cellAt(tds, colIdx.hours);
+        const actionCell = cellAt(tds, colIdx.action);
+
         lecturerRows.push({
-          stt: parseIntVal($(tds[0]).text()),
-          full_name: nullIfEmpty($(tds[1]).text()),
+          stt: parseIntVal(sttCell.text()),
+          full_name: nullIfEmpty(cellAt(tds, colIdx.fullName)?.text()),
           local_user: handle,
-          email: nullIfEmpty(extractEmail($, $(tds[3]))),
-          email_au: nullIfEmpty(extractEmail($, $(tds[4]))),
-          email_fpt: nullIfEmpty(extractEmail($, $(tds[5]))),
-          major: nullIfEmpty($(tds[6]).text()),
-          phone: nullIfEmpty($(tds[7]).text()),
-          title: nullIfEmpty($(tds[8]).text()),
-          academic_rank: nullIfEmpty($(tds[9]).text()),
-          rate: tds.length > 10 ? nullIfEmpty($(tds[10]).text()) : null,
-          fulltime_parttime: tds.length > 11 ? nullIfEmpty($(tds[11]).text()) : null,
-          total_teaching_hours: tds.length > 12 ? parseFloatVal($(tds[12]).text()) : null,
-          cv: nullIfEmpty(cvLink || (tds.length > 13 ? $(tds[13]).text() : '')),
-          action: tds.length > 14 ? nullIfEmpty($(tds[14]).text()) : null,
+          email: emailCell ? nullIfEmpty(extractEmail($, emailCell)) : null,
+          email_au: emailAuCell ? nullIfEmpty(extractEmail($, emailAuCell)) : null,
+          email_fpt: emailFptCell ? nullIfEmpty(extractEmail($, emailFptCell)) : null,
+          major: nullIfEmpty(cellAt(tds, colIdx.major)?.text()),
+          phone: nullIfEmpty(cellAt(tds, colIdx.phone)?.text()),
+          title: nullIfEmpty(cellAt(tds, colIdx.title)?.text()),
+          academic_rank: nullIfEmpty(cellAt(tds, colIdx.rank)?.text()),
+          rate: rateCell ? nullIfEmpty(rateCell.text()) : null,
+          fulltime_parttime: contractCell ? nullIfEmpty(contractCell.text()) : null,
+          total_teaching_hours: hoursCell ? parseFloatVal(hoursCell.text()) : null,
+          cv: nullIfEmpty(cvLink || cvCell?.text() || ''),
+          action: actionCell ? nullIfEmpty(actionCell.text()) : null,
         });
       });
       // Lecturers feed directly into `core_people`
@@ -2012,7 +2064,7 @@ export async function runSwin360Sync(
         peopleMap.set(h, {
           handle: h,
           full_name: l.full_name || h,
-          email_primary: l.email || l.email_fpt || null,
+          email_primary: l.email || null,
           email_fpt: l.email_fpt || null,
           email_swin: l.email_au || null,
           major: l.major || null,
