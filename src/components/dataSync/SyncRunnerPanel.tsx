@@ -252,13 +252,21 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
         },
         body: JSON.stringify({ cookies: trimmed }),
       });
-      const data = (await res.json()) as {
+      if (res.status === 405) {
+        setCookieStatus({
+          ok: false,
+          message:
+            'Máy chủ hiện tại không hỗ trợ API backend (HTTP 405). Hãy mở đúng bản Development / Full-stack (server.ts) thay vì bản static (Vercel/preview cũ).',
+        });
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
         terms?: Array<{ label: string }>;
       };
       if (!res.ok || !data.ok) {
-        setCookieStatus({ ok: false, message: data.error || 'Cookie không hợp lệ.' });
+        setCookieStatus({ ok: false, message: data.error || `Cookie không hợp lệ (${res.status}).` });
         return;
       }
       const labels = (data.terms || []).map((t) => t.label);
@@ -326,6 +334,13 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
       });
 
       if (!res.ok) {
+        if (res.status === 405) {
+          appendLog(
+            'error',
+            'Máy chủ không hỗ trợ POST /api/data-sync/run (HTTP 405). Tính năng Sync cần chạy trên bản có server.ts (Development/Full-stack), không chạy trên bản static như Vercel.'
+          );
+          return;
+        }
         const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         appendLog('error', errJson.error || `Lỗi server (${res.status}).`);
         return;
