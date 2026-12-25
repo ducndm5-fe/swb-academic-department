@@ -21,6 +21,7 @@ export interface LecturerRecord {
   cv?: string;
   action?: string;
   aliases?: string[];
+  isFallback?: boolean;
 }
 
 export interface ScheduleRecord {

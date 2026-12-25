@@ -11,6 +11,7 @@ export interface SurveyLecturer {
   avatarColor: string;
   localUser?: string;
   source?: 'database' | 'manual';
+  isFallback?: boolean;
 }
 
 export type QuestionType =

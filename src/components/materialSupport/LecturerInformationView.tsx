@@ -40,6 +40,7 @@ interface LecturerInfoRow extends CorePersonFullRow {
   rateRaw: string;
   rateNumeric: number | null;
   contractClean: string;
+  isFallback: boolean;
   searchNorm: string;
 }
 
@@ -123,6 +124,9 @@ export const LecturerInformationView: React.FC = () => {
       const rateRaw = String(p.rate || '').trim();
       const rateNumeric = parseRateNumeric(rateRaw);
       const contractClean = String(p.fulltime_parttime || '').trim();
+      const isFallback =
+        !fullNameClean ||
+        fullNameClean.toLowerCase() === String(p.local_user || '').toLowerCase();
 
       const searchNorm = removeVietnameseAccents(
         [
@@ -153,6 +157,7 @@ export const LecturerInformationView: React.FC = () => {
         rateRaw,
         rateNumeric,
         contractClean,
+        isFallback,
         searchNorm,
       };
     });
@@ -210,6 +215,10 @@ export const LecturerInformationView: React.FC = () => {
     });
 
     return [...list].sort((a, b) => {
+      const aFb = a.isFallback ? 1 : 0;
+      const bFb = b.isFallback ? 1 : 0;
+      if (aFb !== bFb) return aFb - bFb;
+
       if (sortBy === 'local_user') {
         return a.local_user.localeCompare(b.local_user, 'en');
       }
@@ -685,6 +694,11 @@ export const LecturerInformationView: React.FC = () => {
             <span className="font-semibold text-ink-primary tabular-nums">
               Hiển thị {filteredRows.length} / {allRows.length} người
             </span>
+            {filteredRows.some((r) => r.isFallback) && (
+              <span className="text-[11px] text-ink-muted">
+                <span className="text-amber-600 font-bold">(*)</span> Bản ghi rút gọn/fallback (chưa có họ tên đầy đủ trong <code className="font-mono">core_people</code>, xếp phía dưới)
+              </span>
+            )}
             {selectedIds.size > 0 && (
               <>
                 <span className="text-cyan-700 font-semibold tabular-nums">
@@ -850,6 +864,14 @@ export const LecturerInformationView: React.FC = () => {
                         <td className="py-2.5 px-3 align-top">
                           <div className="font-semibold text-ink-primary leading-snug">
                             {row.fullNameClean || '—'}
+                            {row.isFallback && (
+                              <span
+                                className="ml-0.5 text-amber-600 font-bold"
+                                title="Bản ghi rút gọn / fallback (chưa có họ tên đầy đủ trong core_people)"
+                              >
+                                (*)
+                              </span>
+                            )}
                           </div>
                         </td>
 

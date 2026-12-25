@@ -583,11 +583,15 @@ export const SurveysManageTab: React.FC<SurveysManageTabProps> = ({
                   {structureViewSurvey.lecturers.length === 0 ? (
                     <span className="text-ink-muted">No instructors assigned yet.</span>
                   ) : (
-                    structureViewSurvey.lecturers.map((lid) => (
-                      <StatusBadge key={lid} variant="studying">
-                        {lecturerMap.get(lid)?.name || lid}
-                      </StatusBadge>
-                    ))
+                    structureViewSurvey.lecturers.map((lid) => {
+                      const lec = lecturerMap.get(lid);
+                      return (
+                        <StatusBadge key={lid} variant="studying">
+                          {lec?.name || lid}
+                          {lec?.isFallback ? ' (*)' : ''}
+                        </StatusBadge>
+                      );
+                    })
                   )}
                 </div>
               </div>

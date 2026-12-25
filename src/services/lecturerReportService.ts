@@ -762,7 +762,10 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
     if (!primaryUser && !rawFullName) continue;
 
     const majorVal = row.major != null ? String(row.major).trim() || undefined : undefined;
-    const resolvedFullName = rawFullName || KNOWN_LECTURER_FALLBACKS[primaryUser] || primaryUser;
+    const hasRealDbName =
+      Boolean(rawFullName) && normalizeLecturerHandleKey(rawFullName) !== primaryUser;
+    const fallbackName = KNOWN_LECTURER_FALLBACKS[primaryUser];
+    const resolvedFullName = hasRealDbName ? rawFullName : fallbackName || rawFullName || primaryUser;
     const allAliases = Array.from(new Set([...candidates, primaryUser].filter(Boolean)));
 
     const record: LecturerRecord = {
@@ -780,24 +783,26 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
       rate: row.rate,
       fulltimeParttime: row.fulltime_parttime || undefined,
       aliases: allAliases,
+      isFallback: !hasRealDbName && Boolean(fallbackName),
     };
 
     const existingPrimary = lecturerMap.get(primaryUser);
     if (!existingPrimary) {
       lecturerMap.set(primaryUser, record);
     } else {
+      const recordHasRealName =
+        Boolean(record.fullName) && normalizeLecturerHandleKey(record.fullName) !== primaryUser;
+      const keepExistingName = !recordHasRealName && Boolean(existingPrimary.fullName);
       lecturerMap.set(primaryUser, {
         ...existingPrimary,
         ...record,
-        fullName:
-          record.fullName && normalizeLecturerHandleKey(record.fullName) !== primaryUser
-            ? record.fullName
-            : existingPrimary.fullName,
+        fullName: keepExistingName ? existingPrimary.fullName : record.fullName,
         major: pickPreferredMajor(existingPrimary.major, record.major),
         emailFpt: record.emailFpt || existingPrimary.emailFpt,
         email: record.email || existingPrimary.email,
         emailAu: record.emailAu || existingPrimary.emailAu,
         aliases: Array.from(new Set([...(existingPrimary.aliases || []), ...allAliases])),
+        isFallback: existingPrimary.isFallback === false || record.isFallback === false ? false : Boolean(record.isFallback || existingPrimary.isFallback),
       });
     }
 
@@ -811,6 +816,10 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
           ...record,
           major: pickPreferredMajor(prevHandle.major, record.major),
           aliases: Array.from(new Set([...(prevHandle.aliases || []), ...allAliases])),
+          isFallback:
+            prevHandle.isFallback === false || record.isFallback === false
+              ? false
+              : Boolean(record.isFallback || prevHandle.isFallback),
         });
       }
     }
@@ -828,6 +837,10 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
           email: prevByName.email || record.email,
           emailAu: prevByName.emailAu || record.emailAu,
           aliases: Array.from(new Set([...(prevByName.aliases || []), ...allAliases])),
+          isFallback:
+            prevByName.isFallback === false || record.isFallback === false
+              ? false
+              : Boolean(record.isFallback || prevByName.isFallback),
         });
       }
     }
@@ -839,25 +852,29 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
     const matchedDb = dbByHandle.get(cleanUser) || dbByName.get(normalizeLecturerNameKey(name));
     const existing = lecturerMap.get(cleanUser);
     if (!existing) {
+      const matchedHasRealDb =
+        Boolean(matchedDb?.fullName) &&
+        matchedDb?.isFallback === false &&
+        normalizeLecturerHandleKey(matchedDb.fullName) !== cleanUser;
       lecturerMap.set(cleanUser, {
         ...(matchedDb || {}),
         localUser: cleanUser,
-        fullName:
-          matchedDb?.fullName && normalizeLecturerHandleKey(matchedDb.fullName) !== cleanUser
-            ? matchedDb.fullName
-            : name,
+        fullName: matchedHasRealDb ? matchedDb!.fullName : name,
         major: matchedDb?.major,
         aliases: Array.from(new Set([cleanUser, ...(matchedDb?.aliases || [])])),
+        isFallback: !matchedHasRealDb,
       });
     } else {
+      const existingHasRealDb =
+        Boolean(existing.fullName) &&
+        existing.isFallback === false &&
+        normalizeLecturerHandleKey(existing.fullName) !== cleanUser;
       lecturerMap.set(cleanUser, {
         ...existing,
-        fullName:
-          existing.fullName && normalizeLecturerHandleKey(existing.fullName) !== cleanUser
-            ? existing.fullName
-            : name,
+        fullName: existingHasRealDb ? existing.fullName : name,
         major: pickPreferredMajor(existing.major, matchedDb?.major),
         aliases: Array.from(new Set([cleanUser, ...(existing.aliases || []), ...(matchedDb?.aliases || [])])),
+        isFallback: !existingHasRealDb,
       });
     }
   }
@@ -868,6 +885,9 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
     const matchedDb =
       dbByHandle.get(cleanUser) || dbByName.get(normalizeLecturerNameKey(spec.fullName));
     const existing = lecturerMap.get(cleanUser);
+    const hasDbRecord =
+      (existing && existing.isFallback === false) ||
+      (matchedDb && matchedDb.isFallback === false);
     lecturerMap.set(cleanUser, {
       ...(matchedDb || {}),
       ...(existing || {}),
@@ -881,12 +901,16 @@ export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
       aliases: Array.from(
         new Set([cleanUser, ...(existing?.aliases || []), ...(matchedDb?.aliases || [])])
       ),
+      isFallback: !hasDbRecord,
     });
   }
 
-  return Array.from(lecturerMap.values()).sort((a, b) =>
-    a.fullName.localeCompare(b.fullName)
-  );
+  return Array.from(lecturerMap.values()).sort((a, b) => {
+    const aFallback = a.isFallback ? 1 : 0;
+    const bFallback = b.isFallback ? 1 : 0;
+    if (aFallback !== bFallback) return aFallback - bFallback;
+    return a.fullName.localeCompare(b.fullName);
+  });
 }
 
 export async function fetchSchedulesFromSupabase(

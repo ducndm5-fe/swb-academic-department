@@ -188,7 +188,17 @@ const QuickAssignCombobox: React.FC<QuickAssignComboboxProps> = ({
                       : 'text-ink-primary hover:bg-surface-subtle'
                   }`}
                 >
-                  <span className="truncate">{opt.name}</span>
+                  <span className="truncate">
+                    {opt.name}
+                    {opt.isFallback && (
+                      <span
+                        className="ml-0.5 text-amber-600 font-bold"
+                        title="Fallback name (not from core_people)"
+                      >
+                        (*)
+                      </span>
+                    )}
+                  </span>
                   <span className="flex items-center gap-1.5 text-[10px] font-mono text-ink-muted shrink-0">
                     {gc && <span className="font-bold text-brand-navy">GC</span>}
                     {opt.localUser && <span>{opt.localUser}</span>}
@@ -196,6 +206,11 @@ const QuickAssignCombobox: React.FC<QuickAssignComboboxProps> = ({
                 </button>
               );
             })
+          )}
+          {filtered.some((opt) => opt.isFallback) && (
+            <div className="px-3 py-1.5 bg-surface-subtle/60 text-[10px] text-ink-muted">
+              <span className="text-amber-600 font-bold">(*)</span> Fallback name (not from <code className="font-mono">core_people</code>)
+            </div>
           )}
         </div>
       )}
@@ -530,6 +545,14 @@ export const AssignLecturersTab: React.FC<AssignLecturersTabProps> = ({
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-ink-primary truncate">
                           {lec.name}
+                          {lec.isFallback && (
+                            <span
+                              className="ml-0.5 text-amber-600 font-bold"
+                              title="Fallback name (not from core_people)"
+                            >
+                              (*)
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-ink-muted tabular-nums truncate">
                           {gc && (
@@ -552,6 +575,11 @@ export const AssignLecturersTab: React.FC<AssignLecturersTabProps> = ({
               })
             )}
           </div>
+          {filteredPool.some((l) => l.isFallback) && (
+            <div className="px-4 py-2 border-t border-border-hairline bg-surface-subtle/50 text-[10.5px] text-ink-muted">
+              <span className="text-amber-600 font-bold">(*)</span> Fallback name (listed below <code className="font-mono">core_people</code> records)
+            </div>
+          )}
         </SectionCard>
 
         {/* RIGHT: Survey Cards */}
@@ -645,6 +673,14 @@ export const AssignLecturersTab: React.FC<AssignLecturersTabProps> = ({
                               </div>
                               <span className="text-xs font-semibold text-ink-primary truncate">
                                 {lec.name}
+                                {lec.isFallback && (
+                                  <span
+                                    className="ml-0.5 text-amber-600 font-bold"
+                                    title="Fallback name (not from core_people)"
+                                  >
+                                    (*)
+                                  </span>
+                                )}
                               </span>
                             </div>
 

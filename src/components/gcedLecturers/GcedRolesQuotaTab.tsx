@@ -312,7 +312,17 @@ export const GcedRolesQuotaTab: React.FC<GcedRolesQuotaTabProps> = ({
                     className={`transition-colors ${dirty ? 'bg-amber-50/40' : 'hover:bg-surface-subtle/50'}`}
                   >
                     <td className="py-2.5 px-4 align-middle">
-                      <div className="font-semibold text-ink-primary">{row.profile.fullName}</div>
+                      <div className="font-semibold text-ink-primary">
+                        {row.profile.fullName}
+                        {row.profile.isFallback && (
+                          <span
+                            className="ml-0.5 text-amber-600 font-bold"
+                            title="Tên fallback (không lấy từ core_people)"
+                          >
+                            (*)
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-ink-muted font-mono">
                         {row.profile.displayHandle}
                         {row.profile.major ? ` · ${row.profile.major}` : ''}

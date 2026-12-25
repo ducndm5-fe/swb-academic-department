@@ -648,13 +648,18 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
       new Set([preferredDisplay, fptHandle, rawLocal, emailHandle, auHandle].filter(Boolean))
     );
 
-    const fullName =
-      String(row.full_name || '').trim() ||
+    const rawFullName = String(row.full_name || '').trim();
+    const hasRealDbName =
+      Boolean(rawFullName) &&
+      normalizeGcedHandle(rawFullName) !== preferredDisplay &&
+      normalizeGcedHandle(rawFullName) !== rawLocal;
+    const specialName =
       SPECIAL_LECTURER_MAPPING[preferredDisplay]?.fullName ||
-      SPECIAL_LECTURER_MAPPING[rawLocal]?.fullName ||
+      SPECIAL_LECTURER_MAPPING[rawLocal]?.fullName;
+    const fallbackName =
       KNOWN_LECTURER_FALLBACKS[preferredDisplay] ||
-      KNOWN_LECTURER_FALLBACKS[rawLocal] ||
-      preferredDisplay;
+      KNOWN_LECTURER_FALLBACKS[rawLocal];
+    const fullName = rawFullName || specialName || fallbackName || preferredDisplay;
 
     const profile: GcedLecturerProfile = {
       localUser: preferredDisplay,
@@ -668,6 +673,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
       fulltimeParttime: row.fulltime_parttime || undefined,
       aliases,
       isActiveInTerm: false,
+      isFallback: !hasRealDbName && Boolean(specialName || fallbackName),
     };
 
     byHandle.set(preferredDisplay, profile);
@@ -693,6 +699,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
         title: spec.title,
         aliases,
         isActiveInTerm: false,
+        isFallback: true,
       });
       aliases.forEach((a) => registerAlias(a, disp));
     }
@@ -744,6 +751,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
             emailFpt: `${key}@fpt.edu.vn`,
             aliases: [key],
             isActiveInTerm: true,
+            isFallback: Boolean(KNOWN_LECTURER_FALLBACKS[key]),
           });
           registerAlias(key, key);
         }
@@ -784,6 +792,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
           emailFpt: `${key}@fpt.edu.vn`,
           aliases: [key],
           isActiveInTerm: true,
+          isFallback: Boolean(KNOWN_LECTURER_FALLBACKS[key]),
         });
         registerAlias(key, key);
       }
@@ -879,6 +888,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
         emailFpt: r.lecturer_email || `${key}@fpt.edu.vn`,
         aliases: [key],
         isActiveInTerm: r.term_code === term.termCode,
+        isFallback: !r.lecturer_name && Boolean(KNOWN_LECTURER_FALLBACKS[key]),
       });
       registerAlias(key, key);
     }
@@ -901,6 +911,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
         emailFpt: r.lecturer_email || `${key}@fpt.edu.vn`,
         aliases: [key],
         isActiveInTerm: r.term_code === term.termCode,
+        isFallback: !r.lecturer_name && Boolean(KNOWN_LECTURER_FALLBACKS[key]),
       });
       registerAlias(key, key);
     }
@@ -922,6 +933,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
         emailFpt: r.lecturer_email || `${key}@fpt.edu.vn`,
         aliases: [key],
         isActiveInTerm: r.term_code === term.termCode,
+        isFallback: !r.lecturer_name && Boolean(KNOWN_LECTURER_FALLBACKS[key]),
       });
       registerAlias(key, key);
     }
@@ -969,6 +981,9 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
   }
 
   const lecturers = Array.from(byHandle.values()).sort((a, b) => {
+    const aFb = a.isFallback ? 1 : 0;
+    const bFb = b.isFallback ? 1 : 0;
+    if (aFb !== bFb) return aFb - bFb;
     if (a.isActiveInTerm !== b.isActiveInTerm) return a.isActiveInTerm ? -1 : 1;
     const aGc = (a.major || '').trim().toUpperCase() === 'GC';
     const bGc = (b.major || '').trim().toUpperCase() === 'GC';
@@ -1238,6 +1253,9 @@ export function buildLecturerOverviewRows(
 
   return rows.sort((a, b) => {
     if (a.totalPending !== b.totalPending) return b.totalPending - a.totalPending;
+    const aFb = a.profile.isFallback ? 1 : 0;
+    const bFb = b.profile.isFallback ? 1 : 0;
+    if (aFb !== bFb) return aFb - bFb;
     const ra = rankPosition(a.role.position);
     const rb = rankPosition(b.role.position);
     if (ra !== rb) return ra - rb;

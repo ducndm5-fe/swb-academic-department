@@ -688,46 +688,69 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
           <div className="p-2.5 bg-surface-subtle/70 border border-border-hairline rounded-[var(--radius-md)] max-h-44 overflow-y-auto">
             {filteredLecturerList.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 text-xs">
-                {filteredLecturerList.map((lec) => {
-                  const isSelected = (filter.selectedLecturers || []).some(
-                    (u) => u.toLowerCase().trim().split('@')[0] === lec.localUser
-                  );
-                  return (
-                    <button
-                      key={lec.localUser}
-                      type="button"
-                      onClick={() => handleToggleLecturer(lec.localUser)}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-sm)] text-left transition-colors cursor-pointer border truncate ${
-                        isSelected
-                          ? 'bg-brand-navy text-white border-brand-navy font-semibold'
-                          : 'bg-surface hover:bg-surface-subtle text-ink-primary border-border-hairline'
-                      }`}
-                    >
-                      <div className="truncate mr-1 text-[11.5px]">
-                        <span>{lec.fullName}</span>{' '}
-                        <span className={`text-[10px] font-mono ${isSelected ? 'text-sky-200' : 'text-ink-muted'}`}>
-                          ({lec.localUser})
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span
-                          className={`text-[9.5px] font-bold px-1 py-0.2 rounded-[var(--radius-xs)] leading-tight ${
-                            isSelected
-                              ? 'bg-white/20 text-white'
-                              : lec.lecturerType === 'GC'
-                              ? 'bg-status-studying-bg text-brand-navy'
-                              : 'bg-surface-subtle text-ink-muted'
-                          }`}
-                        >
-                          {lec.lecturerType}
-                        </span>
-                        {isSelected && <Check className="w-3 h-3 shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 text-xs">
+                  {filteredLecturerList.map((lec) => {
+                    const isSelected = (filter.selectedLecturers || []).some(
+                      (u) => u.toLowerCase().trim().split('@')[0] === lec.localUser
+                    );
+                    return (
+                      <button
+                        key={lec.localUser}
+                        type="button"
+                        onClick={() => handleToggleLecturer(lec.localUser)}
+                        title={
+                          lec.isFallback
+                            ? 'Tên fallback (chưa có đủ dữ liệu trong core_people)'
+                            : undefined
+                        }
+                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-[var(--radius-sm)] text-left transition-colors cursor-pointer border truncate ${
+                          isSelected
+                            ? 'bg-brand-navy text-white border-brand-navy font-semibold'
+                            : lec.isFallback
+                            ? 'bg-amber-50/40 hover:bg-amber-50 text-ink-primary border-amber-200/80'
+                            : 'bg-surface hover:bg-surface-subtle text-ink-primary border-border-hairline'
+                        }`}
+                      >
+                        <div className="truncate mr-1 text-[11.5px]">
+                          <span>{lec.fullName}</span>
+                          {lec.isFallback && (
+                            <span
+                              className={`ml-0.5 font-bold ${
+                                isSelected ? 'text-amber-300' : 'text-amber-600'
+                              }`}
+                            >
+                              (*)
+                            </span>
+                          )}{' '}
+                          <span className={`text-[10px] font-mono ${isSelected ? 'text-sky-200' : 'text-ink-muted'}`}>
+                            ({lec.localUser})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span
+                            className={`text-[9.5px] font-bold px-1 py-0.2 rounded-[var(--radius-xs)] leading-tight ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : lec.lecturerType === 'GC'
+                                ? 'bg-status-studying-bg text-brand-navy'
+                                : 'bg-surface-subtle text-ink-muted'
+                            }`}
+                          >
+                            {lec.lecturerType}
+                          </span>
+                          {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {filteredLecturerList.some((l) => l.isFallback) && (
+                  <div className="mt-2 pt-1.5 border-t border-border-hairline/70 text-[10.5px] text-ink-muted">
+                    <span className="text-amber-600 font-bold">(*)</span> Tên fallback (hiển thị phía dưới, không lấy trực tiếp từ <code className="font-mono">core_people</code>)
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-center py-3 text-xs text-ink-muted italic">
                 Không tìm thấy giảng viên nào.

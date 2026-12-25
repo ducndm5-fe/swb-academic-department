@@ -572,6 +572,14 @@ export const GcedAdminOverviewTab: React.FC<GcedAdminOverviewTabProps> = ({
                       <td className="py-3 px-3">
                         <div className="font-semibold text-ink-primary">
                           {item.row.profile.fullName}
+                          {item.row.profile.isFallback && (
+                            <span
+                              className="ml-0.5 text-amber-600 font-bold"
+                              title="Tên fallback (không lấy từ core_people)"
+                            >
+                              (*)
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-ink-muted mt-0.5">
                           <span className="font-mono">{item.row.profile.displayHandle}</span>
@@ -817,7 +825,17 @@ export const GcedAdminOverviewTab: React.FC<GcedAdminOverviewTabProps> = ({
                     >
                       {/* Lecturer */}
                       <td className="py-3 px-4 align-top">
-                        <div className="font-semibold text-ink-primary">{row.profile.fullName}</div>
+                        <div className="font-semibold text-ink-primary">
+                          {row.profile.fullName}
+                          {row.profile.isFallback && (
+                            <span
+                              className="ml-0.5 text-amber-600 font-bold"
+                              title="Tên fallback (không lấy từ core_people)"
+                            >
+                              (*)
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-ink-muted font-mono flex items-center gap-1.5 mt-0.5">
                           <span>{row.profile.displayHandle}</span>
                           {row.profile.major && (

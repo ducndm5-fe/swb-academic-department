@@ -69,6 +69,7 @@ export function buildLecturerIndex(lecturers: LecturerRecord[]): LecturerLookupI
       localUser: k,
       emailFpt: val.emailFpt,
       title: val.title,
+      isFallback: true,
     });
   }
 
@@ -78,6 +79,7 @@ export function buildLecturerIndex(lecturers: LecturerRecord[]): LecturerLookupI
     byHandle.set(k, {
       fullName: val,
       localUser: k,
+      isFallback: true,
     });
   }
 
@@ -109,6 +111,10 @@ export function buildLecturerIndex(lecturers: LecturerRecord[]): LecturerLookupI
       email: record.email || existing.email,
       emailAu: record.emailAu || existing.emailAu,
       major: pickPreferredMajor(existing.major, record.major),
+      isFallback:
+        record.isFallback === false || existing.isFallback === false
+          ? false
+          : Boolean(record.isFallback ?? existing.isFallback),
     });
   };
 
@@ -185,6 +191,7 @@ export function resolveLecturerRecord(
   emailFpt?: string;
   major?: string;
   lecturerType: LecturerType;
+  isFallback?: boolean;
 } {
   const rawLower = (localUserOrEmail || '').toLowerCase().trim();
   const cleanUser = normalizeLecturerHandle(localUserOrEmail);
@@ -218,12 +225,21 @@ export function resolveLecturerRecord(
     nameMatch?.fullName ||
     cleanUser;
 
+  const isFallback =
+    handleMatch?.isFallback === true ||
+    (!handleMatch &&
+      Boolean(
+        cleanUser &&
+          (SPECIAL_LECTURER_MAPPING[cleanUser] || KNOWN_LECTURER_FALLBACKS[cleanUser])
+      ));
+
   return {
     localUser: handleMatch?.localUser || cleanUser || nameMatch?.localUser || '',
     fullName,
     emailFpt: handleMatch?.emailFpt || nameMatch?.emailFpt,
     major,
     lecturerType: getLecturerType(major),
+    isFallback,
   };
 }
 
@@ -621,6 +637,7 @@ export interface LecturerFilterOption {
   fullName: string;
   major?: string;
   lecturerType: LecturerType;
+  isFallback?: boolean;
 }
 
 export function getCrossFilterOptions(
@@ -677,9 +694,15 @@ export function getCrossFilterOptions(
         fullName: resolved.fullName || user,
         major: resolved.major,
         lecturerType: resolved.lecturerType,
+        isFallback: resolved.isFallback,
       };
     })
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    .sort((a, b) => {
+      const aFb = a.isFallback ? 1 : 0;
+      const bFb = b.isFallback ? 1 : 0;
+      if (aFb !== bFb) return aFb - bFb;
+      return a.fullName.localeCompare(b.fullName);
+    });
 
   const selectedLecSet = new Set(
     selectedLecturers.map((u) => u.toLowerCase().trim().split('@')[0])
@@ -737,9 +760,15 @@ export function getCrossFilterOptions(
           fullName: resolved.fullName || user,
           major: resolved.major,
           lecturerType: resolved.lecturerType,
+          isFallback: resolved.isFallback,
         };
       })
-      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      .sort((a, b) => {
+        const aFb = a.isFallback ? 1 : 0;
+        const bFb = b.isFallback ? 1 : 0;
+        if (aFb !== bFb) return aFb - bFb;
+        return a.fullName.localeCompare(b.fullName);
+      });
   }
 
   return {

@@ -474,19 +474,29 @@ export const SurveyDashboardTab: React.FC<SurveyDashboardTabProps> = ({
                             <span className="text-ink-muted italic">No lecturer in sched_list</span>
                           ) : (
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                              {cls.lecturers.map((l, idx) => (
-                                <span
-                                  key={l.localUser}
-                                  className="inline-flex items-center gap-1 text-ink-primary font-medium"
-                                  title={`Account: ${l.localUser}${l.email ? ` · ${l.email}` : ''} (${l.matchSource})`}
-                                >
-                                  {idx > 0 && <span className="text-ink-muted">·</span>}
-                                  <span>{l.fullName}</span>
-                                  <span className="text-[10px] font-mono text-ink-muted tabular-nums">
-                                    ({l.localUser}, {l.sessionCount}s)
+                              {cls.lecturers.map((l, idx) => {
+                                const isFallback =
+                                  l.matchSource === 'known_fallback' ||
+                                  l.matchSource === 'special_mapping';
+                                return (
+                                  <span
+                                    key={l.localUser}
+                                    className="inline-flex items-center gap-1 text-ink-primary font-medium"
+                                    title={`Account: ${l.localUser}${l.email ? ` · ${l.email}` : ''} (${l.matchSource})`}
+                                  >
+                                    {idx > 0 && <span className="text-ink-muted">·</span>}
+                                    <span>
+                                      {l.fullName}
+                                      {isFallback && (
+                                        <span className="ml-0.5 text-amber-600 font-bold">(*)</span>
+                                      )}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-ink-muted tabular-nums">
+                                      ({l.localUser}, {l.sessionCount}s)
+                                    </span>
                                   </span>
-                                </span>
-                              ))}
+                                );
+                              })}
                             </div>
                           )}
                         </td>

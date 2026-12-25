@@ -12,6 +12,7 @@ export interface SearchableLecturerOption {
   fullName?: string;
   major?: string;
   lecturerType?: 'GC' | 'Major';
+  isFallback?: boolean;
 }
 
 interface LecturerSearchSelectProps {
@@ -76,17 +77,30 @@ export const LecturerSearchSelect: React.FC<LecturerSearchSelectProps> = ({
   }, [isOpen]);
 
   const normalizedOptions = useMemo(() => {
-    return lecturers.map((l) => {
-      const cleanUser = (l.localUser || '').trim();
-      const displayName = l.fullName?.trim() || cleanUser;
-      const type = l.lecturerType || getLecturerType(l.major);
-      return {
-        localUser: cleanUser,
-        fullName: displayName,
-        type,
-      };
-    });
+    return lecturers
+      .map((l) => {
+        const cleanUser = (l.localUser || '').trim();
+        const displayName = l.fullName?.trim() || cleanUser;
+        const type = l.lecturerType || getLecturerType(l.major);
+        return {
+          localUser: cleanUser,
+          fullName: displayName,
+          type,
+          isFallback: Boolean(l.isFallback),
+        };
+      })
+      .sort((a, b) => {
+        const aFb = a.isFallback ? 1 : 0;
+        const bFb = b.isFallback ? 1 : 0;
+        if (aFb !== bFb) return aFb - bFb;
+        return a.fullName.localeCompare(b.fullName);
+      });
   }, [lecturers]);
+
+  const hasFallbackOptions = useMemo(
+    () => normalizedOptions.some((opt) => opt.isFallback),
+    [normalizedOptions]
+  );
 
   const selectedOption = useMemo(() => {
     if (includeAllOption && (value === 'all' || !value)) {
@@ -166,7 +180,17 @@ export const LecturerSearchSelect: React.FC<LecturerSearchSelectProps> = ({
             allLabel
           ) : selectedOption ? (
             <>
-              <span className="font-semibold text-ink-primary">{selectedOption.fullName}</span>{' '}
+              <span className="font-semibold text-ink-primary">
+                {selectedOption.fullName}
+                {selectedOption.isFallback && (
+                  <span
+                    className="ml-0.5 text-amber-600 font-bold"
+                    title="Tên fallback (không lấy từ core_people)"
+                  >
+                    (*)
+                  </span>
+                )}
+              </span>{' '}
               <span className="font-mono text-[11px] text-ink-muted">({selectedOption.localUser})</span>
             </>
           ) : value ? (
@@ -272,6 +296,14 @@ export const LecturerSearchSelect: React.FC<LecturerSearchSelectProps> = ({
                     <div className="min-w-0 truncate">
                       <span className={`font-semibold ${isSelected ? 'text-brand-navy' : 'text-ink-primary'}`}>
                         {opt.fullName}
+                        {opt.isFallback && (
+                          <span
+                            className="ml-0.5 text-amber-600 font-bold"
+                            title="Tên fallback (không lấy từ core_people)"
+                          >
+                            (*)
+                          </span>
+                        )}
                       </span>{' '}
                       <span className="font-mono text-[11px] text-ink-muted">({opt.localUser})</span>
                     </div>
@@ -299,6 +331,11 @@ export const LecturerSearchSelect: React.FC<LecturerSearchSelectProps> = ({
               </div>
             )}
           </div>
+          {hasFallbackOptions && (
+            <div className="px-3 py-1.5 border-t border-border-hairline bg-surface-subtle/60 text-[10.5px] text-ink-muted">
+              <span className="text-amber-600 font-bold">(*)</span> Tên fallback (chưa có đủ dữ liệu trong <code className="font-mono">core_people</code>)
+            </div>
+          )}
         </div>
       )}
     </div>

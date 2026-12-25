@@ -112,6 +112,7 @@ export interface GcedLecturerProfile {
   fulltimeParttime?: string;
   aliases: string[];
   isActiveInTerm: boolean;
+  isFallback?: boolean;
 }
 
 export interface GcedLecturerRoleRecord {

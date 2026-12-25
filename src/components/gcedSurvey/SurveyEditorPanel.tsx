@@ -645,7 +645,17 @@ export const SurveyEditorPanel: React.FC<SurveyEditorPanelProps> = ({
                             onChange={() => toggleLecturer(lec.id)}
                             className="w-4 h-4 rounded-[3px] border-border-hairline text-brand-navy focus:ring-brand-navy/30 cursor-pointer shrink-0"
                           />
-                          <span className="truncate">{lec.name}</span>
+                          <span className="truncate">
+                            {lec.name}
+                            {lec.isFallback && (
+                              <span
+                                className="ml-0.5 text-amber-600 font-bold"
+                                title="Fallback name (not from core_people)"
+                              >
+                                (*)
+                              </span>
+                            )}
+                          </span>
                         </span>
                         <span className="flex items-center gap-1.5 text-[10px] font-mono text-ink-muted shrink-0">
                           {gc && (
@@ -658,6 +668,11 @@ export const SurveyEditorPanel: React.FC<SurveyEditorPanelProps> = ({
                   })
                 )}
               </div>
+              {filteredLecturersPool.some((l) => l.isFallback) && (
+                <p className="text-[10.5px] text-ink-muted">
+                  <span className="text-amber-600 font-bold">(*)</span> Fallback name (listed below <code className="font-mono">core_people</code> records)
+                </p>
+              )}
             </div>
           ) : (
             <div className="pt-3 border-t border-border-hairline space-y-2.5 text-xs text-ink-secondary">

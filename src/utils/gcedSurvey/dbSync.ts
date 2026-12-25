@@ -93,6 +93,9 @@ export function isGcMajor(major?: string | null, department?: string | null): bo
 }
 
 export function compareSurveyLecturers(a: SurveyLecturer, b: SurveyLecturer): number {
+  const aFallback = a.isFallback ? 1 : 0;
+  const bFallback = b.isFallback ? 1 : 0;
+  if (aFallback !== bFallback) return aFallback - bFallback;
   const aGc = isGcMajor(a.major, a.department) ? 0 : 1;
   const bGc = isGcMajor(b.major, b.department) ? 0 : 1;
   if (aGc !== bGc) return aGc - bGc;
@@ -168,19 +171,19 @@ export function buildDbLecturerLookup(rows: DbLecturerRow[]): Map<
     for (const alias of candidates) {
       const special = map.get(alias);
       if (special && special.matchSource === 'special_mapping') {
+        const hasRealDbName = Boolean(rawFullName && rawFullName.toLowerCase() !== alias);
         map.set(alias, {
           ...special,
           email: special.email || email,
           department: department || special.department,
           major: major || special.major,
+          matchSource: hasRealDbName ? 'lecturer_table' : 'special_mapping',
         });
         continue;
       }
       const fallbackName = KNOWN_LECTURER_FALLBACKS[alias];
-      const fullName =
-        rawFullName && rawFullName.toLowerCase() !== alias
-          ? rawFullName
-          : fallbackName || rawFullName || alias;
+      const hasRealDbName = Boolean(rawFullName && rawFullName.toLowerCase() !== alias);
+      const fullName = hasRealDbName ? rawFullName : fallbackName || rawFullName || alias;
 
       if (!map.has(alias)) {
         map.set(alias, {
@@ -189,7 +192,7 @@ export function buildDbLecturerLookup(rows: DbLecturerRow[]): Map<
           email,
           department,
           major,
-          matchSource: rawFullName ? 'lecturer_table' : fallbackName ? 'known_fallback' : 'username_only',
+          matchSource: hasRealDbName ? 'lecturer_table' : fallbackName ? 'known_fallback' : 'username_only',
         });
       }
     }
@@ -650,6 +653,9 @@ export function extractUniqueSchedLecturers(params: {
         avatarColor: existing?.avatarColor || AVATAR_COLORS[colorIdx % AVATAR_COLORS.length],
         localUser: resolved.localUser,
         source: 'database',
+        isFallback:
+          resolved.matchSource === 'known_fallback' ||
+          resolved.matchSource === 'special_mapping',
       });
       colorIdx++;
     }
@@ -762,6 +768,9 @@ export async function fetchAllDbLecturersForPool(): Promise<SurveyLecturer[]> {
       avatarColor: AVATAR_COLORS[idx % AVATAR_COLORS.length],
       localUser: cleanUser,
       source: 'database',
+      isFallback:
+        found?.matchSource === 'known_fallback' ||
+        found?.matchSource === 'special_mapping',
     });
     idx++;
   }
