@@ -1065,7 +1065,7 @@ export const RollCallAttendanceView: React.FC = () => {
         <EmptyState
           icon={<UserCheck className="w-6 h-6 text-ink-muted" />}
           title={`Không có dữ liệu môn học trong kỳ ${selectedTerm?.termCode || ''}`}
-          description="Thử chọn kỳ học khác hoặc kiểm tra dữ liệu bảng course_list / sched_list trên Supabase."
+          description="Thử chọn kỳ học khác hoặc kiểm tra dữ liệu bảng core_class_offerings / sched_list trên Supabase."
         />
       ) : filteredRows.length === 0 ? (
         <EmptyState

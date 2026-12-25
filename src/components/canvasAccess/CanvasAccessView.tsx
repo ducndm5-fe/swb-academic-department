@@ -9,6 +9,7 @@ import {
   Download,
   ExternalLink,
   Globe,
+  GripVertical,
   Link2Off,
   Mail,
   Pencil,
@@ -39,6 +40,7 @@ import {
   loadCanvasAccessBundle,
   normalizeHandle,
   reconcileCanvasAccessRows,
+  reorderCanvasStaff,
   setCanvasAccessCell,
   upsertCanvasCourse,
   upsertCanvasStaff,
@@ -94,6 +96,13 @@ export const CanvasAccessView: React.FC = () => {
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState<CanvasReconciledRow | null>(null);
 
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  // Drag & drop state for reordering staff columns
+  const [draggingHandle, setDraggingHandle] = useState<string | null>(null);
+  const [dragOverInfo, setDragOverInfo] = useState<{
+    handle: string;
+    position: 'before' | 'after';
+  } | null>(null);
 
   const showToast = useCallback((tone: ToastState['tone'], message: string) => {
     setToast({ tone, message });
@@ -232,6 +241,53 @@ export const CanvasAccessView: React.FC = () => {
   // --------------------------------------------------------------------------
   // Action Handlers
   // --------------------------------------------------------------------------
+
+  const handleReorderStaffColumns = useCallback(
+    async (sourceHandle: string, targetHandle: string, position: 'before' | 'after') => {
+      if (!bundle) return;
+      const src = normalizeHandle(sourceHandle);
+      const tgt = normalizeHandle(targetHandle);
+      if (!src || !tgt || src === tgt) return;
+
+      const currentStaff = [...bundle.staff];
+      const fromIdx = currentStaff.findIndex((s) => normalizeHandle(s.handle) === src);
+      const targetIdx = currentStaff.findIndex((s) => normalizeHandle(s.handle) === tgt);
+      if (fromIdx < 0 || targetIdx < 0) return;
+
+      const nextStaff = [...currentStaff];
+      const [moved] = nextStaff.splice(fromIdx, 1);
+      const newTargetIdx = nextStaff.findIndex((s) => normalizeHandle(s.handle) === tgt);
+      const insertIdx = position === 'after' ? newTargetIdx + 1 : newTargetIdx;
+      nextStaff.splice(insertIdx, 0, moved);
+
+      // No-op if order didn't actually change
+      const unchanged = nextStaff.every(
+        (s, i) => normalizeHandle(s.handle) === normalizeHandle(currentStaff[i].handle)
+      );
+      if (unchanged) return;
+
+      const withOrders = nextStaff.map((s, idx) => ({
+        ...s,
+        display_order: (idx + 1) * 10,
+      }));
+
+      // Optimistic UI update
+      setBundle((prev) => (prev ? { ...prev, staff: withOrders } : prev));
+
+      const res = await reorderCanvasStaff(
+        withOrders.map((s) => s.handle),
+        bundle.isLocalFallback
+      );
+      if (!res.success) {
+        // Rollback on failure
+        setBundle((prev) => (prev ? { ...prev, staff: currentStaff } : prev));
+        showToast('error', res.error || 'Không thể lưu thứ tự cột.');
+        return;
+      }
+      showToast('success', `Đã đổi thứ tự cột ${moved.handle}.`);
+    },
+    [bundle, showToast]
+  );
 
   const handleToggleCell = async (row: CanvasReconciledRow, staffHandle: string) => {
     if (!bundle) return;
@@ -468,7 +524,7 @@ export const CanvasAccessView: React.FC = () => {
             </div>
             <p className="text-xs text-ink-secondary mt-1">
               Tổng hợp link Canvas và quyền Convenor / TA theo từng kỳ, tự đối chiếu trực tiếp với bảng{' '}
-              <code className="font-mono text-ink-primary">course_list</code> để phát hiện môn thiếu link, link thừa hoặc giảng viên chưa được cấp quyền.
+              <code className="font-mono text-ink-primary">core_class_offerings</code> để phát hiện môn thiếu link, link thừa hoặc giảng viên chưa được cấp quyền.
             </p>
           </div>
 
@@ -566,7 +622,7 @@ export const CanvasAccessView: React.FC = () => {
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <strong>Đang chạy tạm trên bộ nhớ trình duyệt (LocalStorage)</strong> — vẫn đang đối chiếu live với <code className="font-mono">course_list</code>. Bấm <strong>SQL</strong> để tạo 3 bảng trên Supabase lưu online dùng chung.
+              <strong>Đang chạy tạm trên bộ nhớ trình duyệt (LocalStorage)</strong> — vẫn đang đối chiếu live với <code className="font-mono">core_class_offerings</code>. Bấm <strong>SQL</strong> để tạo 3 bảng trên Supabase lưu online dùng chung.
             </div>
           </div>
           <Button
@@ -659,7 +715,7 @@ export const CanvasAccessView: React.FC = () => {
               id: 'lecturer_missing' as ReconcileFilter,
               label: 'GV thiếu quyền',
               value: kpis.lecMissing,
-              sub: 'Theo course_list',
+              sub: 'Theo core_class_offerings',
               activeClass: 'border-indigo-500 bg-indigo-50/70',
               valueClass: kpis.lecMissing > 0 ? 'text-indigo-700' : 'text-ink-muted',
             },
@@ -823,7 +879,7 @@ export const CanvasAccessView: React.FC = () => {
           <div className="p-6 space-y-2.5" aria-busy="true">
             <div className="flex items-center gap-2 text-xs font-medium text-ink-secondary mb-3">
               <span className="w-3.5 h-3.5 rounded-full border-2 border-border-hairline border-t-brand-navy animate-spin" />
-              <span>Đang tải ma trận Canvas Access &amp; đối chiếu course_list…</span>
+              <span>Đang tải ma trận Canvas Access &amp; đối chiếu core_class_offerings…</span>
             </div>
             {[0, 1, 2, 3, 4, 5].map((idx) => (
               <div key={idx} className="h-10 rounded-[var(--radius-sm)] bg-surface-subtle animate-pulse" />
@@ -885,33 +941,97 @@ export const CanvasAccessView: React.FC = () => {
                   <th className="text-left px-3 py-2.5 font-semibold border-r border-border-hairline align-top whitespace-nowrap">
                     <div className="text-ink-primary">Đối chiếu</div>
                     <div className="text-[10.5px] font-normal text-ink-muted mt-0.5">
-                      course_list &amp; GV
+                      core_class_offerings &amp; GV
                     </div>
                   </th>
 
-                  {/* Equal-Width Dynamic Staff Columns (strictly 156px each) */}
+                  {/* Equal-Width Dynamic Staff Columns (draggable to reorder) */}
                   {bundle.staff.map((st) => {
                     const h = normalizeHandle(st.handle);
                     const cov = staffCoverageByHandle[h] || { convenor: 0, ta: 0 };
+                    const isDragging = draggingHandle === h;
+                    const isDropBefore =
+                      dragOverInfo?.handle === h &&
+                      dragOverInfo.position === 'before' &&
+                      draggingHandle !== h;
+                    const isDropAfter =
+                      dragOverInfo?.handle === h &&
+                      dragOverInfo.position === 'after' &&
+                      draggingHandle !== h;
+
                     return (
                       <th
                         key={h}
-                        className="text-center px-2 py-2 border-r border-border-hairline/70 align-top overflow-hidden"
+                        draggable
+                        title="Kéo thả để đổi thứ tự cột"
+                        onDragStart={(e) => {
+                          setDraggingHandle(h);
+                          setDragOverInfo(null);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', h);
+                        }}
+                        onDragOver={(e) => {
+                          if (!draggingHandle || draggingHandle === h) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const position: 'before' | 'after' =
+                            e.clientX - rect.left < rect.width / 2 ? 'before' : 'after';
+                          setDragOverInfo((prev) =>
+                            prev?.handle === h && prev.position === position
+                              ? prev
+                              : { handle: h, position }
+                          );
+                        }}
+                        onDragLeave={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                            setDragOverInfo((prev) => (prev?.handle === h ? null : prev));
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const src =
+                            draggingHandle || e.dataTransfer.getData('text/plain') || '';
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const position: 'before' | 'after' =
+                            e.clientX - rect.left < rect.width / 2 ? 'before' : 'after';
+                          setDraggingHandle(null);
+                          setDragOverInfo(null);
+                          if (src && src !== h) {
+                            void handleReorderStaffColumns(src, h, position);
+                          }
+                        }}
+                        onDragEnd={() => {
+                          setDraggingHandle(null);
+                          setDragOverInfo(null);
+                        }}
+                        className={`group/col text-center px-2 py-2 border-r border-border-hairline/70 align-top overflow-hidden select-none cursor-grab active:cursor-grabbing transition-all ${
+                          isDragging ? 'opacity-40 bg-cyan-50/40' : 'hover:bg-surface-subtle/90'
+                        } ${isDropBefore ? 'shadow-[inset_3px_0_0_0_#0891b2] bg-cyan-50/60' : ''} ${
+                          isDropAfter ? 'shadow-[inset_-3px_0_0_0_#0891b2] bg-cyan-50/60' : ''
+                        }`}
                       >
                         <div className="flex items-center justify-center gap-1 min-w-0">
-                          <span className="font-mono font-bold text-ink-primary truncate" title={st.full_name || h}>
+                          <GripVertical className="w-3 h-3 text-ink-muted/45 group-hover/col:text-cyan-700 shrink-0 transition-colors" />
+                          <span
+                            className="font-mono font-bold text-ink-primary truncate"
+                            title={st.full_name || h}
+                          >
                             {st.handle}
                           </span>
                           {(st.email_swin || st.email_fe) && (
                             <button
                               type="button"
-                              onClick={() =>
+                              draggable={false}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 handleCopyText(
                                   `hdr-${h}`,
                                   st.email_swin || st.email_fe || '',
                                   `email ${h}`
-                                )
-                              }
+                                );
+                              }}
                               title={`Copy ${st.email_swin || st.email_fe}`}
                               className="p-0.5 text-ink-muted hover:text-brand-navy cursor-pointer shrink-0"
                             >
@@ -1110,16 +1230,29 @@ export const CanvasAccessView: React.FC = () => {
                         const isAssignedLecturer = Boolean(
                           row.courseListItem?.lecturer_handles.includes(h)
                         );
+                        const isDraggingCol = draggingHandle === h;
+                        const isDropBeforeCol =
+                          dragOverInfo?.handle === h &&
+                          dragOverInfo.position === 'before' &&
+                          draggingHandle !== h;
+                        const isDropAfterCol =
+                          dragOverInfo?.handle === h &&
+                          dragOverInfo.position === 'after' &&
+                          draggingHandle !== h;
                         return (
                           <td
                             key={h}
-                            className="p-1 border-r border-border-hairline/70 align-middle text-center"
+                            className={`p-1 border-r border-border-hairline/70 align-middle text-center transition-opacity ${
+                              isDraggingCol ? 'opacity-35 bg-cyan-50/30' : ''
+                            } ${isDropBeforeCol ? 'shadow-[inset_3px_0_0_0_#0891b2]' : ''} ${
+                              isDropAfterCol ? 'shadow-[inset_-3px_0_0_0_#0891b2]' : ''
+                            }`}
                           >
                             <button
                               type="button"
                               onClick={() => handleToggleCell(row, h)}
                               title={`${row.subj_code} · ${st.handle}: ${meta.label}${
-                                isAssignedLecturer ? ' (GV phụ trách trong course_list)' : ''
+                                isAssignedLecturer ? ' (GV phụ trách trong core_class_lecturers)' : ''
                               } — Click để đổi`}
                               aria-label={`${row.subj_code} ${st.handle} ${meta.label}`}
                               className={`w-full h-8 rounded-[var(--radius-sm)] border text-[11px] transition-colors duration-150 cursor-pointer whitespace-nowrap px-1.5 ${meta.cellClass} ${

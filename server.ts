@@ -257,8 +257,6 @@ async function startServer() {
       transcripts: Boolean(rawMod.transcripts),
     };
 
-    const syncLegacy = Boolean(req.body?.syncLegacy);
-    const syncCore = Boolean(req.body?.syncCore);
     const dryRun = Boolean(req.body?.dryRun);
 
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
@@ -290,8 +288,6 @@ async function startServer() {
           toSeason,
           toYear,
           modules,
-          syncLegacy,
-          syncCore,
           dryRun,
           supabaseUrl,
           supabaseKey: usingServiceRole ? serviceRoleKey : anonKey,

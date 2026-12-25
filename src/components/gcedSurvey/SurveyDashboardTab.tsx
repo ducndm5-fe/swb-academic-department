@@ -170,7 +170,7 @@ export const SurveyDashboardTab: React.FC<SurveyDashboardTabProps> = ({
     } catch (err: any) {
       setSyncMessage({
         type: 'error',
-        text: err?.message || 'Unable to scan sched_list / course_list from Supabase.',
+        text: err?.message || 'Unable to scan sched_list / core_class_offerings from Supabase.',
       });
     } finally {
       setIsDetecting(false);
@@ -269,7 +269,7 @@ export const SurveyDashboardTab: React.FC<SurveyDashboardTabProps> = ({
         />
       </div>
 
-      {/* Auto-Detect & Sync from Supabase (sched_list + course_list + lecturer) */}
+      {/* Auto-Detect & Sync from Supabase (sched_list + core_class_offerings + core_people) */}
       <SectionCard padding="none" className="overflow-hidden">
         <div className="px-5 py-4 border-b border-border-hairline flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -282,8 +282,8 @@ export const SurveyDashboardTab: React.FC<SurveyDashboardTabProps> = ({
               </h2>
               <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
                 Quét trực tiếp bảng <code className="font-mono text-ink-primary">sched_list</code>,{' '}
-                <code className="font-mono text-ink-primary">course_list</code> và{' '}
-                <code className="font-mono text-ink-primary">lecturer</code> theo kỳ <span className="font-mono font-semibold text-brand-navy">Mmm-YY</span> để tự động match full name giảng viên và gán vào survey của lớp.
+                <code className="font-mono text-ink-primary">core_class_offerings</code> và{' '}
+                <code className="font-mono text-ink-primary">core_people</code> theo kỳ <span className="font-mono font-semibold text-brand-navy">Mmm-YY</span> để tự động match full name giảng viên và gán vào survey của lớp.
               </p>
             </div>
           </div>
@@ -423,7 +423,7 @@ export const SurveyDashboardTab: React.FC<SurveyDashboardTabProps> = ({
                   {detectionReport.formattedTerm}
                 </span>{' '}
                 in <code className="font-mono">sched_list</code> /{' '}
-                <code className="font-mono">course_list</code>.
+                <code className="font-mono">core_class_offerings</code>.
               </div>
             ) : (
               <div className="overflow-x-auto">

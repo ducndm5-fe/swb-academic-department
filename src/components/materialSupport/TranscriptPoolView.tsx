@@ -26,46 +26,44 @@ import {
   CoreTermOption,
   loadCoreClassesByTerm,
   loadCoreClassStudents,
+  loadCoreStudents,
   loadCoreTerms,
 } from '../../services/coreAcademicService';
+import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { useAuth } from '../AuthGate';
 import { Button, EmptyState, ModalShell, SectionCard, StatusBadge } from '../ui';
 import { PdfCanvasPreview } from './PdfCanvasPreview';
+import {
+  SmartStudentFilterPanel,
+  StatusMultiFilterBar,
+} from './SmartStudentFilterPanel';
+import {
+  PoolStudentTarget,
+  buildStatusOptions,
+  getStudentStatusVariant,
+  indexStudentsForPool,
+  matchesTextTokens,
+  normalizeStatusKey,
+  resolveSmartPasteInput,
+} from './studentPoolUtils';
 
 interface TranscriptPoolViewProps {
   datasetStudents?: Student[];
 }
 
-type InputMode = 'ids' | 'class';
+type InputMode = 'smart' | 'ids' | 'class';
 type FetchStatus = 'pending' | 'loading' | 'success' | 'error';
 
 interface TranscriptResultRow {
   studentId: string;
   fullName?: string;
   className?: string;
+  studentStatus?: string;
   login?: string;
   status: FetchStatus;
   error?: string;
   sizeBytes?: number;
   blob?: Blob;
-}
-
-function parseStudentIds(raw: string, deduplicate: boolean): string[] {
-  const tokens = raw
-    .split(/[\r\n,;\t ]+/)
-    .map((t) => t.trim().toUpperCase())
-    .filter(Boolean);
-
-  if (!deduplicate) return tokens;
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const token of tokens) {
-    if (!seen.has(token)) {
-      seen.add(token);
-      unique.push(token);
-    }
-  }
-  return unique;
 }
 
 function extractPhpSessIdPreview(raw: string): string | null {
@@ -112,13 +110,21 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
   const auth = useAuth();
 
   // Strictly in-memory session state — cleared automatically on refresh
-  const [mode, setMode] = useState<InputMode>('ids');
+  const [mode, setMode] = useState<InputMode>('smart');
 
-  // Mode 1: Student ID list
+  // Fallback student list if datasetStudents isn't loaded yet
+  const [fallbackStudents, setFallbackStudents] = useState<Student[]>([]);
+  const [isLoadingFallbackStudents, setIsLoadingFallbackStudents] = useState<boolean>(false);
+
+  // Mode 1: Smart filter & selection by name / ID / status / intake / major
+  const [smartSelectedIds, setSmartSelectedIds] = useState<Set<string>>(new Set());
+
+  // Mode 2: Smart pasted ID / name list
   const [rawIdsText, setRawIdsText] = useState<string>('');
   const [deduplicate, setDeduplicate] = useState<boolean>(true);
+  const [pasteStatusFilter, setPasteStatusFilter] = useState<Set<string>>(new Set());
 
-  // Mode 2: By Class (reads terms / core_class_offerings / core_courses with legacy fallback)
+  // Mode 3: By Class (reads terms / core_class_offerings / core_courses / std_list)
   const [terms, setTerms] = useState<CoreTermOption[]>([]);
   const [isLoadingTerms, setIsLoadingTerms] = useState<boolean>(false);
   const [selectedTermKey, setSelectedTermKey] = useState<string>('');
@@ -127,17 +133,22 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
   const [classSearch, setClassSearch] = useState<string>('');
   const [selectedClassName, setSelectedClassName] = useState<string>('');
   const [isLoadingClassStudents, setIsLoadingClassStudents] = useState<boolean>(false);
-  const [loadedClassStudents, setLoadedClassStudents] = useState<
-    Array<{ studentId: string; fullName?: string; className?: string }>
-  >([]);
+  const [loadedClassStudents, setLoadedClassStudents] = useState<PoolStudentTarget[]>([]);
+  const [classStudentSearch, setClassStudentSearch] = useState<string>('');
+  const [classStatusFilter, setClassStatusFilter] = useState<Set<string>>(new Set());
   const [classError, setClassError] = useState<string | null>(null);
 
   // Temporary swin360 PHPSESSID cookie (never stored in localStorage or DB)
   const [cookiesInput, setCookiesInput] = useState<string>('');
   const [showCookie, setShowCookie] = useState<boolean>(false);
 
-  // Batch download state
+  // Batch download state & result filters
   const [rows, setRows] = useState<TranscriptResultRow[]>([]);
+  const [resultSearch, setResultSearch] = useState<string>('');
+  const [resultFetchFilter, setResultFetchFilter] = useState<'all' | FetchStatus>('all');
+  const [resultStudentStatusFilter, setResultStudentStatusFilter] = useState<Set<string>>(
+    new Set()
+  );
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isZipping, setIsZipping] = useState<boolean>(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
@@ -150,27 +161,96 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
   const abortControllerRef = useRef<AbortController | null>(null);
   const cancelRequestedRef = useRef<boolean>(false);
 
-  // Lookup student names from already-loaded academic dataset
+  useEffect(() => {
+    if (datasetStudents.length > 0 || fallbackStudents.length > 0) return;
+    let cancelled = false;
+    setIsLoadingFallbackStudents(true);
+    void loadCoreStudents()
+      .then(({ students }) => {
+        if (!cancelled && students.length > 0) {
+          setFallbackStudents(students);
+        }
+      })
+      .catch(() => {
+        // Ignore if unavailable
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingFallbackStudents(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [datasetStudents.length, fallbackStudents.length]);
+
+  const effectiveStudents =
+    datasetStudents.length > 0 ? datasetStudents : fallbackStudents;
+
+  const indexedStudents = useMemo(
+    () => indexStudentsForPool(effectiveStudents),
+    [effectiveStudents]
+  );
+
+  // Lookup student names & statuses from already-loaded academic dataset
   const studentLookup = useMemo(() => {
     const map = new Map<string, Student>();
-    for (const std of datasetStudents) {
-      const code = (std.student_code || '').trim().toUpperCase();
-      if (code && !map.has(code)) {
-        map.set(code, std);
-      }
+    for (const item of indexedStudents) {
+      map.set(item.studentId, item.student);
     }
     return map;
-  }, [datasetStudents]);
+  }, [indexedStudents]);
 
-  const parsedPreviewIds = useMemo(
-    () => parseStudentIds(rawIdsText, deduplicate),
-    [rawIdsText, deduplicate]
+  const pasteResolution = useMemo(
+    () => resolveSmartPasteInput(rawIdsText, indexedStudents, deduplicate),
+    [rawIdsText, indexedStudents, deduplicate]
   );
 
-  const totalRawTokens = useMemo(
-    () => parseStudentIds(rawIdsText, false).length,
-    [rawIdsText]
+  const pasteStatusOptions = useMemo(
+    () => buildStatusOptions(pasteResolution.targets),
+    [pasteResolution.targets]
   );
+
+  const filteredPasteTargets = useMemo(() => {
+    if (pasteStatusFilter.size === 0) return pasteResolution.targets;
+    return pasteResolution.targets.filter((t) =>
+      pasteStatusFilter.has(normalizeStatusKey(t.status))
+    );
+  }, [pasteResolution.targets, pasteStatusFilter]);
+
+  const classStatusOptions = useMemo(
+    () => buildStatusOptions(loadedClassStudents),
+    [loadedClassStudents]
+  );
+
+  const filteredClassStudents = useMemo(() => {
+    const qNorm = removeVietnameseAccents(classStudentSearch);
+    return loadedClassStudents.filter((st) => {
+      if (
+        classStatusFilter.size > 0 &&
+        !classStatusFilter.has(normalizeStatusKey(st.status))
+      ) {
+        return false;
+      }
+      if (!qNorm) return true;
+      const hay = removeVietnameseAccents(
+        [st.studentId, st.fullName || '', st.status || ''].join(' ')
+      );
+      return matchesTextTokens(hay, qNorm);
+    });
+  }, [loadedClassStudents, classStudentSearch, classStatusFilter]);
+
+  const smartSelectedTargets = useMemo<PoolStudentTarget[]>(() => {
+    if (smartSelectedIds.size === 0) return [];
+    return indexedStudents
+      .filter((item) => smartSelectedIds.has(item.studentId))
+      .map((item) => ({
+        studentId: item.studentId,
+        fullName: item.student.full_name || undefined,
+        status: item.student.status || undefined,
+        intake: item.intakeValue || undefined,
+        major: item.majorValue || undefined,
+        login: item.student.student_login || undefined,
+      }));
+  }, [indexedStudents, smartSelectedIds]);
 
   const phpSessIdPreview = useMemo(
     () => extractPhpSessIdPreview(cookiesInput),
@@ -266,6 +346,8 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
   // Reset loaded class students when user picks a different class
   useEffect(() => {
     setLoadedClassStudents([]);
+    setClassStudentSearch('');
+    setClassStatusFilter(new Set());
   }, [selectedClassName]);
 
   // Cleanup any in-flight request on unmount
@@ -292,34 +374,32 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
 
       if (list.length === 0) {
         setClassError(
-          `Không tìm thấy sinh viên nào của lớp "${selectedClassName}" (${selectedTerm.label}) trong bảng std_list.`
+          `Không tìm thấy sinh viên nào của lớp "${selectedClassName}" (${selectedTerm.label}).`
         );
         return;
       }
 
-      setLoadedClassStudents(list);
+      setLoadedClassStudents(
+        list.map((st) => ({
+          studentId: st.studentId,
+          fullName: st.fullName,
+          className: st.className,
+          status: st.studentStatus || st.status,
+        }))
+      );
+      setClassStudentSearch('');
+      setClassStatusFilter(new Set());
     } catch (err: any) {
-      setClassError(err?.message || 'Không thể tải danh sách sinh viên từ std_list.');
+      setClassError(err?.message || 'Không thể tải danh sách sinh viên của lớp này.');
     } finally {
       setIsLoadingClassStudents(false);
     }
   };
 
-  const buildTargetList = (): Array<{
-    studentId: string;
-    fullName?: string;
-    className?: string;
-  }> => {
-    if (mode === 'class') {
-      return loadedClassStudents;
-    }
-    return parsedPreviewIds.map((studentId) => {
-      const matched = studentLookup.get(studentId);
-      return {
-        studentId,
-        fullName: matched?.full_name || undefined,
-      };
-    });
+  const buildTargetList = (): PoolStudentTarget[] => {
+    if (mode === 'smart') return smartSelectedTargets;
+    if (mode === 'class') return filteredClassStudents;
+    return filteredPasteTargets;
   };
 
   const packageAndDownloadZip = async (resultRows: TranscriptResultRow[]) => {
@@ -364,8 +444,12 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
     if (targets.length === 0) {
       setBannerError(
         mode === 'class'
-          ? 'Hãy bấm "Lấy DS sinh viên" để tải danh sách lớp trước khi tải transcript.'
-          : 'Chưa có mã sinh viên nào!'
+          ? loadedClassStudents.length > 0
+            ? 'Bộ lọc hiện tại không khớp sinh viên nào trong lớp.'
+            : 'Hãy bấm "Lấy DS sinh viên" để tải danh sách lớp trước khi tải transcript.'
+          : mode === 'smart'
+          ? 'Hãy chọn ít nhất 1 sinh viên trong danh sách lọc trước khi tải transcript.'
+          : 'Chưa có mã hoặc tên sinh viên nào khớp!'
       );
       return;
     }
@@ -385,10 +469,15 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
       studentId: t.studentId,
       fullName: t.fullName,
       className: t.className,
+      studentStatus: t.status,
+      login: t.login,
       status: 'pending',
     }));
 
     setRows(initialRows);
+    setResultSearch('');
+    setResultFetchFilter('all');
+    setResultStudentStatusFilter(new Set());
     setPreviewRow(null);
     setIsRunning(true);
     cancelRequestedRef.current = false;
@@ -527,6 +616,9 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
   const handleClearResults = () => {
     if (isRunning) handleStop();
     setRows([]);
+    setResultSearch('');
+    setResultFetchFilter('all');
+    setResultStudentStatusFilter(new Set());
     setPreviewRow(null);
     setBannerError(null);
     setBannerNotice(null);
@@ -554,7 +646,53 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
     return { total, success, error, done, percent };
   }, [rows]);
 
-  const targetCount = mode === 'class' ? loadedClassStudents.length : parsedPreviewIds.length;
+  const resultStudentStatusOptions = useMemo(
+    () => buildStatusOptions(rows.map((r) => ({ status: r.studentStatus }))),
+    [rows]
+  );
+
+  const filteredRows = useMemo(() => {
+    const qNorm = removeVietnameseAccents(resultSearch);
+    return rows.filter((row) => {
+      if (resultFetchFilter !== 'all' && row.status !== resultFetchFilter) {
+        return false;
+      }
+      if (
+        resultStudentStatusFilter.size > 0 &&
+        !resultStudentStatusFilter.has(normalizeStatusKey(row.studentStatus))
+      ) {
+        return false;
+      }
+      if (!qNorm) return true;
+      const hay = removeVietnameseAccents(
+        [
+          row.studentId,
+          row.fullName || '',
+          row.login || '',
+          row.studentStatus || '',
+          row.error || '',
+        ].join(' ')
+      );
+      return matchesTextTokens(hay, qNorm);
+    });
+  }, [rows, resultSearch, resultFetchFilter, resultStudentStatusFilter]);
+
+  const hasResultFilters =
+    resultSearch.trim().length > 0 ||
+    resultFetchFilter !== 'all' ||
+    resultStudentStatusFilter.size > 0;
+
+  const filteredSuccessCount = useMemo(
+    () => filteredRows.filter((r) => r.status === 'success' && r.blob).length,
+    [filteredRows]
+  );
+
+  const targetCount =
+    mode === 'smart'
+      ? smartSelectedTargets.length
+      : mode === 'class'
+      ? filteredClassStudents.length
+      : filteredPasteTargets.length;
   const selectedTermObj = terms.find((t) => t.key === selectedTermKey);
   const selectedClassObj = classes.find((c) => c.className === selectedClassName);
 
@@ -611,8 +749,26 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
           <div
             role="tablist"
             aria-label="Nguồn danh sách sinh viên"
-            className="inline-flex p-1 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline"
+            className="inline-flex flex-wrap p-1 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline gap-0.5"
           >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'smart'}
+              disabled={isRunning}
+              onClick={() => {
+                setMode('smart');
+                setClassError(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
+                mode === 'smart'
+                  ? 'bg-surface text-cyan-800 shadow-2xs border border-border-hairline'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              Tìm theo tên &amp; lọc
+            </button>
             <button
               type="button"
               role="tab"
@@ -629,7 +785,7 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
               }`}
             >
               <ListFilter className="w-3.5 h-3.5" />
-              Danh sách Student ID
+              Dán mã / Tên SV
             </button>
             <button
               type="button"
@@ -664,19 +820,27 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
         </div>
 
         {/* Source Input */}
-        {mode === 'ids' ? (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+        {mode === 'smart' ? (
+          <SmartStudentFilterPanel
+            indexedStudents={indexedStudents}
+            isLoadingStudents={isLoadingFallbackStudents}
+            selectedIds={smartSelectedIds}
+            onChangeSelectedIds={setSmartSelectedIds}
+            disabled={isRunning}
+          />
+        ) : mode === 'ids' ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="transcript-student-ids-input"
                 className="text-xs font-semibold text-ink-primary"
               >
-                Dán danh sách mã sinh viên (mỗi dòng 1 mã, hoặc copy cột từ Excel)
+                Dán danh sách mã SV, login, mã Úc hoặc họ tên sinh viên (không dấu đều nhận diện được)
               </label>
               <span className="text-xs font-mono tabular-nums text-ink-muted">
-                {parsedPreviewIds.length} mã
-                {deduplicate && totalRawTokens > parsedPreviewIds.length
-                  ? ` (đã lọc ${totalRawTokens - parsedPreviewIds.length} trùng)`
+                {filteredPasteTargets.length} mã
+                {pasteResolution.duplicateDropped > 0
+                  ? ` (đã lọc ${pasteResolution.duplicateDropped} trùng)`
                   : ''}
               </span>
             </div>
@@ -685,11 +849,60 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
               id="transcript-student-ids-input"
               value={rawIdsText}
               disabled={isRunning}
-              onChange={(e) => setRawIdsText(e.target.value)}
+              onChange={(e) => {
+                setRawIdsText(e.target.value);
+                setPasteStatusFilter(new Set());
+              }}
               rows={5}
-              placeholder={'SWD00124\nSWD00129\nSWD00207\nSWD00435'}
+              placeholder={'SWD00124\nNguyễn Văn An\ntran minh duc\n104224477'}
               className="w-full rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/40 px-3 py-2.5 text-sm font-mono text-ink-primary placeholder:text-ink-muted/70 focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500 transition-colors resize-y disabled:opacity-60"
             />
+
+            {pasteResolution.rawCount > 0 && (
+              <div className="space-y-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/40 p-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-secondary">
+                  <span>
+                    Khớp theo mã/login: <strong className="text-ink-primary tabular-nums">{pasteResolution.matchedById}</strong>
+                  </span>
+                  {pasteResolution.matchedByName > 0 && (
+                    <span>
+                      Khớp theo tên: <strong className="text-emerald-700 tabular-nums">{pasteResolution.matchedByName}</strong>
+                    </span>
+                  )}
+                  {pasteResolution.unmatchedRaw > 0 && (
+                    <span>
+                      Mã ngoài hồ sơ: <strong className="text-amber-700 tabular-nums">{pasteResolution.unmatchedRaw}</strong>
+                    </span>
+                  )}
+                  {pasteResolution.unmatchedNames.length > 0 && (
+                    <span className="text-rose-700">
+                      Không tìm thấy tên: {pasteResolution.unmatchedNames.slice(0, 3).join(', ')}
+                      {pasteResolution.unmatchedNames.length > 3
+                        ? ` (+${pasteResolution.unmatchedNames.length - 3})`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+
+                {pasteStatusOptions.length > 1 && (
+                  <StatusMultiFilterBar
+                    options={pasteStatusOptions}
+                    selectedStatuses={pasteStatusFilter}
+                    disabled={isRunning}
+                    onToggleStatus={(key) => {
+                      setPasteStatusFilter((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(key)) next.delete(key);
+                        else next.add(key);
+                        return next;
+                      });
+                    }}
+                    onClearStatuses={() => setPasteStatusFilter(new Set())}
+                    compact
+                  />
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -812,6 +1025,45 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
               </Button>
             </div>
 
+            {loadedClassStudents.length > 0 && (
+              <div className="space-y-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/40 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink-primary tabular-nums">
+                    Lọc trước khi tải: {filteredClassStudents.length} / {loadedClassStudents.length} SV
+                  </span>
+                  <div className="relative w-full sm:w-60">
+                    <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={classStudentSearch}
+                      disabled={isRunning}
+                      onChange={(e) => setClassStudentSearch(e.target.value)}
+                      placeholder="Lọc tên (không dấu) / mã SV…"
+                      className="w-full h-8 rounded-[var(--radius-md)] border border-border-hairline bg-surface pl-8 pr-2.5 text-xs text-ink-primary placeholder:text-ink-muted/75 focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500 disabled:opacity-60"
+                    />
+                  </div>
+                </div>
+
+                {classStatusOptions.length > 0 && (
+                  <StatusMultiFilterBar
+                    options={classStatusOptions}
+                    selectedStatuses={classStatusFilter}
+                    disabled={isRunning}
+                    onToggleStatus={(key) => {
+                      setClassStatusFilter((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(key)) next.delete(key);
+                        else next.add(key);
+                        return next;
+                      });
+                    }}
+                    onClearStatuses={() => setClassStatusFilter(new Set())}
+                    compact
+                  />
+                )}
+              </div>
+            )}
+
             {classError && (
               <div className="flex items-start gap-2 rounded-[var(--radius-md)] border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -909,33 +1161,45 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
             <Button
               variant="outline"
               size="md"
-              disabled={isZipping}
-              onClick={() => void packageAndDownloadZip(rows)}
+              disabled={isZipping || (hasResultFilters && filteredSuccessCount === 0)}
+              onClick={() =>
+                void packageAndDownloadZip(hasResultFilters ? filteredRows : rows)
+              }
             >
               {isZipping ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <FileArchive className="w-4 h-4" />
               )}
-              Tải ZIP ({stats.success})
+              {hasResultFilters
+                ? `Tải ZIP đang lọc (${filteredSuccessCount})`
+                : `Tải ZIP (${stats.success})`}
             </Button>
           )}
 
-          {(rawIdsText.length > 0 || cookiesInput.length > 0 || rows.length > 0) && !isRunning && (
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={() => {
-                handleClearResults();
-                setRawIdsText('');
-                setCookiesInput('');
-                setLoadedClassStudents([]);
-              }}
-            >
-              <Trash2 className="w-4 h-4" />
-              Xóa tất cả
-            </Button>
-          )}
+          {(rawIdsText.length > 0 ||
+            cookiesInput.length > 0 ||
+            rows.length > 0 ||
+            smartSelectedIds.size > 0) &&
+            !isRunning && (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => {
+                  handleClearResults();
+                  setRawIdsText('');
+                  setPasteStatusFilter(new Set());
+                  setSmartSelectedIds(new Set());
+                  setCookiesInput('');
+                  setLoadedClassStudents([]);
+                  setClassStudentSearch('');
+                  setClassStatusFilter(new Set());
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+                Xóa tất cả
+              </Button>
+            )}
         </div>
       </SectionCard>
 
@@ -978,6 +1242,59 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
               className="w-full h-2 rounded-full overflow-hidden accent-cyan-600 bg-surface-subtle"
               aria-label="Tiến độ tải transcript"
             />
+
+            {/* Smart Results Filters */}
+            <div className="pt-2 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={resultSearch}
+                    onChange={(e) => setResultSearch(e.target.value)}
+                    placeholder="Tìm mã SV, tên (không dấu), login…"
+                    aria-label="Tìm trong kết quả tải"
+                    className="w-full h-8 rounded-[var(--radius-md)] border border-border-hairline bg-surface pl-8 pr-2.5 text-xs text-ink-primary placeholder:text-ink-muted/75 focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500"
+                  />
+                </div>
+
+                <select
+                  value={resultFetchFilter}
+                  onChange={(e) => setResultFetchFilter(e.target.value as 'all' | FetchStatus)}
+                  aria-label="Lọc theo kết quả tải PDF"
+                  className="h-8 rounded-[var(--radius-md)] border border-border-hairline bg-surface px-2.5 text-xs text-ink-primary focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500"
+                >
+                  <option value="all">Tất cả kết quả ({stats.total})</option>
+                  <option value="success">Thành công ({stats.success})</option>
+                  <option value="error">Lỗi ({stats.error})</option>
+                  <option value="pending">Đang chờ</option>
+                </select>
+
+                {hasResultFilters && (
+                  <span className="text-xs text-cyan-700 font-semibold tabular-nums">
+                    Đang hiển thị {filteredRows.length} / {rows.length} dòng
+                  </span>
+                )}
+              </div>
+
+              {resultStudentStatusOptions.length > 0 && (
+                <StatusMultiFilterBar
+                  options={resultStudentStatusOptions}
+                  selectedStatuses={resultStudentStatusFilter}
+                  label="Lọc theo status SV"
+                  onToggleStatus={(key) => {
+                    setResultStudentStatusFilter((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    });
+                  }}
+                  onClearStatuses={() => setResultStudentStatusFilter(new Set())}
+                  compact
+                />
+              )}
+            </div>
           </div>
 
           <div className="overflow-x-auto -mx-4 px-4">
@@ -987,88 +1304,106 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
                   <th className="py-2 pr-3 w-12">STT</th>
                   <th className="py-2 pr-3 w-28">Student ID</th>
                   <th className="py-2 pr-3">Họ tên</th>
-                  <th className="py-2 pr-3 w-40">Login (swin360)</th>
-                  <th className="py-2 pr-3 w-52">Trạng thái</th>
+                  <th className="py-2 pr-3">Status SV</th>
+                  <th className="py-2 pr-3 w-36">Login (swin360)</th>
+                  <th className="py-2 pr-3 w-48">Kết quả tải</th>
                   <th className="py-2 pr-3 w-24 text-right">Dung lượng</th>
-                  <th className="py-2 pl-3 w-40 text-right">Thao tác</th>
+                  <th className="py-2 pl-3 w-36 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-hairline/70">
-                {rows.map((row, idx) => (
-                  <tr
-                    key={`${row.studentId}-${idx}`}
-                    className="hover:bg-surface-subtle/50 transition-colors"
-                  >
-                    <td className="py-2.5 pr-3 font-mono tabular-nums text-ink-muted">
-                      {idx + 1}
-                    </td>
-                    <td className="py-2.5 pr-3 font-mono font-bold text-ink-primary whitespace-nowrap">
-                      {row.studentId}
-                    </td>
-                    <td className="py-2.5 pr-3 text-ink-secondary">
-                      {row.fullName || '—'}
-                    </td>
-                    <td className="py-2.5 pr-3 font-mono text-ink-muted">
-                      {row.login || '—'}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      {row.status === 'pending' && (
-                        <StatusBadge variant="neutral">Đang chờ</StatusBadge>
-                      )}
-                      {row.status === 'loading' && (
-                        <span className="inline-flex items-center gap-1.5 text-cyan-700 font-medium">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          Đang tải PDF…
-                        </span>
-                      )}
-                      {row.status === 'success' && (
-                        <StatusBadge
-                          variant="completed"
-                          icon={<CheckCircle2 className="w-3 h-3" />}
-                        >
-                          Thành công
-                        </StatusBadge>
-                      )}
-                      {row.status === 'error' && (
-                        <span className="inline-flex items-center gap-1.5 text-rose-700 font-medium">
-                          <XCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate max-w-[180px]" title={row.error}>
-                            {row.error || 'Lỗi'}
-                          </span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-ink-muted whitespace-nowrap">
-                      {formatBytes(row.sizeBytes)}
-                    </td>
-                    <td className="py-2.5 pl-3 text-right whitespace-nowrap">
-                      {row.status === 'success' && row.blob ? (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewRow(row)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-[11px] font-semibold text-ink-secondary hover:text-cyan-700 hover:border-cyan-300 transition-colors cursor-pointer"
-                          >
-                            <Eye className="w-3 h-3" />
-                            Xem
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              row.blob && triggerBlobDownload(row.blob, `${row.studentId}.pdf`)
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-[11px] font-semibold text-ink-secondary hover:text-cyan-700 hover:border-cyan-300 transition-colors cursor-pointer"
-                          >
-                            <Download className="w-3 h-3" />
-                            PDF
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-ink-muted/60">—</span>
-                      )}
+                {filteredRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-ink-muted">
+                      Không có dòng nào khớp với bộ lọc hiện tại.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredRows.map((row, idx) => (
+                    <tr
+                      key={`${row.studentId}-${idx}`}
+                      className="hover:bg-surface-subtle/50 transition-colors"
+                    >
+                      <td className="py-2.5 pr-3 font-mono tabular-nums text-ink-muted">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono font-bold text-ink-primary whitespace-nowrap">
+                        {row.studentId}
+                      </td>
+                      <td className="py-2.5 pr-3 text-ink-secondary">
+                        {row.fullName || '—'}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        {row.studentStatus ? (
+                          <StatusBadge variant={getStudentStatusVariant(row.studentStatus)}>
+                            {row.studentStatus}
+                          </StatusBadge>
+                        ) : (
+                          <span className="text-ink-muted/60">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono text-ink-muted">
+                        {row.login || '—'}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        {row.status === 'pending' && (
+                          <StatusBadge variant="neutral">Đang chờ</StatusBadge>
+                        )}
+                        {row.status === 'loading' && (
+                          <span className="inline-flex items-center gap-1.5 text-cyan-700 font-medium">
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            Đang tải PDF…
+                          </span>
+                        )}
+                        {row.status === 'success' && (
+                          <StatusBadge
+                            variant="completed"
+                            icon={<CheckCircle2 className="w-3 h-3" />}
+                          >
+                            Thành công
+                          </StatusBadge>
+                        )}
+                        {row.status === 'error' && (
+                          <span className="inline-flex items-center gap-1.5 text-rose-700 font-medium">
+                            <XCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate max-w-[180px]" title={row.error}>
+                              {row.error || 'Lỗi'}
+                            </span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-ink-muted whitespace-nowrap">
+                        {formatBytes(row.sizeBytes)}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                        {row.status === 'success' && row.blob ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewRow(row)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-[11px] font-semibold text-ink-secondary hover:text-cyan-700 hover:border-cyan-300 transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3 h-3" />
+                              Xem
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                row.blob && triggerBlobDownload(row.blob, `${row.studentId}.pdf`)
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-[11px] font-semibold text-ink-secondary hover:text-cyan-700 hover:border-cyan-300 transition-colors cursor-pointer"
+                            >
+                              <Download className="w-3 h-3" />
+                              PDF
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-ink-muted/60">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -1077,7 +1412,7 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
         <EmptyState
           icon={<FileText className="w-6 h-6 text-cyan-600" />}
           title="Chưa có transcript nào được tải"
-          description="Dán danh sách Student ID (hoặc chọn theo lớp), nhập PHPSESSID của swin360 rồi bấm Tải Transcript."
+          description="Tìm theo tên/status sinh viên, dán danh sách mã/tên, hoặc chọn theo lớp phía trên rồi bấm Tải Transcript."
         />
       )}
 

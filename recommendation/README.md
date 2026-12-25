@@ -39,3 +39,11 @@ App hiện tại vẫn dùng bảng cũ bình thường trong lúc bạn kiểm 
 - **Sau khi đã chạy file SQL Bước 2**, chỉ cần tích ô **"Đồng bộ thêm sang bộ bảng core\_\*"** (hoặc đổi `SYNC_CORE_TABLES = True`) là mỗi lần kéo dữ liệu sẽ tự động nuôi song song cả bảng cũ lẫn bộ khung `core_*`.
 
 > **Secrets cần có trong Colab:** `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY` (không dán cookie cố định vào code).
+
+---
+
+### 4. `04_step3_core_transcripts.sql` (Bảng điểm chuẩn hóa `core_transcripts`)
+- Tạo bảng **`public.core_transcripts`** có khóa ngoại về `core_students(student_code)` và ép kiểu số sẵn (`credit_points`, `mark_numeric`, `enrollment_attempt`, `row_no`, `term_code`).
+- Bật RLS chỉ cho tài khoản `authenticated` đọc/ghi; tạo index theo `student_code`, `student_login`, `subject_code`, `term_code`, `status`.
+- Backfill an toàn 1 lần duy nhất (chỉ chạy khi `core_transcripts` đang rỗng) và trỏ view `v_transcripts` sang đọc từ `core_transcripts`.
+

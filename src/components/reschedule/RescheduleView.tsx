@@ -193,7 +193,7 @@ export const RescheduleView: React.FC<RescheduleViewProps> = ({
         if (!active) return;
         setSyncState('error');
         setSyncError(
-          err instanceof Error ? err.message : 'Không thể tải danh sách học kỳ từ course_list.'
+          err instanceof Error ? err.message : 'Không thể tải danh sách học kỳ từ Supabase.'
         );
       }
     };

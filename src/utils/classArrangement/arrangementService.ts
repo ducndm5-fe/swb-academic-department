@@ -17,7 +17,6 @@ import {
   loadCoreAllOfferings,
   loadCorePeopleFull,
 } from '../../services/coreAcademicService';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from '../../services/legacyHideConfig';
 
 function normalizeArrangementDisplayName(rawName: string | null | undefined, fallbackTermCode: string): string {
   const cleanName = (rawName || '').trim();
@@ -139,15 +138,12 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
     };
   }
 
-  let rawLecturers: any[] = [];
-  let rawCourses: any[] = [];
-  let rawStdList: any[] = [];
-  let lecturerError: string | null = null;
+  const lecturerError: string | null = null;
   let stdListError: string | null = null;
 
   const [coreLecRes, coreCourseRes, stdRes] = await Promise.all([
-    loadCorePeopleFull().catch(() => ({ rows: [], source: 'legacy' as const })),
-    loadCoreAllOfferings().catch(() => ({ rows: [], source: 'legacy' as const })),
+    loadCorePeopleFull().catch(() => ({ rows: [], source: 'core' as const })),
+    loadCoreAllOfferings().catch(() => ({ rows: [], source: 'core' as const })),
     fetchAll<any>(async (from, to) => {
       const res = await (supabase as any)
         .from('std_list')
@@ -161,42 +157,9 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
     }),
   ]);
 
-  const legacyHidden = isLegacyTablesHidden();
-  if (legacyHidden && coreLecRes.rows.length === 0) {
-    recordBlockedLegacyRead('lecturer', 'arrangementService');
-  }
-  if (legacyHidden && coreCourseRes.rows.length === 0) {
-    recordBlockedLegacyRead('course_list', 'arrangementService');
-  }
-  const [fallbackLec, fallbackCourses] = await Promise.all([
-    !legacyHidden && coreLecRes.rows.length === 0
-      ? fetchAll<any>(async (from, to) => {
-          const res = await (supabase as any)
-            .from('lecturer')
-            .select('id, full_name, email_fpt, email, major, title, fulltime_parttime')
-            .order('id', { ascending: true })
-            .range(from, to);
-          return { data: res.data ?? null, error: res.error };
-        }).catch((err) => {
-          lecturerError = err?.message || 'Lỗi tải bảng lecturer';
-          return [] as any[];
-        })
-      : Promise.resolve([] as any[]),
-    !legacyHidden && coreCourseRes.rows.length === 0
-      ? fetchAll<any>(async (from, to) => {
-          const res = await (supabase as any)
-            .from('course_list')
-            .select('id, semester, year, half, class_name, subject_code, subject_name')
-            .order('id', { ascending: true })
-            .range(from, to);
-          return { data: res.data ?? null, error: res.error };
-        }).catch(() => [] as any[])
-      : Promise.resolve([] as any[]),
-  ]);
-
-  rawLecturers = coreLecRes.rows.length > 0 ? coreLecRes.rows : fallbackLec;
-  rawCourses = coreCourseRes.rows.length > 0 ? coreCourseRes.rows : fallbackCourses;
-  rawStdList = stdRes;
+  const rawLecturers: any[] = coreLecRes.rows;
+  const rawCourses: any[] = coreCourseRes.rows;
+  const rawStdList: any[] = stdRes;
 
   // 1. Parse lecturers: key is prefix before '@' of email_fpt
   let lecturersSkippedNoEmail = 0;
@@ -225,7 +188,7 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
     a.full_name.localeCompare(b.full_name, 'vi')
   );
 
-  // 2. Match std_list.class against course_list.class_name (and report every mismatch)
+  // 2. Match std_list.class against core_class_offerings.class_name (and report every mismatch)
   const courseByClassKey = new Map<string, { subjectCode: string; className: string }>();
   for (const c of rawCourses) {
     const className = String(c.class_name || '').trim();

@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   FileText,
-  Sparkles,
   Building,
   Calendar,
   Clock,
@@ -28,7 +27,6 @@ import {
   EXAM_SLOT_LIST,
   RECOMMENDED_ROOMS,
   FUNCTIONAL_ROOMS,
-  SAMPLE_STUDENTS_RAW,
 } from '../../utils/examDocuments/constants';
 import {
   formatDateVN,
@@ -68,7 +66,6 @@ export const ExamForm: React.FC<ExamFormProps> = ({
   selectedTermLabel,
   isSyncing,
 }) => {
-  const [copiedSampleSuccess, setCopiedSampleSuccess] = useState(false);
   const [showSlotDropdown, setShowSlotDropdown] = useState(false);
   const [showRoomDropdown, setShowRoomDropdown] = useState(false);
   const [pendingFunctionalRoom, setPendingFunctionalRoom] = useState<string | null>(null);
@@ -179,12 +176,12 @@ export const ExamForm: React.FC<ExamFormProps> = ({
       matchedSession?.lecturer?.trim() ||
       matchedCourse?.lecturers ||
       formData.proctor1Name ||
-      'Trần Văn An';
+      '';
     const newProctor2 =
       matchedSession?.lecturer2?.trim() || formData.proctor2Name || '';
     const newRoom = matchedSession?.room
       ? normalizeRoomName(matchedSession.room)
-      : formData.examRoom || 'CANBERRA';
+      : formData.examRoom || '';
     const newSlot =
       matchedSession && matchedSession.slotIds.length > 0
         ? formatSlotIdsToExamSlot(matchedSession.slotIds)
@@ -337,15 +334,6 @@ export const ExamForm: React.FC<ExamFormProps> = ({
   const handleCancelFunctionalRoom = () => {
     setPendingFunctionalRoom(null);
     setShowRoomDropdown(true);
-  };
-
-  const handlePreloadSample = () => {
-    setFormData((prev) => ({
-      ...prev,
-      studentListRaw: SAMPLE_STUDENTS_RAW,
-    }));
-    setCopiedSampleSuccess(true);
-    setTimeout(() => setCopiedSampleSuccess(false), 2500);
   };
 
   const handleClearStudents = () => {
@@ -1035,17 +1023,6 @@ export const ExamForm: React.FC<ExamFormProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handlePreloadSample}
-                  className="whitespace-nowrap shrink-0"
-                  title="Load 22 sample students"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-status-warning" />
-                  <span>Sample</span>
-                </Button>
                 {formData.studentListRaw && (
                   <Button
                     type="button"
@@ -1067,7 +1044,7 @@ export const ExamForm: React.FC<ExamFormProps> = ({
               rows={10}
               value={formData.studentListRaw}
               onChange={(e) => handleChange('studentListRaw', e.target.value)}
-              placeholder={`Paste student list (StudentID | Full Name, one per line) or select a class above:\nSWD00435 | Bạch Thị Trà My\nSWD00457 | Nguyễn Ngọc Tú Quỳnh\nSWD00460 | Nguyễn Thị Ngọc Hà`}
+              placeholder="Paste student list (StudentID | Full Name, one per line) or select a class above"
               className="w-full flex-1 min-h-[210px] p-3.5 font-mono text-xs border border-border-hairline rounded-[var(--radius-md)] bg-surface text-ink-primary focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/20 outline-none leading-relaxed resize-y"
             />
 
@@ -1075,12 +1052,6 @@ export const ExamForm: React.FC<ExamFormProps> = ({
               <span>
                 Format: <code className="font-mono text-ink-secondary">StudentID | Full Name</code>
               </span>
-              {copiedSampleSuccess && (
-                <span className="text-status-completed font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Loaded 22 students
-                </span>
-              )}
             </div>
           </div>
         </div>

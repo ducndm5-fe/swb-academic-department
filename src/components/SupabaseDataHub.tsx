@@ -100,7 +100,7 @@ CREATE POLICY "Allow public read sequence_mapping" ON public.sequence_mapping FO
 
 def is_target_status(status: str) -> bool:
     """
-    Kiểm tra sinh viên có thuộc nhóm Target cần cào bảng điểm (aca_trans) và miễn môn (exemption) hay không.
+    Kiểm tra sinh viên có thuộc nhóm Target cần cào bảng điểm (core_transcripts) và miễn môn (exemption) hay không.
     So khớp không phân biệt hoa thường, theo substring ổn định.
     """
     s = (status or "").lower()
@@ -167,12 +167,12 @@ def is_target_status(status: str) -> bool:
     >
       {/* Diagnostic Highlight Bar */}
       {(() => {
-        const stdSttCount = report?.tables.find(t => t.tableName === 'std_stt')?.rowCount || 0;
-        const acaTransCount = report?.tables.find(t => t.tableName === 'aca_trans')?.rowCount || 0;
+        const studentsCount = report?.tables.find(t => t.tableName === 'core_students')?.rowCount || 0;
+        const transcriptsCount = report?.tables.find(t => t.tableName === 'core_transcripts')?.rowCount || 0;
         const exemptionCount = report?.tables.find(t => t.tableName === 'exemption')?.rowCount || 0;
         const pretermFailCount = report?.tables.find(t => t.tableName === 'preterm_fail')?.rowCount || 0;
-        const courseListCount = report?.tables.find(t => t.tableName === 'course_list')?.rowCount || 0;
-        const hasAcademic = stdSttCount > 0 || acaTransCount > 0;
+        const offeringsCount = report?.tables.find(t => t.tableName === 'core_class_offerings')?.rowCount || 0;
+        const hasAcademic = studentsCount > 0 || transcriptsCount > 0;
 
         if (hasAcademic) {
           return (
@@ -180,7 +180,7 @@ def is_target_status(status: str) -> bool:
               <div className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-status-completed shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
-                  <strong className="text-status-completed">Đã kết nối dữ liệu học vụ thực tế từ Supabase:</strong> Nhận diện thành công <strong>{stdSttCount} sinh viên</strong> (<code className="font-mono">std_stt</code>), <strong>{acaTransCount.toLocaleString()} bản ghi điểm</strong> (<code className="font-mono">aca_trans</code>), <strong>{exemptionCount} miễn môn</strong>, <strong>{pretermFailCount} cảnh báo preterm</strong> và <strong>{courseListCount} môn mở kỳ</strong>. Toàn bộ thanh tìm kiếm, ma trận tiến độ 9 học kỳ và bảng điểm sinh viên hiện đang truy vấn trực tiếp từ cơ sở dữ liệu Supabase!
+                  <strong className="text-status-completed">Đã kết nối dữ liệu học vụ thực tế từ Supabase:</strong> Nhận diện thành công <strong>{studentsCount} sinh viên</strong> (<code className="font-mono">core_students</code>), <strong>{transcriptsCount.toLocaleString()} bản ghi điểm</strong> (<code className="font-mono">core_transcripts</code>), <strong>{exemptionCount} miễn môn</strong>, <strong>{pretermFailCount} cảnh báo preterm</strong> và <strong>{offeringsCount} lớp mở kỳ</strong> (<code className="font-mono">core_class_offerings</code>). Toàn bộ thanh tìm kiếm, ma trận tiến độ 9 học kỳ và bảng điểm sinh viên hiện đang truy vấn trực tiếp từ cơ sở dữ liệu Supabase!
                 </div>
               </div>
               {onReloadDataset && (
@@ -204,7 +204,7 @@ def is_target_status(status: str) -> bool:
           <div className="px-6 py-3 bg-status-warning-bg border-b border-status-warning-border text-xs text-ink-primary flex items-start gap-2.5 shrink-0">
             <Info className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
             <div className="leading-relaxed">
-              <strong className="text-status-warning">Thông báo dữ liệu học vụ:</strong> Bảng <code className="font-mono font-bold">posts</code> và <code className="font-mono font-bold">categories</code> đã kết nối, tuy nhiên các bảng sinh viên (<code className="font-mono">std_stt</code>, <code className="font-mono">aca_trans</code>...) hiện đang có <strong>0 dòng</strong>. Hệ thống đã kích hoạt <strong>bộ dữ liệu mẫu tự động</strong> để bạn có thể dùng thử toàn bộ 5 tab học vụ ngay lập tức!
+              <strong className="text-status-warning">Thông báo dữ liệu học vụ:</strong> Bảng <code className="font-mono font-bold">posts</code> và <code className="font-mono font-bold">categories</code> đã kết nối, tuy nhiên các bảng sinh viên (<code className="font-mono">core_students</code>, <code className="font-mono">core_transcripts</code>...) hiện đang có <strong>0 dòng</strong>. Hệ thống đã kích hoạt <strong>bộ dữ liệu mẫu tự động</strong> để bạn có thể dùng thử toàn bộ 5 tab học vụ ngay lập tức!
             </div>
           </div>
         );
@@ -385,7 +385,7 @@ def is_target_status(status: str) -> bool:
               </div>
               <p className="leading-relaxed text-ink-secondary">
                 Status gốc của sinh viên trên hệ thống Swin360 / DB là <code className="font-mono font-bold bg-surface px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-status-warning-border text-ink-primary">SUT Completed and Waiting for graduation</code>.
-                Script cào dữ liệu cũ (Colab) chỉ filter theo các chuỗi cứng cũ nên <strong>bỏ sót không cào Academic Transcript &amp; Exemption</strong> cho nhóm sinh viên này. Hệ quả là App có hồ sơ SV trong <code className="font-mono font-bold">std_stt</code> nhưng bảng <code className="font-mono font-bold">aca_trans</code> không có dòng môn học nào của sinh viên đó.
+                Script cào dữ liệu cũ (Colab) chỉ filter theo các chuỗi cứng nên <strong>bỏ sót không cào Academic Transcript &amp; Exemption</strong> cho nhóm sinh viên này. Hệ quả là App có hồ sơ SV trong <code className="font-mono font-bold">core_students</code> nhưng <code className="font-mono font-bold">core_transcripts</code> không có dòng môn học nào của sinh viên đó.
               </p>
               <p className="leading-relaxed font-semibold text-status-warning">
                 👉 Giải pháp: Cập nhật điều kiện lọc <code className="font-mono">is_target_status</code> trong Google Colab / script cào theo mã dưới đây, sau đó chạy lại cào dữ liệu và upsert vào Supabase.
@@ -422,17 +422,17 @@ def is_target_status(status: str) -> bool:
     ]
     return any(k in s for k in keys)
 
-# Áp dụng khi lọc danh sách sinh viên để cào aca_trans & exemption:
+# Áp dụng khi lọc danh sách sinh viên để cào bảng điểm & exemption:
 # target_students = [sv for sv in all_students if is_target_status(sv.get("status"))]
-# Sau đó chạy cào aca_trans + exemption cho target_students và upsert Supabase.`}
+# Sau đó chạy cào bảng điểm + exemption cho target_students và đồng bộ Supabase.`}
               </pre>
             </div>
 
             <div className="p-4 bg-surface-subtle rounded-[var(--radius-lg)] border border-border-hairline text-xs text-ink-secondary space-y-2">
               <div className="font-bold text-ink-primary">Quy trình kiểm tra nghiệm thu (Acceptance Checklist):</div>
               <ul className="list-disc list-inside space-y-1">
-                <li><strong className="text-ink-primary">1. std_stt:</strong> Có sinh viên status <code className="font-mono">SUT Completed and Waiting for graduation</code>.</li>
-                <li><strong className="text-ink-primary">2. aca_trans:</strong> Tìm theo <code className="font-mono">user</code> hoặc <code className="font-mono">std_id_vn</code> phải có các dòng môn học.</li>
+                <li><strong className="text-ink-primary">1. core_students:</strong> Có sinh viên status <code className="font-mono">SUT Completed and Waiting for graduation</code>.</li>
+                <li><strong className="text-ink-primary">2. core_transcripts:</strong> Tìm theo <code className="font-mono">student_login</code> hoặc <code className="font-mono">student_code</code> phải có các dòng môn học.</li>
                 <li><strong className="text-ink-primary">3. App Matrix:</strong> Sinh viên hiển thị nhãn <code className="font-mono text-status-completed font-bold">Waiting for conditions</code>, thuộc Target, và Matrix tô đầy đủ môn đã học Pass / Studying.</li>
                 <li><strong className="text-ink-primary">4. An toàn:</strong> Giữ nguyên đầy đủ dữ liệu của 3 nhóm target: <code className="font-mono">INTAKE COURSE</code>, <code className="font-mono">DEFER</code>, <code className="font-mono">Waiting for B2</code>.</li>
               </ul>

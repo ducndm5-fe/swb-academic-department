@@ -234,12 +234,12 @@ export const DatabaseErdView: React.FC = () => {
               {/* Layer Zone Bands */}
               <div className="absolute left-3 top-2 right-3 h-[412px] rounded-[var(--radius-lg)] border border-emerald-200/70 bg-emerald-50/20 pointer-events-none">
                 <span className="absolute top-2 right-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-emerald-700/80">
-                  Hệ bảng mới chuẩn hóa (core_* &amp; v_transcripts)
+                  Bảng dữ liệu lõi (terms, core_*)
                 </span>
               </div>
               <div className="absolute left-3 top-[426px] right-3 h-[210px] rounded-[var(--radius-lg)] border border-indigo-200/70 bg-indigo-50/15 pointer-events-none">
                 <span className="absolute bottom-2 left-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-indigo-700/75">
-                  Bảng kế thừa đang sử dụng trực tiếp (sched_list, std_list, attendance, preterm_fail, exemption)
+                  Bảng nghiệp vụ (sched_list, std_list, attendance, preterm_fail, exemption)
                 </span>
               </div>
 

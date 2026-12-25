@@ -4,7 +4,6 @@ import {
   FileSpreadsheet,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   ChevronDown,
   ChevronUp,
   Layers,
@@ -16,7 +15,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { buildDatasetFromWorkbooks, loadDefaultExcelDataset } from '../utils/excelLoader';
+import { buildDatasetFromWorkbooks } from '../utils/excelLoader';
 import { extractCsvsFromZip, buildDataset } from '../utils/zipLoader';
 import {
   getAvailableTermsFromSupabase,
@@ -96,25 +95,6 @@ export const FileUploadSection: React.FC<FileUploadSectionProps> = ({
         ? { semester: matched.semester, year: matched.year, half: matched.half }
         : undefined
     );
-  };
-
-  // Load sample Excel dataset
-  const handleLoadSample = async () => {
-    setIsProcessing(true);
-    setProcessError(null);
-    try {
-      const data = await loadDefaultExcelDataset();
-      if (!data.isLoaded && data.errorMessages.length > 0) {
-        setProcessError(data.errorMessages.join('; '));
-      } else {
-        onDatasetLoaded(data);
-        setIsExpanded(false);
-      }
-    } catch (err: any) {
-      setProcessError(err.message || 'Lỗi khi tải dữ liệu mẫu Excel');
-    } finally {
-      setIsProcessing(false);
-    }
   };
 
   // Process user uploaded Excel files (.xlsx / .xls or .zip)
@@ -265,8 +245,8 @@ export const FileUploadSection: React.FC<FileUploadSectionProps> = ({
                 </div>
                 <p className="text-xs text-ink-muted mt-1">
                   Dữ liệu được nạp tự động qua API Supabase từ các bảng{' '}
-                  <code className="text-ink-primary">std_stt</code>, <code className="text-ink-primary">aca_trans</code>,{' '}
-                  <code className="text-ink-primary">exemption</code>, <code className="text-ink-primary">course_list</code>...
+                  <code className="text-ink-primary">core_students</code>, <code className="text-ink-primary">core_transcripts</code>,{' '}
+                  <code className="text-ink-primary">exemption</code>, <code className="text-ink-primary">core_class_offerings</code>...
                 </p>
               </div>
 
@@ -385,17 +365,7 @@ export const FileUploadSection: React.FC<FileUploadSectionProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleLoadSample}
-                  disabled={isProcessing}
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-status-warning" />
-                  <span>Dùng bộ dữ liệu mẫu tĩnh ({formatSemester('Fall 2026')})</span>
-                </Button>
-
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                 <Button
                   variant="primary"
                   size="md"
@@ -425,12 +395,12 @@ export const FileUploadSection: React.FC<FileUploadSectionProps> = ({
                 <div className="flex flex-wrap items-center gap-6 text-xs text-ink-secondary">
                   <div className="flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-status-studying" />
-                    <span>Sinh viên (std_stt):</span>
+                    <span>Sinh viên (core_students):</span>
                     <strong className="text-ink-primary font-mono">{dataset.studentCount}</strong>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-status-ne" />
-                    <span>Bản ghi điểm (aca_trans):</span>
+                    <span>Bản ghi điểm (core_transcripts):</span>
                     <strong className="text-ink-primary font-mono">{dataset.transcriptCount.toLocaleString()}</strong>
                   </div>
                   <div className="flex items-center gap-1.5">

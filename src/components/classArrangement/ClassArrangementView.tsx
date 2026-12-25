@@ -1154,13 +1154,13 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
               <AlertTriangle className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold text-status-warning">
-                  Cảnh báo đối chiếu <code className="font-mono">std_list</code> vs <code className="font-mono">course_list</code>:
+                  Cảnh báo đối chiếu <code className="font-mono">std_list</code> vs <code className="font-mono">core_class_offerings</code>:
                 </span>{' '}
                 {sources.stdListWarning ? (
                   <span>{sources.stdListWarning}</span>
                 ) : (
                   <span>
-                    Phát hiện <strong className="font-mono tabular-nums">{sources.stdListMismatches.length}</strong> tên lớp trong <code className="font-mono">std_list</code> không khớp với <code className="font-mono">course_list.class_name</code>.
+                    Phát hiện <strong className="font-mono tabular-nums">{sources.stdListMismatches.length}</strong> tên lớp trong <code className="font-mono">std_list</code> không khớp với <code className="font-mono">core_class_offerings.class_name</code>.
                   </span>
                 )}
               </div>

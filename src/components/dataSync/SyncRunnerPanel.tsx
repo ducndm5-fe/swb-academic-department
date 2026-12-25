@@ -42,7 +42,7 @@ interface PhaseStatus {
 interface TableResultRow {
   key: string;
   table: string;
-  layer: 'legacy' | 'core';
+  layer: 'ops' | 'core';
   term?: string;
   scraped: number;
   written: number;
@@ -96,16 +96,16 @@ const MODULE_ITEMS: Array<{
   key: keyof ModuleState;
   label: string;
   hint: string;
-  group: 'core' | 'inherited';
+  group: 'core' | 'ops';
 }> = [
   { key: 'offerings', label: 'Lớp, môn & phân công GV', hint: 'terms · core_courses · core_class_offerings · core_class_lecturers', group: 'core' },
   { key: 'lecturers', label: 'Giảng viên & nhân sự', hint: 'core_people', group: 'core' },
   { key: 'students', label: 'Hồ sơ & trạng thái SV', hint: 'core_students', group: 'core' },
-  { key: 'roster', label: 'DS SV theo lớp (kế thừa)', hint: 'std_list', group: 'inherited' },
-  { key: 'schedule', label: 'Lịch học từng buổi (kế thừa)', hint: 'sched_list', group: 'inherited' },
-  { key: 'attendance', label: 'Điểm danh chi tiết (kế thừa)', hint: 'attendance', group: 'inherited' },
-  { key: 'preterm', label: 'PreTerm Fail (kế thừa)', hint: 'preterm_fail', group: 'inherited' },
-  { key: 'transcripts', label: 'Bảng điểm & miễn giảm (kế thừa)', hint: 'v_transcripts (backing) · exemption', group: 'inherited' },
+  { key: 'roster', label: 'DS SV theo lớp', hint: 'std_list', group: 'ops' },
+  { key: 'schedule', label: 'Lịch học từng buổi', hint: 'sched_list', group: 'ops' },
+  { key: 'attendance', label: 'Điểm danh chi tiết', hint: 'attendance', group: 'ops' },
+  { key: 'preterm', label: 'PreTerm Fail', hint: 'preterm_fail', group: 'ops' },
+  { key: 'transcripts', label: 'Bảng điểm & miễn giảm', hint: 'core_transcripts · exemption', group: 'core' },
 ];
 
 interface SyncRunnerPanelProps {
@@ -133,8 +133,6 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
     transcripts: false,
   });
 
-  const [syncCore, setSyncCore] = useState<boolean>(true);
-  const [syncLegacy, setSyncLegacy] = useState<boolean>(false);
   const [dryRun, setDryRun] = useState<boolean>(false);
 
   const [hasServiceRoleKey, setHasServiceRoleKey] = useState<boolean | null>(null);
@@ -202,7 +200,6 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
         const hasKey = Boolean(data.hasServiceRoleKey);
         setBackendUnavailable(false);
         setHasServiceRoleKey(hasKey);
-        setSyncLegacy(hasKey);
       } else if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
         setBackendUnavailable(true);
       }
@@ -332,8 +329,6 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
           toSeason,
           toYear,
           modules,
-          syncCore,
-          syncLegacy,
           dryRun,
         }),
         signal: controller.signal,
@@ -493,7 +488,7 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
               Server chưa được cấu hình <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span>
             </p>
             <p className="text-amber-800/90 leading-relaxed">
-              Bạn vẫn có thể <strong>Kiểm tra cookie</strong>, chạy <strong>Dry-run</strong> để xem trước toàn bộ số lượng bản ghi từ Swin360, và đồng bộ vào các bảng <span className="font-mono">core_* / terms</span> nếu tài khoản có quyền ghi RLS. Để ghi full-refresh các bảng legacy từ server, hãy thêm biến <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span> ở phần Secrets/biến môi trường server.
+              Bạn vẫn có thể <strong>Kiểm tra cookie</strong>, chạy <strong>Dry-run</strong> để xem trước toàn bộ số lượng bản ghi từ Swin360, và đồng bộ vào các bảng nếu tài khoản có quyền ghi RLS. Để ghi full-refresh ổn định từ server, hãy thêm biến <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span> ở phần Secrets/biến môi trường server.
             </p>
           </div>
         </div>
@@ -678,34 +673,9 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
             </div>
           </div>
 
-          {/* Write target toggles */}
+          {/* Run mode */}
           <div className="pt-3 border-t border-border-hairline space-y-2">
-            <div className="text-xs font-semibold text-ink-primary">Đích ghi dữ liệu</div>
-            <label className="flex items-center gap-2 text-xs text-ink-primary cursor-pointer">
-              <input
-                type="checkbox"
-                checked={syncCore}
-                onChange={(e) => setSyncCore(e.target.checked)}
-                disabled={isRunning}
-                className="rounded border-border-hairline text-emerald-600 focus:ring-emerald-500/30"
-              />
-              <span>Ghi sang hệ bảng mới (<span className="font-mono">terms, core_*</span>)</span>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-ink-primary cursor-pointer">
-              <input
-                type="checkbox"
-                checked={syncLegacy}
-                onChange={(e) => setSyncLegacy(e.target.checked)}
-                disabled={isRunning}
-                className="rounded border-border-hairline text-brand-navy focus:ring-brand-navy/30"
-              />
-              <span>Ghi thêm bảng kế thừa (<span className="font-mono">std_list, sched_list, attendance, preterm_fail, exemption</span>)</span>
-            </label>
-            {hasServiceRoleKey === false && (
-              <p className="text-[11px] text-amber-800 pl-5 leading-snug">
-                Tạm bỏ chọn mặc định vì server chưa có <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span> — chỉ sync hệ bảng <span className="font-mono">core_*</span> trước cho mượt.
-              </p>
-            )}
+            <div className="text-xs font-semibold text-ink-primary">Chế độ chạy</div>
             <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
               <input
                 type="checkbox"
@@ -837,7 +807,7 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
                           ) : null}
                         </td>
                         <td className="px-2 py-2 text-ink-secondary whitespace-nowrap">
-                          {row.layer === 'core' ? 'Core mới' : 'Kế thừa'}
+                          {row.layer === 'core' ? 'Dữ liệu lõi' : 'Nghiệp vụ'}
                         </td>
                         <td className="px-2 py-2 text-right font-mono tabular-nums text-ink-primary">
                           {row.scraped.toLocaleString('vi-VN')}

@@ -30,7 +30,6 @@ import {
   loadCorePeopleAsLecturerRows,
   loadCoreTerms,
 } from './coreAcademicService';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 
 const LOCAL_STORAGE_KEY_PREFIX = 'swb_exam_schedules_v1_';
 
@@ -193,36 +192,7 @@ export async function fetchExamScheduleTermBundle(
         .order('created_at', { ascending: true }),
     ]);
 
-  // Transparent fallback to legacy `course_list` / `lecturer` ONLY if core tables are empty/missing
-  const legacyHidden = isLegacyTablesHidden();
-  if (legacyHidden && coreOfferingsRes.offerings.length === 0) {
-    recordBlockedLegacyRead('course_list', 'examScheduleService.loadExamTermBundle');
-  }
-  if (legacyHidden && coreLecturersRes.rows.length === 0) {
-    recordBlockedLegacyRead('lecturer', 'examScheduleService.loadExamTermBundle');
-  }
-  const [legacyCourses, legacyLecturerRes] = await Promise.all([
-    !legacyHidden && coreOfferingsRes.offerings.length === 0
-      ? fetchAll<any>((from, to) =>
-          supabase
-            .from('course_list')
-            .select(
-              'id, semester, year, half, stt, class_name, subject_code, subject_name, lecturers, number_of_student, start_day, end_day'
-            )
-            .ilike('semester', normSem)
-            .eq('year', term.year)
-            .order('id', { ascending: true })
-            .range(from, to)
-        )
-      : Promise.resolve([] as any[]),
-    !legacyHidden && coreLecturersRes.rows.length === 0
-      ? supabase.from('lecturer').select('*')
-      : Promise.resolve({ data: null as DbLecturerRow[] | null }),
-  ]);
-
-  const lecturerRows = (
-    coreLecturersRes.rows.length > 0 ? coreLecturersRes.rows : legacyLecturerRes.data || []
-  ) as DbLecturerRow[];
+  const lecturerRows = coreLecturersRes.rows as DbLecturerRow[];
   const lecturerLookup = buildDbLecturerLookup(lecturerRows);
 
   const resolveName = (rawHandle?: string | null): string => {
@@ -233,61 +203,30 @@ export async function fetchExamScheduleTermBundle(
 
   // Deduplicate courses by className while preserving informative metadata
   const courseMap = new Map<string, ExamCourseRow>();
-  if (coreOfferingsRes.offerings.length > 0) {
-    for (const off of coreOfferingsRes.offerings) {
-      const className = off.className;
-      if (!className) continue;
-      const key = normalizeIdentifier(className);
-      if (courseMap.has(key)) continue;
+  for (const off of coreOfferingsRes.offerings) {
+    const className = off.className;
+    if (!className) continue;
+    const key = normalizeIdentifier(className);
+    if (courseMap.has(key)) continue;
 
-      const resolvedLecturers = off.lecturerHandles
-        .map((h) => resolveName(h))
-        .filter(Boolean);
+    const resolvedLecturers = off.lecturerHandles
+      .map((h) => resolveName(h))
+      .filter(Boolean);
 
-      courseMap.set(key, {
-        key,
-        stt: 0,
-        subjectCode: off.subjectCode,
-        subjectName: off.subjectName,
-        className,
-        semester: normSem,
-        year: term.year,
-        half: off.half,
-        courseLecturers: Array.from(new Set(resolvedLecturers)),
-        numberOfStudent: off.numberOfStudent,
-        startDay: off.startDay,
-        endDay: off.endDay,
-      });
-    }
-  } else {
-    for (const row of legacyCourses) {
-      const className = String(row.class_name || '').trim();
-      if (!className) continue;
-      const key = normalizeIdentifier(className);
-      if (courseMap.has(key)) continue;
-
-      const rawLecHandles = String(row.lecturers || '')
-        .split(/[,;/|]+/)
-        .map((s) => resolveName(s))
-        .filter(Boolean);
-
-      const numStd = Number.parseInt(String(row.number_of_student ?? ''), 10);
-
-      courseMap.set(key, {
-        key,
-        stt: 0,
-        subjectCode: String(row.subject_code || '').trim().toUpperCase(),
-        subjectName: String(row.subject_name || '').trim(),
-        className,
-        semester: normSem,
-        year: term.year,
-        half: String(row.half || '').trim(),
-        courseLecturers: Array.from(new Set(rawLecHandles)),
-        numberOfStudent: Number.isFinite(numStd) ? numStd : undefined,
-        startDay: row.start_day ? String(row.start_day).trim() : undefined,
-        endDay: row.end_day ? String(row.end_day).trim() : undefined,
-      });
-    }
+    courseMap.set(key, {
+      key,
+      stt: 0,
+      subjectCode: off.subjectCode,
+      subjectName: off.subjectName,
+      className,
+      semester: normSem,
+      year: term.year,
+      half: off.half,
+      courseLecturers: Array.from(new Set(resolvedLecturers)),
+      numberOfStudent: off.numberOfStudent,
+      startDay: off.startDay,
+      endDay: off.endDay,
+    });
   }
 
   const courses = Array.from(courseMap.values())

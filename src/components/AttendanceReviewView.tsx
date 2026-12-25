@@ -601,7 +601,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
             {/* Student Master List Scope Toggle */}
             <label
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-md)] border border-border-hairline bg-surface text-xs text-ink-secondary hover:text-ink-primary cursor-pointer select-none whitespace-nowrap"
-              title="Chỉ hiển thị sinh viên có trong danh sách hồ sơ std_stt"
+              title="Chỉ hiển thị sinh viên có trong danh sách hồ sơ core_students"
             >
               <input
                 type="checkbox"
@@ -609,7 +609,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
                 onChange={(e) => setOnlyMasterStudents(e.target.checked)}
                 className="rounded border-border-hairline accent-brand-red cursor-pointer"
               />
-              <span>Chỉ SV trong std_stt</span>
+              <span>Chỉ SV trong core_students</span>
             </label>
 
             {/* Alert Level Segmented Control */}

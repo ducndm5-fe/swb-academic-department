@@ -19,15 +19,30 @@ import {
   CoreTermOption,
   loadCoreClassesByTerm,
   loadCoreClassStudents,
+  loadCoreStudents,
   loadCoreTerms,
 } from '../../services/coreAcademicService';
-import { Button, EmptyState, ModalShell, SectionCard } from '../ui';
+import { removeVietnameseAccents } from '../../utils/vietnamese';
+import { Button, EmptyState, ModalShell, SectionCard, StatusBadge } from '../ui';
+import {
+  SmartStudentFilterPanel,
+  StatusMultiFilterBar,
+} from './SmartStudentFilterPanel';
+import {
+  IndexedStudent,
+  buildStatusOptions,
+  getStudentStatusVariant,
+  indexStudentsForPool,
+  matchesTextTokens,
+  normalizeStatusKey,
+  resolveSmartPasteInput,
+} from './studentPoolUtils';
 
 interface QrPoolViewProps {
   datasetStudents?: Student[];
 }
 
-type InputMode = 'ids' | 'class';
+type InputMode = 'smart' | 'ids' | 'class';
 
 interface QrStudentItem {
   id: string;
@@ -35,6 +50,8 @@ interface QrStudentItem {
   fullName?: string;
   className?: string;
   status?: string;
+  intake?: string;
+  major?: string;
   dataUrl?: string;
 }
 
@@ -52,33 +69,23 @@ const SIZE_LEVELS: Array<{
   { value: 400, bitmapPx: 580, label: '400px', maxWidthClass: 'max-w-full' },
 ];
 
-function parseStudentIds(raw: string, deduplicate: boolean): string[] {
-  const tokens = raw
-    .split(/[\r\n,;\t ]+/)
-    .map((t) => t.trim().toUpperCase())
-    .filter(Boolean);
-
-  if (!deduplicate) return tokens;
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const token of tokens) {
-    if (!seen.has(token)) {
-      seen.add(token);
-      unique.push(token);
-    }
-  }
-  return unique;
-}
-
 export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) => {
   // Strictly in-memory session state — cleared automatically on refresh or Clear
-  const [mode, setMode] = useState<InputMode>('ids');
+  const [mode, setMode] = useState<InputMode>('smart');
 
-  // Mode 1: Student ID list
+  // Fallback student list if datasetStudents isn't loaded yet
+  const [fallbackStudents, setFallbackStudents] = useState<Student[]>([]);
+  const [isLoadingFallbackStudents, setIsLoadingFallbackStudents] = useState<boolean>(false);
+
+  // Mode 1: Smart filter & selection by name / ID / status / intake / major
+  const [smartSelectedIds, setSmartSelectedIds] = useState<Set<string>>(new Set());
+
+  // Mode 2: Smart pasted ID / name list
   const [rawIdsText, setRawIdsText] = useState<string>('');
   const [deduplicate, setDeduplicate] = useState<boolean>(true);
+  const [pasteStatusFilter, setPasteStatusFilter] = useState<Set<string>>(new Set());
 
-  // Mode 2: By Class (reads terms / core_class_offerings / core_courses with legacy fallback)
+  // Mode 3: By Class (reads terms / core_class_offerings / core_courses / std_list)
   const [terms, setTerms] = useState<CoreTermOption[]>([]);
   const [isLoadingTerms, setIsLoadingTerms] = useState<boolean>(false);
   const [selectedTermKey, setSelectedTermKey] = useState<string>('');
@@ -94,11 +101,13 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
   const [sourceLabel, setSourceLabel] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
 
-  // Display controls
+  // Display & result filter controls
   const [sizeStepIndex, setSizeStepIndex] = useState<number>(2); // default 250px
   const [showStudentName, setShowStudentName] = useState<boolean>(true);
+  const [showStudentStatus, setShowStudentStatus] = useState<boolean>(true);
   const [showIndex, setShowIndex] = useState<boolean>(true);
   const [gridSearch, setGridSearch] = useState<string>('');
+  const [gridStatusFilter, setGridStatusFilter] = useState<Set<string>>(new Set());
 
   // Zoom preview modal
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
@@ -108,26 +117,64 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
 
   const activeSizeConfig = SIZE_LEVELS[sizeStepIndex] || SIZE_LEVELS[2];
 
+  useEffect(() => {
+    if (datasetStudents.length > 0 || fallbackStudents.length > 0) return;
+    let cancelled = false;
+    setIsLoadingFallbackStudents(true);
+    void loadCoreStudents()
+      .then(({ students }) => {
+        if (!cancelled && students.length > 0) {
+          setFallbackStudents(students);
+        }
+      })
+      .catch(() => {
+        // Ignore if unavailable
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingFallbackStudents(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [datasetStudents.length, fallbackStudents.length]);
+
+  const effectiveStudents =
+    datasetStudents.length > 0 ? datasetStudents : fallbackStudents;
+
+  const indexedStudents = useMemo(
+    () => indexStudentsForPool(effectiveStudents),
+    [effectiveStudents]
+  );
+
   // Lookup map from already-loaded academic dataset to enrich pasted Student IDs
   const studentLookup = useMemo(() => {
     const map = new Map<string, Student>();
-    for (const std of datasetStudents) {
-      const code = (std.student_code || '').trim().toUpperCase();
-      if (code && !map.has(code)) {
-        map.set(code, std);
-      }
+    for (const item of indexedStudents) {
+      map.set(item.studentId, item.student);
     }
     return map;
-  }, [datasetStudents]);
+  }, [indexedStudents]);
 
-  const parsedPreviewIds = useMemo(
-    () => parseStudentIds(rawIdsText, deduplicate),
-    [rawIdsText, deduplicate]
+  const pasteResolution = useMemo(
+    () => resolveSmartPasteInput(rawIdsText, indexedStudents, deduplicate),
+    [rawIdsText, indexedStudents, deduplicate]
   );
 
-  const totalRawTokens = useMemo(
-    () => parseStudentIds(rawIdsText, false).length,
-    [rawIdsText]
+  const pasteStatusOptions = useMemo(
+    () => buildStatusOptions(pasteResolution.targets),
+    [pasteResolution.targets]
+  );
+
+  const filteredPasteTargets = useMemo(() => {
+    if (pasteStatusFilter.size === 0) return pasteResolution.targets;
+    return pasteResolution.targets.filter((t) =>
+      pasteStatusFilter.has(normalizeStatusKey(t.status))
+    );
+  }, [pasteResolution.targets, pasteStatusFilter]);
+
+  const parsedPreviewIds = useMemo(
+    () => filteredPasteTargets.map((t) => t.studentId),
+    [filteredPasteTargets]
   );
 
   // Generate QR data URLs in-browser for current items whenever items list or bitmap resolution changes
@@ -264,18 +311,36 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
     }
   }, [filteredClasses, selectedClassName]);
 
-  const handleGenerateFromIds = () => {
-    if (parsedPreviewIds.length === 0) return;
-    const nextItems: QrStudentItem[] = parsedPreviewIds.map((studentId, idx) => {
-      const matched = studentLookup.get(studentId);
-      return {
-        id: `${studentId}-${idx}`,
-        studentId,
-        fullName: matched?.full_name || undefined,
-        status: matched?.status || undefined,
-      };
-    });
+  const handleGenerateFromSmart = (selected: IndexedStudent[]) => {
+    if (selected.length === 0) return;
+    const nextItems: QrStudentItem[] = selected.map((item, idx) => ({
+      id: `${item.studentId}-${idx}`,
+      studentId: item.studentId,
+      fullName: item.student.full_name || undefined,
+      status: item.student.status || undefined,
+      intake: item.intakeValue || undefined,
+      major: item.majorValue || undefined,
+    }));
     setGridSearch('');
+    setGridStatusFilter(new Set());
+    setZoomIndex(null);
+    setSourceLabel(`Tìm & lọc thông minh · ${nextItems.length} SV`);
+    setItems(nextItems);
+    void renderQrBitmaps(nextItems, activeSizeConfig.bitmapPx);
+  };
+
+  const handleGenerateFromIds = () => {
+    if (filteredPasteTargets.length === 0) return;
+    const nextItems: QrStudentItem[] = filteredPasteTargets.map((target, idx) => ({
+      id: `${target.studentId}-${idx}`,
+      studentId: target.studentId,
+      fullName: target.fullName,
+      status: target.status,
+      intake: target.intake,
+      major: target.major,
+    }));
+    setGridSearch('');
+    setGridStatusFilter(new Set());
     setZoomIndex(null);
     setSourceLabel(`Danh sách dán tay · ${nextItems.length} mã`);
     setItems(nextItems);
@@ -298,18 +363,19 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
 
       if (nextItems.length === 0) {
         setClassError(
-          `Không tìm thấy sinh viên nào của lớp "${selectedClassName}" (${selectedTerm.label}) trong bảng std_list.`
+          `Không tìm thấy sinh viên nào của lớp "${selectedClassName}" (${selectedTerm.label}).`
         );
         return;
       }
 
       setGridSearch('');
+      setGridStatusFilter(new Set());
       setZoomIndex(null);
       setSourceLabel(`Lớp ${selectedClassName} · ${selectedTerm.label}`);
       setItems(nextItems);
       void renderQrBitmaps(nextItems, activeSizeConfig.bitmapPx);
     } catch (err: any) {
-      setClassError(err?.message || 'Không thể tải danh sách sinh viên từ std_list.');
+      setClassError(err?.message || 'Không thể tải danh sách sinh viên của lớp này.');
     } finally {
       setIsLoadingStudents(false);
     }
@@ -320,6 +386,7 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
     setItems([]);
     setSourceLabel('');
     setGridSearch('');
+    setGridStatusFilter(new Set());
     setZoomIndex(null);
     setClassError(null);
     setIsGenerating(false);
@@ -328,17 +395,31 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
   const handleClearAll = () => {
     handleClearScreen();
     setRawIdsText('');
+    setPasteStatusFilter(new Set());
+    setSmartSelectedIds(new Set());
   };
 
+  const gridStatusOptions = useMemo(
+    () => buildStatusOptions(items),
+    [items]
+  );
+
   const filteredItems = useMemo(() => {
-    const q = gridSearch.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.studentId.toLowerCase().includes(q) ||
-        (item.fullName || '').toLowerCase().includes(q)
-    );
-  }, [items, gridSearch]);
+    const qNorm = removeVietnameseAccents(gridSearch);
+    return items.filter((item) => {
+      if (
+        gridStatusFilter.size > 0 &&
+        !gridStatusFilter.has(normalizeStatusKey(item.status))
+      ) {
+        return false;
+      }
+      if (!qNorm) return true;
+      const hay = removeVietnameseAccents(
+        [item.studentId, item.fullName || '', item.status || '', item.className || ''].join(' ')
+      );
+      return matchesTextTokens(hay, qNorm);
+    });
+  }, [items, gridSearch, gridStatusFilter]);
 
   const zoomedItem = zoomIndex !== null ? filteredItems[zoomIndex] ?? null : null;
 
@@ -425,8 +506,25 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
           <div
             role="tablist"
             aria-label="Nguồn danh sách sinh viên"
-            className="inline-flex p-1 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline"
+            className="inline-flex flex-wrap p-1 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline gap-0.5"
           >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'smart'}
+              onClick={() => {
+                setMode('smart');
+                setClassError(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-semibold transition-colors whitespace-nowrap ${
+                mode === 'smart'
+                  ? 'bg-surface text-cyan-800 shadow-2xs border border-border-hairline'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              Tìm theo tên &amp; lọc
+            </button>
             <button
               type="button"
               role="tab"
@@ -442,7 +540,7 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
               }`}
             >
               <ListFilter className="w-3.5 h-3.5" />
-              Danh sách Student ID
+              Dán mã / Tên SV
             </button>
             <button
               type="button"
@@ -474,19 +572,29 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
           </label>
         </div>
 
-        {mode === 'ids' ? (
+        {mode === 'smart' ? (
+          <SmartStudentFilterPanel
+            indexedStudents={indexedStudents}
+            isLoadingStudents={isLoadingFallbackStudents}
+            selectedIds={smartSelectedIds}
+            onChangeSelectedIds={setSmartSelectedIds}
+            disabled={isGenerating}
+            primaryActionLabel="Tạo QR"
+            onApplySelection={handleGenerateFromSmart}
+          />
+        ) : mode === 'ids' ? (
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="qr-student-ids-input"
                 className="text-xs font-semibold text-ink-primary"
               >
-                Dán danh sách mã sinh viên (mỗi dòng 1 mã, hoặc copy cột từ Excel)
+                Dán danh sách mã SV, login, mã Úc hoặc họ tên sinh viên (không dấu đều nhận diện được)
               </label>
               <span className="text-xs font-mono tabular-nums text-ink-muted">
                 {parsedPreviewIds.length} mã
-                {deduplicate && totalRawTokens > parsedPreviewIds.length
-                  ? ` (đã lọc ${totalRawTokens - parsedPreviewIds.length} trùng)`
+                {pasteResolution.duplicateDropped > 0
+                  ? ` (đã lọc ${pasteResolution.duplicateDropped} trùng)`
                   : ''}
               </span>
             </div>
@@ -494,11 +602,59 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
             <textarea
               id="qr-student-ids-input"
               value={rawIdsText}
-              onChange={(e) => setRawIdsText(e.target.value)}
+              onChange={(e) => {
+                setRawIdsText(e.target.value);
+                setPasteStatusFilter(new Set());
+              }}
               rows={5}
-              placeholder={'SWD00124\nSWD00129\nSWD00207\nSWH03179'}
+              placeholder={'SWD00124\nNguyễn Văn An\ntran minh duc\n104224477'}
               className="w-full rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/40 px-3 py-2.5 text-sm font-mono text-ink-primary placeholder:text-ink-muted/70 focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500 transition-colors resize-y"
             />
+
+            {pasteResolution.rawCount > 0 && (
+              <div className="space-y-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/40 p-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-secondary">
+                  <span>
+                    Khớp theo mã/login: <strong className="text-ink-primary tabular-nums">{pasteResolution.matchedById}</strong>
+                  </span>
+                  {pasteResolution.matchedByName > 0 && (
+                    <span>
+                      Khớp theo tên: <strong className="text-emerald-700 tabular-nums">{pasteResolution.matchedByName}</strong>
+                    </span>
+                  )}
+                  {pasteResolution.unmatchedRaw > 0 && (
+                    <span>
+                      Mã ngoài hồ sơ (vẫn tạo QR): <strong className="text-amber-700 tabular-nums">{pasteResolution.unmatchedRaw}</strong>
+                    </span>
+                  )}
+                  {pasteResolution.unmatchedNames.length > 0 && (
+                    <span className="text-rose-700">
+                      Không tìm thấy tên: {pasteResolution.unmatchedNames.slice(0, 3).join(', ')}
+                      {pasteResolution.unmatchedNames.length > 3
+                        ? ` (+${pasteResolution.unmatchedNames.length - 3})`
+                        : ''}
+                    </span>
+                  )}
+                </div>
+
+                {pasteStatusOptions.length > 1 && (
+                  <StatusMultiFilterBar
+                    options={pasteStatusOptions}
+                    selectedStatuses={pasteStatusFilter}
+                    onToggleStatus={(key) => {
+                      setPasteStatusFilter((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(key)) next.delete(key);
+                        else next.add(key);
+                        return next;
+                      });
+                    }}
+                    onClearStatuses={() => setPasteStatusFilter(new Set())}
+                    compact
+                  />
+                )}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -649,82 +805,118 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
       {/* Toolbar & 5-Column QR Grid */}
       {items.length > 0 ? (
         <SectionCard padding="md" className="space-y-4">
-          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-3 border-b border-border-hairline">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <div className="text-sm font-bold text-ink-primary tabular-nums">
-                {filteredItems.length}
-                {gridSearch.trim() ? ` / ${items.length}` : ''} mã QR
-              </div>
-              {sourceLabel && (
-                <span className="text-xs text-ink-muted">{sourceLabel}</span>
-              )}
-              {isGenerating && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-cyan-700 font-medium">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Đang tạo QR…
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Search inside rendered QR grid */}
-              <div className="relative w-full sm:w-52">
-                <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={gridSearch}
-                  onChange={(e) => setGridSearch(e.target.value)}
-                  placeholder="Tìm mã hoặc tên SV…"
-                  aria-label="Tìm kiếm trong danh sách QR"
-                  className="w-full h-8 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/50 pl-8 pr-2.5 text-xs text-ink-primary placeholder:text-ink-muted/75 focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500"
-                />
+          <div className="space-y-3 pb-3 border-b border-border-hairline">
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="text-sm font-bold text-ink-primary tabular-nums">
+                  {filteredItems.length}
+                  {gridSearch.trim() || gridStatusFilter.size > 0
+                    ? ` / ${items.length}`
+                    : ''}{' '}
+                  mã QR
+                </div>
+                {sourceLabel && (
+                  <span className="text-xs text-ink-muted">{sourceLabel}</span>
+                )}
+                {isGenerating && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-cyan-700 font-medium">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Đang tạo QR…
+                  </span>
+                )}
               </div>
 
-              {/* QR size slider */}
-              <div className="flex items-center gap-2 text-xs text-ink-secondary">
-                <label htmlFor="qr-size-slider" className="font-medium whitespace-nowrap">
-                  Cỡ QR:
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Search inside rendered QR grid */}
+                <div className="relative w-full sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={gridSearch}
+                    onChange={(e) => setGridSearch(e.target.value)}
+                    placeholder="Tìm tên (không dấu) / mã SV…"
+                    aria-label="Tìm kiếm trong danh sách QR"
+                    className="w-full h-8 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/50 pl-8 pr-2.5 text-xs text-ink-primary placeholder:text-ink-muted/75 focus:outline-none focus:ring-2 focus:ring-cyan-500/35 focus:border-cyan-500"
+                  />
+                </div>
+
+                {/* QR size slider */}
+                <div className="flex items-center gap-2 text-xs text-ink-secondary">
+                  <label htmlFor="qr-size-slider" className="font-medium whitespace-nowrap">
+                    Cỡ QR:
+                  </label>
+                  <input
+                    id="qr-size-slider"
+                    type="range"
+                    min={0}
+                    max={SIZE_LEVELS.length - 1}
+                    step={1}
+                    value={sizeStepIndex}
+                    onChange={(e) => setSizeStepIndex(Number(e.target.value))}
+                    className="w-24 accent-cyan-600 cursor-pointer"
+                  />
+                  <span className="font-mono tabular-nums text-[11px] text-ink-muted w-10 text-right">
+                    {activeSizeConfig.label}
+                  </span>
+                </div>
+
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary cursor-pointer select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={showStudentName}
+                    onChange={(e) => setShowStudentName(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-cyan-600 cursor-pointer"
+                  />
+                  Hiện tên SV
                 </label>
-                <input
-                  id="qr-size-slider"
-                  type="range"
-                  min={0}
-                  max={SIZE_LEVELS.length - 1}
-                  step={1}
-                  value={sizeStepIndex}
-                  onChange={(e) => setSizeStepIndex(Number(e.target.value))}
-                  className="w-24 accent-cyan-600 cursor-pointer"
-                />
-                <span className="font-mono tabular-nums text-[11px] text-ink-muted w-10 text-right">
-                  {activeSizeConfig.label}
-                </span>
+
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary cursor-pointer select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={showStudentStatus}
+                    onChange={(e) => setShowStudentStatus(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-cyan-600 cursor-pointer"
+                  />
+                  Hiện status
+                </label>
+
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary cursor-pointer select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={showIndex}
+                    onChange={(e) => setShowIndex(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-cyan-600 cursor-pointer"
+                  />
+                  Hiện STT
+                </label>
               </div>
-
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary cursor-pointer select-none whitespace-nowrap">
-                <input
-                  type="checkbox"
-                  checked={showStudentName}
-                  onChange={(e) => setShowStudentName(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded accent-cyan-600 cursor-pointer"
-                />
-                Hiện tên SV
-              </label>
-
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary cursor-pointer select-none whitespace-nowrap">
-                <input
-                  type="checkbox"
-                  checked={showIndex}
-                  onChange={(e) => setShowIndex(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded accent-cyan-600 cursor-pointer"
-                />
-                Hiện STT
-              </label>
             </div>
+
+            {gridStatusOptions.length > 0 && (
+              <StatusMultiFilterBar
+                options={gridStatusOptions}
+                selectedStatuses={gridStatusFilter}
+                onToggleStatus={(key) => {
+                  setZoomIndex(null);
+                  setGridStatusFilter((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  });
+                }}
+                onClearStatuses={() => {
+                  setZoomIndex(null);
+                  setGridStatusFilter(new Set());
+                }}
+                compact
+              />
+            )}
           </div>
 
           {filteredItems.length === 0 ? (
             <div className="py-10 text-center text-sm text-ink-muted">
-              Không có mã QR nào khớp với từ khóa &ldquo;{gridSearch}&rdquo;.
+              Không có mã QR nào khớp với bộ lọc hiện tại.
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
@@ -759,16 +951,27 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
                     )}
                   </div>
 
-                  <div className="mt-2.5 w-full min-w-0">
+                  <div className="mt-2.5 w-full min-w-0 space-y-1">
                     <div className="text-sm font-bold font-mono tracking-tight text-ink-primary truncate">
                       {item.studentId}
                     </div>
                     {showStudentName && item.fullName && (
                       <div
-                        className="text-[11px] text-ink-secondary truncate mt-0.5"
+                        className="text-[11px] text-ink-secondary truncate"
                         title={item.fullName}
                       >
                         {item.fullName}
+                      </div>
+                    )}
+                    {showStudentStatus && item.status && (
+                      <div className="flex justify-center pt-0.5">
+                        <StatusBadge
+                          variant={getStudentStatusVariant(item.status)}
+                          className="max-w-full truncate text-[10px] px-1.5"
+                          title={item.status}
+                        >
+                          <span className="truncate max-w-[140px] block">{item.status}</span>
+                        </StatusBadge>
                       </div>
                     )}
                   </div>
@@ -781,7 +984,7 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
         <EmptyState
           icon={<QrCode className="w-6 h-6 text-cyan-600" />}
           title="Chưa có mã QR nào trên màn hình"
-          description="Dán danh sách Student ID hoặc chọn một lớp học phía trên để hiển thị mã QR trực tiếp theo 5 cột."
+          description="Tìm theo tên/status sinh viên, dán danh sách mã/tên, hoặc chọn theo lớp phía trên để hiển thị mã QR trực tiếp theo 5 cột."
         />
       )}
 
@@ -852,6 +1055,13 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
             {zoomedItem.fullName && (
               <div className="mt-1 text-sm font-medium text-ink-secondary">
                 {zoomedItem.fullName}
+              </div>
+            )}
+            {zoomedItem.status && (
+              <div className="mt-2">
+                <StatusBadge variant={getStudentStatusVariant(zoomedItem.status)}>
+                  {zoomedItem.status}
+                </StatusBadge>
               </div>
             )}
             <p className="mt-3 text-[11px] text-ink-muted">

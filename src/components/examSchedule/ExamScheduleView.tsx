@@ -842,7 +842,7 @@ export const ExamScheduleView: React.FC<ExamScheduleViewProps> = ({ onCreateExam
               title="No classes found"
               description={
                 courses.length === 0
-                  ? `No courses found in course_list for ${selectedTerm?.termCode || 'this term'}.`
+                  ? `No courses found in core_class_offerings for ${selectedTerm?.termCode || 'this term'}.`
                   : 'No classes match your current search or filter.'
               }
             />

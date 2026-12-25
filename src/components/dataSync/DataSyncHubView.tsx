@@ -1,15 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { RefreshCw, Network, EyeOff } from 'lucide-react';
+import React, { useState } from 'react';
+import { RefreshCw, Network } from 'lucide-react';
 import { SyncRunnerPanel } from './SyncRunnerPanel';
 import { DatabaseErdView } from './DatabaseErdView';
-import { LegacyDeactivatePanel } from './LegacyDeactivatePanel';
-import {
-  isLegacyTablesHidden,
-  setLegacyTablesHidden,
-  subscribeLegacyHideChanges,
-} from '../../services/legacyHideConfig';
 
-type SubTab = 'sync' | 'erd' | 'legacy';
+type SubTab = 'sync' | 'erd';
 
 interface DataSyncHubViewProps {
   onReloadDataset?: () => void;
@@ -17,18 +11,10 @@ interface DataSyncHubViewProps {
 
 export const DataSyncHubView: React.FC<DataSyncHubViewProps> = ({ onReloadDataset }) => {
   const [subTab, setSubTab] = useState<SubTab>('sync');
-  const [legacyHidden, setLegacyHidden] = useState<boolean>(() => isLegacyTablesHidden());
-
-  useEffect(() => {
-    return subscribeLegacyHideChanges(() => {
-      setLegacyHidden(isLegacyTablesHidden());
-    });
-  }, []);
 
   const tabs: Array<{ id: SubTab; label: string; icon: React.ReactNode }> = [
     { id: 'sync', label: 'Đồng bộ Swin360', icon: <RefreshCw className="w-3.5 h-3.5" /> },
     { id: 'erd', label: 'Mô hình dữ liệu (ERD)', icon: <Network className="w-3.5 h-3.5" /> },
-    { id: 'legacy', label: 'Tạm ẩn bảng cũ', icon: <EyeOff className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -43,7 +29,7 @@ export const DataSyncHubView: React.FC<DataSyncHubViewProps> = ({ onReloadDatase
             Data sync &amp; schema
           </h1>
           <p className="text-xs text-ink-secondary mt-1">
-            Chạy trên hệ bảng mới (<span className="font-mono">terms, core_*, v_transcripts</span>) và các bảng kế thừa còn dùng — toàn bộ bảng cũ đã thay thế được bỏ qua hoàn toàn.
+            Đồng bộ và đọc dữ liệu trực tiếp trên hệ bảng chuẩn hóa (<span className="font-mono">terms, core_*</span>) và các bảng nghiệp vụ.
           </p>
         </div>
 
@@ -75,31 +61,8 @@ export const DataSyncHubView: React.FC<DataSyncHubViewProps> = ({ onReloadDatase
         </div>
       </div>
 
-      {/* Subtle bar indicating replaced tables are ignored */}
-      {legacyHidden && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 rounded-[var(--radius-md)] bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900">
-          <span className="inline-flex items-center gap-2 font-medium">
-            <EyeOff className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            <span>
-              Đang bỏ qua hoàn toàn 5 bảng cũ (<span className="font-mono">std_stt, std_inf, course_list, lecturer, aca_trans</span>) — app chạy bằng hệ bảng mới &amp; kế thừa (không xóa dữ liệu).
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setLegacyTablesHidden(false);
-              onReloadDataset?.();
-            }}
-            className="text-xs font-semibold text-emerald-900 underline hover:no-underline whitespace-nowrap shrink-0"
-          >
-            Bật lại fallback cũ
-          </button>
-        </div>
-      )}
-
       {subTab === 'sync' && <SyncRunnerPanel onSyncCompleted={onReloadDataset} />}
       {subTab === 'erd' && <DatabaseErdView />}
-      {subTab === 'legacy' && <LegacyDeactivatePanel onReloadDataset={onReloadDataset} />}
     </div>
   );
 };

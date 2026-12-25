@@ -12,6 +12,11 @@ import {
   StudentDirectoryEntry,
   TermOption,
 } from '../../types/reschedule';
+import {
+  loadCoreAllOfferings,
+  loadCoreOfferingsForTerm,
+  loadCorePeopleFull,
+} from '../../services/coreAcademicService';
 import { getAvailableTermsFromSupabase } from '../supabaseLoader';
 import { isStudentActiveStatus } from './conflictChecker';
 import { normalizeIdentifier, parseLocalDate } from './dateUtils';
@@ -206,7 +211,7 @@ async function fetchTablePaginated<T>(
 }
 
 /**
- * Reuse main app's getAvailableTermsFromSupabase so terms come from one shared source (`course_list`).
+ * Reuse main app's getAvailableTermsFromSupabase so terms come from one shared source (`terms` / `core_class_offerings`).
  */
 export async function getRescheduleTermsFromMain(forceRefresh = false): Promise<TermOption[]> {
   const mainTerms = await getAvailableTermsFromSupabase(forceRefresh);
@@ -232,7 +237,7 @@ export function invalidateRescheduleCache(): void {
 
 /**
  * Builds the student directory directly from the main app's already-loaded `dataset.students`
- * (single source of truth from `std_stt` + `std_inf` — zero duplicate student queries).
+ * (single source of truth from `core_students` — zero duplicate student queries).
  */
 export function buildStudentDirectoryFromDataset(dataset: DatasetState): {
   directory: StudentDirectoryEntry[];
@@ -276,8 +281,8 @@ export function buildStudentDirectoryFromDataset(dataset: DatasetState): {
 }
 
 /**
- * Loads term timetable (`sched_list`), class enrollments (`std_list`), class metadata (`course_list`),
- * and lecturers (`lecturer`) using the main app's shared Supabase client, while enriching student records
+ * Loads term timetable (`sched_list`), class enrollments (`std_list`), class metadata (`core_class_offerings` + `core_courses`),
+ * and people (`core_people`) using the main app's shared Supabase client, while enriching student records
  * directly from the main app's `dataset`. Results and lecturers are cached per term in memory.
  */
 export async function syncRescheduleTermData(
@@ -303,12 +308,16 @@ export async function syncRescheduleTermData(
 
   const needLecturers = options.forceRefresh || cachedLecturers === null;
 
-  const [rawCourses, rawScheds, rawStudents, rawLecturers] = await Promise.all([
-    fetchTablePaginated<any>(
-      'course_list',
-      'id, semester, year, half, stt, class_name, subject_code, subject_name, block, blended, slot, lecturers, number_of_student, fail, start_day, end_day, action',
-      { signal: options.signal, termFilter }
-    ),
+  const [coreCoursesRes, rawScheds, rawStudents, corePeopleRes] = await Promise.all([
+    term
+      ? loadCoreOfferingsForTerm({ semester: term.semester, year: term.year }).then((r) => ({
+          kind: 'term' as const,
+          rows: r.offerings,
+        }))
+      : loadCoreAllOfferings().then((r) => ({
+          kind: 'all' as const,
+          rows: r.rows,
+        })),
     fetchTablePaginated<any>(
       'sched_list',
       'id, semester, year, half, class, lec_sequence, desc, date, slot, lecturer1, lecturer2, room, created_at, updated_at',
@@ -319,39 +328,40 @@ export async function syncRescheduleTermData(
       'id, semester, year, half, class, user, std_id_vn, std_id_aus, name, joint_date, status, fee',
       { signal: options.signal, termFilter }
     ),
-    needLecturers
-      ? fetchTablePaginated<any>(
-          'lecturer',
-          'id, stt, full_name, local_user, email, email_au, email_fpt, major, title, academic_rank, fulltime_parttime',
-          { signal: options.signal }
-        )
-      : Promise.resolve(null),
+    needLecturers ? loadCorePeopleFull() : Promise.resolve(null),
   ]);
 
   const warnings: DataQualityWarning[] = [];
 
-  const courses: RescheduleCourseInfo[] = rawCourses.map((row) => {
-    const numStd = Number.parseInt(String(row.number_of_student ?? ''), 10);
-    return {
-      id: String(row.id),
-      semester: (row.semester ?? '').trim(),
-      year: Number(row.year) || 0,
-      half: (row.half ?? '').trim(),
-      stt: row.stt != null ? String(row.stt).trim() : undefined,
-      className: (row.class_name ?? '').trim(),
-      subjectCode: (row.subject_code ?? '').trim(),
-      subjectName: (row.subject_name ?? '').trim(),
-      block: row.block?.trim() || undefined,
-      blended: row.blended?.trim() || undefined,
-      slot: row.slot?.trim() || undefined,
-      lecturers: row.lecturers?.trim() || undefined,
-      numberOfStudent: Number.isFinite(numStd) ? numStd : undefined,
-      fail: row.fail != null ? String(row.fail).trim() : undefined,
-      startDay: row.start_day?.trim() || undefined,
-      endDay: row.end_day?.trim() || undefined,
-      action: row.action?.trim() || undefined,
-    };
-  });
+  const courses: RescheduleCourseInfo[] =
+    coreCoursesRes.kind === 'term'
+      ? coreCoursesRes.rows.map((row) => ({
+          id: row.id,
+          semester: term?.semester || '',
+          year: term?.year || 0,
+          half: row.half || '',
+          className: row.className,
+          subjectCode: row.subjectCode,
+          subjectName: row.subjectName,
+          block: row.half || undefined,
+          blended: row.blended,
+          slot: row.slot,
+          lecturers: row.lecturerHandles.length > 0 ? row.lecturerHandles.join(', ') : undefined,
+          numberOfStudent: row.numberOfStudent,
+          fail: row.failCount != null ? String(row.failCount) : undefined,
+          startDay: row.startDay,
+          endDay: row.endDay,
+        }))
+      : coreCoursesRes.rows.map((row) => ({
+          id: row.id,
+          semester: row.semester,
+          year: row.year,
+          half: row.half,
+          className: row.class_name,
+          subjectCode: row.subject_code,
+          subjectName: row.subject_name,
+          block: row.half || undefined,
+        }));
 
   const courseByClassMap = new Map<string, RescheduleCourseInfo>();
   for (const c of courses) {
@@ -361,7 +371,7 @@ export async function syncRescheduleTermData(
     }
   }
 
-  // Shared student directory derived from main app's dataset (std_stt + std_inf)
+  // Shared student directory derived from main app's dataset (core_students)
   const {
     directory: studentDirectory,
     byVnCode,
@@ -389,7 +399,7 @@ export async function syncRescheduleTermData(
         rowId: String(row.id),
         field: 'class',
         rawValue: rawClassName,
-        message: `Lớp "${rawClassName}" chưa khớp với course_list.class_name.`,
+        message: `Lớp "${rawClassName}" chưa khớp với core_class_offerings.class_name.`,
       });
     }
 
@@ -491,8 +501,8 @@ export async function syncRescheduleTermData(
     };
   });
 
-  if (rawLecturers) {
-    cachedLecturers = rawLecturers.map((row) => ({
+  if (corePeopleRes) {
+    cachedLecturers = corePeopleRes.rows.map((row) => ({
       id: String(row.id),
       stt: row.stt != null ? String(row.stt).trim() : undefined,
       fullName: (row.full_name ?? '').trim(),
@@ -516,12 +526,12 @@ export async function syncRescheduleTermData(
 
   const lecturerRlsWarning =
     lecturers.length === 0
-      ? 'Thiếu quyền đọc bảng lecturer (RLS SELECT cho anon chưa được bật hoặc bảng đang rỗng).'
+      ? 'Thiếu quyền đọc bảng core_people (RLS SELECT chưa được bật hoặc bảng đang rỗng).'
       : null;
 
   const stdListRlsWarning =
     courses.length > 0 && students.length === 0
-      ? 'Bảng std_list trả về 0 dòng dù đã có lớp trong course_list — kiểm tra policy SELECT trên std_list.'
+      ? 'Bảng std_list trả về 0 dòng dù đã có lớp trong core_class_offerings — kiểm tra policy SELECT trên std_list.'
       : null;
 
   const result: RescheduleSyncResult = {
@@ -539,7 +549,7 @@ export async function syncRescheduleTermData(
     warnings,
     counts: {
       sched_list: rawScheds.length,
-      course_list: rawCourses.length,
+      course_list: courses.length,
       std_list: rawStudents.length,
       lecturer: lecturers.length,
       dataset_students: dataset.students.length,

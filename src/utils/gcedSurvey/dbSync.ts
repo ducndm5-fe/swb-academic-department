@@ -17,7 +17,6 @@ import {
   loadCorePeopleAsLecturerRows,
   loadCoreTerms,
 } from '../../services/coreAcademicService';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from '../../services/legacyHideConfig';
 import { AVATAR_COLORS, slugifyId } from './questionTemplates';
 import {
   buildTermKey,
@@ -316,7 +315,7 @@ export async function fetchAvailableSurveyTerms(
   if (isSupabaseConfigured()) {
     try {
       const [coreTermsRes, schedTermsRes] = await Promise.all([
-        loadCoreTerms({ onlyWithOfferings: true }).catch(() => ({ terms: [], source: 'legacy' as const })),
+        loadCoreTerms({ onlyWithOfferings: true }).catch(() => ({ terms: [], source: 'core' as const })),
         supabase.from('sched_list').select('semester, year').limit(1500),
       ]);
 
@@ -563,50 +562,17 @@ export async function detectTermClassesFromDatabase(params: {
     loadCorePeopleAsLecturerRows(),
   ]);
 
-  const legacyHidden = isLegacyTablesHidden();
-  if (legacyHidden && coreOfferingsRes.offerings.length === 0) {
-    recordBlockedLegacyRead('course_list', 'gcedSurvey/dbSync.detectTermClassesAndLecturers');
-  }
-  if (legacyHidden && coreLecturersRes.rows.length === 0) {
-    recordBlockedLegacyRead('lecturer', 'gcedSurvey/dbSync.detectTermClassesAndLecturers');
-  }
-  const [legacyCourseRows, legacyLecturerRes] = await Promise.all([
-    !legacyHidden && coreOfferingsRes.offerings.length === 0
-      ? fetchAll<DbCourseListRow>((from, to) =>
-          supabase
-            .from('course_list')
-            .select('id, semester, year, class_name, subject_code, subject_name, lecturers')
-            .ilike('semester', normSemester)
-            .eq('year', year)
-            .order('id', { ascending: true })
-            .range(from, to)
-        )
-      : Promise.resolve([] as DbCourseListRow[]),
-    !legacyHidden && coreLecturersRes.rows.length === 0
-      ? supabase.from('lecturer').select('*')
-      : Promise.resolve({ data: null as DbLecturerRow[] | null, error: null }),
-  ]);
+  const courseRows: DbCourseListRow[] = coreOfferingsRes.offerings.map((off) => ({
+    id: off.id,
+    semester: normSemester,
+    year,
+    class_name: off.className,
+    subject_code: off.subjectCode,
+    subject_name: off.subjectName,
+    lecturers: off.lecturerHandles.join(', '),
+  }));
 
-  if (legacyLecturerRes.error) {
-    console.warn('Could not read lecturer table:', legacyLecturerRes.error);
-  }
-
-  const courseRows: DbCourseListRow[] =
-    coreOfferingsRes.offerings.length > 0
-      ? coreOfferingsRes.offerings.map((off) => ({
-          id: off.id,
-          semester: normSemester,
-          year,
-          class_name: off.className,
-          subject_code: off.subjectCode,
-          subject_name: off.subjectName,
-          lecturers: off.lecturerHandles.join(', '),
-        }))
-      : legacyCourseRows;
-
-  const lecturerRows = (
-    coreLecturersRes.rows.length > 0 ? coreLecturersRes.rows : legacyLecturerRes.data || []
-  ) as DbLecturerRow[];
+  const lecturerRows = coreLecturersRes.rows as DbLecturerRow[];
 
   return buildTermDetectionReport({
     semester: normSemester,
@@ -752,18 +718,7 @@ export async function fetchTermSchedLecturers(params: {
     loadCorePeopleAsLecturerRows(),
   ]);
 
-  const lecturerRows =
-    coreLecturersRes.rows.length > 0
-      ? (coreLecturersRes.rows as DbLecturerRow[])
-      : isLegacyTablesHidden()
-      ? (recordBlockedLegacyRead('lecturer', 'gcedSurvey/dbSync.detectSchedLecturersForTerm'), [] as DbLecturerRow[])
-      : await supabase
-          .from('lecturer')
-          .select('*')
-          .then(({ data, error }) => {
-            if (error) console.warn('Could not read lecturer table:', error);
-            return (data || []) as DbLecturerRow[];
-          });
+  const lecturerRows = coreLecturersRes.rows as DbLecturerRow[];
 
   return extractUniqueSchedLecturers({
     schedRows,
@@ -773,23 +728,14 @@ export async function fetchTermSchedLecturers(params: {
 }
 
 /**
- * Converts `core_people` (falling back to legacy `lecturer`) rows into `SurveyLecturer[]` for ID resolution / fallback lookup.
+ * Loads `core_people` rows as `SurveyLecturer[]` for ID resolution / lookup.
  */
 export async function fetchAllDbLecturersForPool(): Promise<SurveyLecturer[]> {
   if (!isSupabaseConfigured()) return [];
 
   const coreLecturersRes = await loadCorePeopleAsLecturerRows();
-  let rows: DbLecturerRow[] = [];
-  if (coreLecturersRes.rows.length > 0) {
-    rows = coreLecturersRes.rows as DbLecturerRow[];
-  } else if (isLegacyTablesHidden()) {
-    recordBlockedLegacyRead('lecturer', 'gcedSurvey/dbSync.fetchAllDbLecturersForPool');
-    return [];
-  } else {
-    const { data, error } = await supabase.from('lecturer').select('*');
-    if (error || !data) return [];
-    rows = data as DbLecturerRow[];
-  }
+  const rows = coreLecturersRes.rows as DbLecturerRow[];
+  if (rows.length === 0) return [];
 
   const lookup = buildDbLecturerLookup(rows);
   const seenIds = new Set<string>();

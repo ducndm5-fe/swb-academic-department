@@ -31,6 +31,8 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   roll_call_attendance: '/roll-call-attendance',
   transcript_pool: '/transcript-pool',
   qr_pool: '/qr-pool',
+  student_information: '/student-information',
+  lecturer_information: '/lecturer-information',
   data_sync: '/data-sync',
 };
 
@@ -74,7 +76,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'material_support',
     label: 'Material support',
-    itemIds: ['transcript_pool', 'qr_pool'],
+    itemIds: ['transcript_pool', 'qr_pool', 'student_information', 'lecturer_information'],
   },
 ];
 
@@ -110,6 +112,8 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   },
   { id: 'transcript_pool', path: TAB_TO_PATH.transcript_pool, label: 'Transcript pool' },
   { id: 'qr_pool', path: TAB_TO_PATH.qr_pool, label: 'QR pool' },
+  { id: 'student_information', path: TAB_TO_PATH.student_information, label: 'Student information' },
+  { id: 'lecturer_information', path: TAB_TO_PATH.lecturer_information, label: 'Lecturer information' },
   { id: 'data_sync', path: TAB_TO_PATH.data_sync, label: 'Data sync & schema' },
 ];
 

@@ -727,7 +727,7 @@ export const VovManagementView: React.FC<VovManagementViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-ink-secondary">
-              Tổng hợp tiến độ VOV từ bảng điểm (<code className="font-mono text-ink-primary">aca_trans</code>), bảng miễn môn (<code className="font-mono text-ink-primary">exemption</code>) và hồ sơ miễn võ (<code className="font-mono text-ink-primary">vov_exemptions</code>).
+              Tổng hợp tiến độ VOV từ bảng điểm (<code className="font-mono text-ink-primary">core_transcripts</code>), bảng miễn môn (<code className="font-mono text-ink-primary">exemption</code>) và hồ sơ miễn võ (<code className="font-mono text-ink-primary">vov_exemptions</code>).
             </p>
           </div>
 

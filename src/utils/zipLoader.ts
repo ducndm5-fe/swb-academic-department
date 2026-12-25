@@ -17,11 +17,6 @@ import {
   parseSequenceSheetCSV,
 } from './csvParser';
 
-export const SAMPLE_ZIP1_PATH =
-  '/assets/aistudio/Tong_Hop_Lop_Fall_2026_Half1__1_-Aca._trans_Tong_Hop_Lop_Fall_2026_Half1__1_-Attendance_Tong_Ho_...__7a2262fd.zip';
-export const SAMPLE_ZIP2_PATH =
-  '/assets/aistudio/course_sequence_mapping__count_-BUS-BA_course_sequence_mapping__count_-BUS-IB_course_sequence_m_...__f1e2d1af.zip';
-
 export interface UnpackedFiles {
   [fileName: string]: string; // filename -> text content
 }
@@ -193,62 +188,4 @@ export function buildDataset(
     minorRows: [],
     minorsCatalog: [],
   };
-}
-
-/**
- * Loads the default pre-bundled sample dataset from public assets
- */
-export async function loadDefaultSampleDataset(): Promise<DatasetState> {
-  try {
-    const [zip1Res, zip2Res] = await Promise.all([
-      fetch(SAMPLE_ZIP1_PATH),
-      fetch(SAMPLE_ZIP2_PATH),
-    ]);
-
-    if (!zip1Res.ok || !zip2Res.ok) {
-      throw new Error(`Không thể tải dữ liệu mẫu: HTTP ${zip1Res.status} / ${zip2Res.status}`);
-    }
-
-    const [zip1Buf, zip2Buf] = await Promise.all([
-      zip1Res.arrayBuffer(),
-      zip2Res.arrayBuffer(),
-    ]);
-
-    const [zip1Files, zip2Files] = await Promise.all([
-      extractCsvsFromZip(zip1Buf),
-      extractCsvsFromZip(zip2Buf),
-    ]);
-
-    return buildDataset(zip1Files, zip2Files, true);
-  } catch (err: any) {
-    return {
-      isLoaded: false,
-      isLoading: false,
-      isDefaultLoaded: false,
-      errorMessages: [`Lỗi tải dữ liệu mẫu: ${err.message || String(err)}`],
-      loadedSheets: [],
-      studentCount: 0,
-      transcriptCount: 0,
-      courseCount: 0,
-      students: [],
-      studentMap: new Map(),
-      studentLoginMap: new Map(),
-      transcriptsByStudent: new Map(),
-      courseCatalog: new Map(),
-      sequenceSheets: new Map(),
-      allTranscripts: [],
-      openCourses: new Set<string>(),
-      preTermFails: [],
-      exemptions: [],
-      exemptionsByStudent: new Map(),
-      currentTermInfo: {
-        seasonYear: 'Fall2026',
-        termCode: 'Sep-26',
-        termOrder: 2026 * 12 + 9,
-        fileName: 'Tong_Hop_Lop_Fall_2026_Half1.xlsx',
-      },
-      minorRows: [],
-      minorsCatalog: [],
-    };
-  }
 }

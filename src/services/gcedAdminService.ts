@@ -35,7 +35,6 @@ import {
   loadCoreOfferingsForTerm,
   loadCorePeopleFull,
 } from './coreAcademicService';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 
 const LOCAL_ROLES_KEY = 'swb_gced_lecturer_roles_v2';
 const VALID_POSITIONS: GcedPositionType[] = [
@@ -466,20 +465,7 @@ export async function loadGcedAdminTerms(): Promise<GcedTermOption[]> {
 
   try {
     const coreOfferingsRes = await loadCoreAllOfferings();
-    let rows: any[] = coreOfferingsRes.rows;
-    if (rows.length === 0) {
-      if (isLegacyTablesHidden()) {
-        recordBlockedLegacyRead('course_list', 'gcedAdminService.fetchGcedTermOptions');
-      } else {
-        rows = await fetchAll<any>((from, to) =>
-          supabase
-            .from('course_list')
-            .select('semester, year, class_name')
-            .order('id', { ascending: true })
-            .range(from, to)
-        );
-      }
-    }
+    const rows: any[] = coreOfferingsRes.rows;
 
     const seenPerTerm = new Map<string, Set<string>>();
     for (const r of rows) {
@@ -590,49 +576,14 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
       .order('from_date', { ascending: false }),
   ]);
 
-  const legacyHidden = isLegacyTablesHidden();
-  if (legacyHidden && corePeopleRes.rows.length === 0) {
-    recordBlockedLegacyRead('lecturer', 'gcedAdminService.loadGcedAdminBundle');
-  }
-  if (legacyHidden && coreOfferingsRes.offerings.length === 0) {
-    recordBlockedLegacyRead('course_list', 'gcedAdminService.loadGcedAdminBundle');
-  }
-  const [fallbackLecturers, fallbackCourses] = await Promise.all([
-    !legacyHidden && corePeopleRes.rows.length === 0
-      ? fetchAll<any>((from, to) =>
-          supabase
-            .from('lecturer')
-            .select(
-              'id, full_name, local_user, email, email_au, email_fpt, major, title, fulltime_parttime'
-            )
-            .order('id', { ascending: true })
-            .range(from, to)
-        )
-      : Promise.resolve([] as any[]),
-    !legacyHidden && coreOfferingsRes.offerings.length === 0
-      ? fetchAll<any>((from, to) =>
-          supabase
-            .from('course_list')
-            .select('id, class_name, subject_code, subject_name, lecturers')
-            .ilike('semester', normSem)
-            .eq('year', term.year)
-            .order('id', { ascending: true })
-            .range(from, to)
-        )
-      : Promise.resolve([] as any[]),
-  ]);
-
-  const lecturerRes: any[] = corePeopleRes.rows.length > 0 ? corePeopleRes.rows : fallbackLecturers;
-  const rawCourses: any[] =
-    coreOfferingsRes.offerings.length > 0
-      ? coreOfferingsRes.offerings.map((off) => ({
-          id: off.id,
-          class_name: off.className,
-          subject_code: off.subjectCode,
-          subject_name: off.subjectName,
-          lecturers: off.lecturerHandles.join(', '),
-        }))
-      : fallbackCourses;
+  const lecturerRes: any[] = corePeopleRes.rows;
+  const rawCourses: any[] = coreOfferingsRes.offerings.map((off) => ({
+    id: off.id,
+    class_name: off.className,
+    subject_code: off.subjectCode,
+    subject_name: off.subjectName,
+    lecturers: off.lecturerHandles.join(', '),
+  }));
 
   const rolesErrorMsg = String(rolesRes.error?.message || '').toLowerCase();
   const rolesErrorCode = String(rolesRes.error?.code || '');

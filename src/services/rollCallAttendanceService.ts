@@ -23,7 +23,6 @@ import {
   loadCoreOfferingsForTerm,
   loadCorePeopleAsLecturerRows,
 } from './coreAcademicService';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 
 const LOCAL_ROLL_CALL_PREFIX = 'swb_roll_call_evidences_v3_';
 
@@ -274,33 +273,7 @@ export async function fetchRollCallTermBundle(
       .order('updated_at', { ascending: false }),
   ]);
 
-  const legacyHidden = isLegacyTablesHidden();
-  if (legacyHidden && coreOfferingsRes.offerings.length === 0) {
-    recordBlockedLegacyRead('course_list', 'rollCallAttendanceService.loadRollCallBundle');
-  }
-  if (legacyHidden && coreLecturersRes.rows.length === 0) {
-    recordBlockedLegacyRead('lecturer', 'rollCallAttendanceService.loadRollCallBundle');
-  }
-  const [legacyCourses, legacyLecturerRes] = await Promise.all([
-    !legacyHidden && coreOfferingsRes.offerings.length === 0
-      ? fetchAll<any>((from, to) =>
-          supabase
-            .from('course_list')
-            .select('id, semester, year, half, class_name, subject_code, subject_name, lecturers')
-            .ilike('semester', normSem)
-            .eq('year', term.year)
-            .order('id', { ascending: true })
-            .range(from, to)
-        )
-      : Promise.resolve([] as any[]),
-    !legacyHidden && coreLecturersRes.rows.length === 0
-      ? supabase.from('lecturer').select('*')
-      : Promise.resolve({ data: null as DbLecturerRow[] | null }),
-  ]);
-
-  const lecturerRows = (
-    coreLecturersRes.rows.length > 0 ? coreLecturersRes.rows : legacyLecturerRes.data || []
-  ) as DbLecturerRow[];
+  const lecturerRows = coreLecturersRes.rows as DbLecturerRow[];
   const lecturerLookup = buildDbLecturerLookup(lecturerRows);
 
   const resolveLecturerName = (rawHandle?: string | null): string => {
@@ -309,7 +282,7 @@ export async function fetchRollCallTermBundle(
     return lecturerLookup.get(clean)?.fullName || (rawHandle || '').trim();
   };
 
-  // 1. Index normalized offerings (fallback to legacy course_list) by normalized class_name
+  // 1. Index normalized offerings by normalized class_name
   interface CourseMeta {
     className: string;
     normClass: string;
@@ -319,38 +292,21 @@ export async function fetchRollCallTermBundle(
     courseLecturers: string[];
   }
   const courseMap = new Map<string, CourseMeta>();
-  if (coreOfferingsRes.offerings.length > 0) {
-    for (const off of coreOfferingsRes.offerings) {
-      const className = off.className;
-      const normClass = normalizeIdentifier(className);
-      if (!normClass || courseMap.has(normClass)) continue;
+  for (const off of coreOfferingsRes.offerings) {
+    const className = off.className;
+    const normClass = normalizeIdentifier(className);
+    if (!normClass || courseMap.has(normClass)) continue;
 
-      courseMap.set(normClass, {
-        className,
-        normClass,
-        subjectCode: off.subjectCode,
-        subjectName: off.subjectName,
-        half: off.half || 'Không chia Half',
-        courseLecturers: Array.from(
-          new Set(off.lecturerHandles.map((h) => resolveLecturerName(h)).filter(Boolean))
-        ),
-      });
-    }
-  } else {
-    for (const row of legacyCourses) {
-      const className = String(row.class_name || '').trim();
-      const normClass = normalizeIdentifier(className);
-      if (!normClass || courseMap.has(normClass)) continue;
-
-      courseMap.set(normClass, {
-        className,
-        normClass,
-        subjectCode: String(row.subject_code || '').trim().toUpperCase(),
-        subjectName: String(row.subject_name || '').trim(),
-        half: String(row.half || '').trim() || 'Không chia Half',
-        courseLecturers: parseCourseLecturersRaw(row.lecturers, resolveLecturerName),
-      });
-    }
+    courseMap.set(normClass, {
+      className,
+      normClass,
+      subjectCode: off.subjectCode,
+      subjectName: off.subjectName,
+      half: off.half || 'Không chia Half',
+      courseLecturers: Array.from(
+        new Set(off.lecturerHandles.map((h) => resolveLecturerName(h)).filter(Boolean))
+      ),
+    });
   }
 
   // 2. Index attendance by normClass -> isoDate

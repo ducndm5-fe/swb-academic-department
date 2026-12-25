@@ -37,9 +37,8 @@ export const ERD_CANVAS_WIDTH = 1360;
 export const ERD_CANVAS_HEIGHT = 650;
 
 /**
- * Active normalized architecture: ONLY new `core_*` / `terms` tables,
- * active SQL views, and still-inherited operational tables.
- * Replaced tables (course_list, lecturer, std_stt, std_inf) are intentionally excluded.
+ * Active normalized database architecture: `core_*`, `terms`,
+ * and operational tables.
  */
 export const SCHEMA_TABLES: SchemaTableNode[] = [
   // === ROW 1: CORE MASTER ENTITIES (clean horizontal flow) ===
@@ -162,13 +161,13 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
     ],
   },
 
-  // === ROW 2: STILL-INHERITED OPERATIONAL TABLES & ACTIVE VIEW ===
+  // === ROW 2: OPERATIONAL TABLES & ACTIVE VIEW ===
   {
     id: 'sched_list',
     name: 'sched_list',
     label: 'Lịch học từng buổi',
     layer: 'operational',
-    description: 'Kế thừa vận hành trực tiếp cho Reschedule, Teaching report & GCED survey.',
+    description: 'Dữ liệu lịch học từng buổi dùng cho Reschedule, Teaching report & GCED survey.',
     x: 24,
     y: 444,
     width: 196,
@@ -185,7 +184,7 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
     name: 'std_list',
     label: 'DS sinh viên theo lớp',
     layer: 'operational',
-    description: 'Kế thừa ghi danh lớp học theo kỳ (giữ half = "Không chia Half").',
+    description: 'Ghi danh sinh viên theo lớp và kỳ học.',
     x: 238,
     y: 444,
     width: 196,
@@ -202,7 +201,7 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
     name: 'attendance',
     label: 'Điểm danh (long)',
     layer: 'operational',
-    description: 'Kế thừa bảng điểm danh theo ngày chuẩn ISO YYYY-MM-DD.',
+    description: 'Bảng điểm danh chi tiết theo ngày chuẩn ISO YYYY-MM-DD.',
     x: 452,
     y: 444,
     width: 190,
@@ -219,7 +218,7 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
     name: 'preterm_fail',
     label: 'PreTerm Fail',
     layer: 'operational',
-    description: 'Kế thừa danh sách sinh viên rớt môn kỳ liền trước.',
+    description: 'Danh sách sinh viên rớt môn kỳ liền trước.',
     x: 660,
     y: 444,
     width: 175,
@@ -236,7 +235,7 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
     name: 'exemption',
     label: 'Miễn giảm môn học',
     layer: 'operational',
-    description: 'Kế thừa hồ sơ miễn môn / chuyển đổi tín chỉ.',
+    description: 'Hồ sơ miễn môn và chuyển đổi tín chỉ.',
     x: 850,
     y: 444,
     width: 170,
@@ -249,23 +248,25 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
     ],
   },
   {
-    id: 'v_transcripts',
-    name: 'v_transcripts',
-    label: 'View bảng điểm sạch',
-    layer: 'view',
-    description: 'SQL View chuẩn hóa tên cột & ép kiểu số (credit_points, mark_numeric) cho toàn app.',
+    id: 'core_transcripts',
+    name: 'core_transcripts',
+    label: 'Bảng điểm chuẩn hóa',
+    layer: 'core',
+    description: 'Bảng điểm lõi đã chuẩn hóa tên cột, ép kiểu số và gắn FK về core_students.',
     x: 696,
     y: 288,
     width: 260,
     columns: [
-      { name: 'student_code / login', type: 'text' },
+      { name: 'id', type: 'int8', isPk: true },
+      { name: 'student_code', type: 'text', isFk: true, fkTarget: 'core_students.student_code' },
+      { name: 'student_login / full_name', type: 'text' },
+      { name: 'term_code', type: 'text', note: 'Sep-25, Jan-26' },
+      { name: 'category / row_no', type: 'text / int4' },
       { name: 'subject_code / name', type: 'text' },
-      { name: 'category', type: 'text' },
       { name: 'credit_points', type: 'numeric' },
       { name: 'mark_numeric / raw', type: 'numeric / text' },
       { name: 'status / enrollment_attempt', type: 'text / int4' },
     ],
-    caution: 'View đọc ngầm từ bảng gốc nội bộ aca_trans (app không query thẳng aca_trans).',
   },
 ];
 
@@ -371,14 +372,14 @@ export const SCHEMA_RELATIONS: SchemaRelationEdge[] = [
     layer: 'operational',
   },
   {
-    id: 'rel_students_vtrans',
+    id: 'rel_students_core_trans',
     from: 'core_students',
-    to: 'v_transcripts',
+    to: 'core_transcripts',
     fromCol: 'student_code',
     toCol: 'student_code',
     cardinality: '1:N',
     label: 'student_code',
-    layer: 'view',
+    layer: 'core',
   },
 ];
 
@@ -394,8 +395,8 @@ export const LAYER_META: Record<
   }
 > = {
   core: {
-    label: 'Hệ bảng lõi mới (core_*)',
-    short: 'Core mới',
+    label: 'Bảng dữ liệu lõi',
+    short: 'Dữ liệu lõi',
     headerBg: 'bg-emerald-50',
     border: 'border-emerald-300',
     accentText: 'text-emerald-800',
@@ -410,37 +411,11 @@ export const LAYER_META: Record<
     edgeColor: '#0284c7',
   },
   operational: {
-    label: 'Bảng kế thừa đang dùng',
-    short: 'Kế thừa',
+    label: 'Bảng nghiệp vụ',
+    short: 'Nghiệp vụ',
     headerBg: 'bg-indigo-50',
     border: 'border-indigo-200',
     accentText: 'text-indigo-800',
     edgeColor: '#4f46e5',
   },
 };
-
-// Non-destructive SQL scripts (STRICTLY NO DROP TABLE / NO DELETE)
-export const HIDE_LEGACY_TABLES_SQL = `-- =============================================================================
--- TẠM ẨN (DEACTIVATE) QUYỀN ĐỌC TRỰC TIẾP 4 BẢNG CŨ ĐỂ TEST APP TRÊN SUPABASE
--- AN TOÀN 100%: KHÔNG XÓA BẢNG, KHÔNG MẤT DỮ LIỆU, KHÔNG DROP BẤT CỨ THỨ GÌ!
--- Chỉ thu hồi quyền SELECT từ role anon/authenticated trên các bảng đã thay thế.
--- =============================================================================
-
-REVOKE SELECT ON public.std_stt     FROM anon, authenticated;
-REVOKE SELECT ON public.std_inf     FROM anon, authenticated;
-REVOKE SELECT ON public.course_list FROM anon, authenticated;
-REVOKE SELECT ON public.lecturer    FROM anon, authenticated;
-
--- Khóa đọc trực tiếp bảng aca_trans từ phía client
--- (giữ v_transcripts hoạt động vì view chạy với quyền chủ sở hữu):
-REVOKE SELECT ON public.aca_trans   FROM anon, authenticated;`;
-
-export const RESTORE_LEGACY_TABLES_SQL = `-- =============================================================================
--- KHÔI PHỤC LẠI NGAY LẬP TỨC QUYỀN ĐỌC 5 BẢNG CŨ (1 CLICK ROLLBACK)
--- =============================================================================
-
-GRANT SELECT ON public.std_stt     TO authenticated;
-GRANT SELECT ON public.std_inf     TO authenticated;
-GRANT SELECT ON public.course_list TO authenticated;
-GRANT SELECT ON public.lecturer    TO authenticated;
-GRANT SELECT ON public.aca_trans   TO authenticated;`;

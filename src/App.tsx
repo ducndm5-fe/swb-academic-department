@@ -28,6 +28,8 @@ import { GcedLecturersAdminView } from './components/gcedLecturers/GcedLecturers
 import { CanvasAccessView } from './components/canvasAccess/CanvasAccessView';
 import { QrPoolView } from './components/materialSupport/QrPoolView';
 import { TranscriptPoolView } from './components/materialSupport/TranscriptPoolView';
+import { StudentInformationView } from './components/materialSupport/StudentInformationView';
+import { LecturerInformationView } from './components/materialSupport/LecturerInformationView';
 import { DataSyncHubView } from './components/dataSync/DataSyncHubView';
 import { ExamDocumentsHandoff } from './types/examSchedule';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
@@ -127,6 +129,8 @@ function AcademicAppContent() {
   const [hasVisitedCanvasAccess, setHasVisitedCanvasAccess] = useState<boolean>(false);
   const [hasVisitedTranscriptPool, setHasVisitedTranscriptPool] = useState<boolean>(false);
   const [hasVisitedQrPool, setHasVisitedQrPool] = useState<boolean>(false);
+  const [hasVisitedStudentInformation, setHasVisitedStudentInformation] = useState<boolean>(false);
+  const [hasVisitedLecturerInformation, setHasVisitedLecturerInformation] = useState<boolean>(false);
   const [hasVisitedDataSync, setHasVisitedDataSync] = useState<boolean>(false);
   const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
@@ -159,6 +163,10 @@ function AcademicAppContent() {
       setHasVisitedTranscriptPool(true);
     } else if (activeView === 'qr_pool') {
       setHasVisitedQrPool(true);
+    } else if (activeView === 'student_information') {
+      setHasVisitedStudentInformation(true);
+    } else if (activeView === 'lecturer_information') {
+      setHasVisitedLecturerInformation(true);
     } else if (activeView === 'data_sync') {
       setHasVisitedDataSync(true);
     }
@@ -326,6 +334,8 @@ function AcademicAppContent() {
     activeView === 'roll_call_attendance' ||
     activeView === 'transcript_pool' ||
     activeView === 'qr_pool' ||
+    activeView === 'student_information' ||
+    activeView === 'lecturer_information' ||
     activeView === 'data_sync';
 
   return (
@@ -427,6 +437,22 @@ function AcademicAppContent() {
             <QrPoolView datasetStudents={dataset.students} />
           </div>
         )}
+        {(hasVisitedStudentInformation || activeView === 'student_information') && (
+          <div
+            className={activeView === 'student_information' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'student_information'}
+          >
+            <StudentInformationView datasetStudents={dataset.students} />
+          </div>
+        )}
+        {(hasVisitedLecturerInformation || activeView === 'lecturer_information') && (
+          <div
+            className={activeView === 'lecturer_information' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'lecturer_information'}
+          >
+            <LecturerInformationView />
+          </div>
+        )}
         {(hasVisitedDataSync || activeView === 'data_sync') && (
           <div
             className={activeView === 'data_sync' ? 'block' : 'hidden'}
@@ -443,7 +469,7 @@ function AcademicAppContent() {
                 <span>Synchronizing academic data from Supabase…</span>
               </div>
               <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">
-                std_stt · aca_trans · sequence_mapping · course_list
+                core_students · core_transcripts · sequence_mapping · core_class_offerings
               </span>
             </div>
 

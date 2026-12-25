@@ -25,9 +25,6 @@ import { normalizeTermToIntakeCode } from './mappingRules';
 import { setRuntimeMinorsCatalog, syncMinorCoursesIntoCatalog } from './minorRules';
 import { syncAddedCoursesIntoCatalog, getLocalCache } from './addedCoursesService';
 
-export const SAMPLE_EXCEL_SEQ_PATH = '/assets/sample/course_sequence_mapping.xlsx';
-export const SAMPLE_EXCEL_TONGHOP_PATH = '/assets/sample/Tong_Hop_Lop_Fall_2026.xlsx';
-
 export * from './excelParsers';
 import {
   parseCurrentTermFromFileName,
@@ -279,55 +276,4 @@ export function buildDatasetFromWorkbooks(
     minorRows,
     minorsCatalog,
   };
-}
-
-/**
- * Loads the default pre-bundled Excel dataset
- */
-export async function loadDefaultExcelDataset(): Promise<DatasetState> {
-  try {
-    const [resSeq, resTongHop] = await Promise.all([
-      fetch(SAMPLE_EXCEL_SEQ_PATH),
-      fetch(SAMPLE_EXCEL_TONGHOP_PATH),
-    ]);
-
-    if (!resSeq.ok || !resTongHop.ok) {
-      throw new Error(`Không thể tải file mẫu Excel: HTTP ${resSeq.status} / ${resTongHop.status}`);
-    }
-
-    const [bufSeq, bufTongHop] = await Promise.all([
-      resSeq.arrayBuffer(),
-      resTongHop.arrayBuffer(),
-    ]);
-
-    const wbSeq = XLSX.read(bufSeq, { type: 'array' });
-    const wbTongHop = XLSX.read(bufTongHop, { type: 'array' });
-
-    return buildDatasetFromWorkbooks(wbSeq, wbTongHop, true, 'Tong_Hop_Lop_Fall_2026.xlsx');
-  } catch (err: any) {
-    return {
-      isLoaded: false,
-      isLoading: false,
-      isDefaultLoaded: false,
-      errorMessages: [`Lỗi nạp Excel mẫu: ${err.message || String(err)}`],
-      loadedSheets: [],
-      studentCount: 0,
-      transcriptCount: 0,
-      courseCount: 0,
-      students: [],
-      studentMap: new Map(),
-      studentLoginMap: new Map(),
-      transcriptsByStudent: new Map(),
-      courseCatalog: new Map(),
-      sequenceSheets: new Map(),
-      allTranscripts: [],
-      openCourses: new Set<string>(),
-      preTermFails: [],
-      exemptions: [],
-      exemptionsByStudent: new Map(),
-      currentTermInfo: parseCurrentTermFromFileName('Tong_Hop_Lop_Fall_2026.xlsx'),
-      minorRows: [],
-      minorsCatalog: [],
-    };
-  }
 }

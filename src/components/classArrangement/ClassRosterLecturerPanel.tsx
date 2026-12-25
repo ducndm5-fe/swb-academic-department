@@ -152,7 +152,7 @@ export const ClassRosterLecturerPanel: React.FC<ClassRosterLecturerPanelProps> =
         const st = studentMap.get(code);
         return {
           studentCode: code,
-          fullName: st?.full_name || 'Chưa có trong std_stt',
+          fullName: st?.full_name || 'Chưa có trong core_students',
           major: st?.major_intake || st?.course_intake || '—',
           intake: formatTermMmmYy(st?.intake_course || st?.intake),
           status: st?.status || '—',
@@ -294,7 +294,7 @@ export const ClassRosterLecturerPanel: React.FC<ClassRosterLecturerPanelProps> =
     setAddIdsInput('');
     setAddFeedback(
       unfoundCount > 0
-        ? `Đã thêm ${addedCount} mã SV (${unfoundCount} mã chưa có trong std_stt).`
+        ? `Đã thêm ${addedCount} mã SV (${unfoundCount} mã chưa có trong core_students).`
         : `Đã thêm ${addedCount} sinh viên vào lớp ${activeClass.class_name}.`
     );
     setTimeout(() => setAddFeedback(null), 3500);

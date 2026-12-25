@@ -82,8 +82,6 @@ export default async function handler(
     transcripts: Boolean(rawMod.transcripts),
   };
 
-  const syncLegacy = Boolean(body.syncLegacy);
-  const syncCore = Boolean(body.syncCore);
   const dryRun = Boolean(body.dryRun);
 
   res.statusCode = 200;
@@ -117,8 +115,6 @@ export default async function handler(
         toSeason,
         toYear,
         modules,
-        syncLegacy,
-        syncCore,
         dryRun,
         supabaseUrl,
         supabaseKey: usingServiceRole ? serviceRoleKey : anonKey,

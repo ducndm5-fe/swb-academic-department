@@ -131,7 +131,7 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
         if (!active) return;
         setSyncState('error');
         setSyncError(
-          err instanceof Error ? err.message : 'Unable to load available terms from course_list.'
+          err instanceof Error ? err.message : 'Unable to load available terms from Supabase.'
         );
       }
     };

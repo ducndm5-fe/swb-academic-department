@@ -1,7 +1,7 @@
 /**
- * Shared read layer preferring the normalized core schema (terms, core_students,
- * core_people, core_courses, core_class_offerings, core_class_lecturers),
- * with transparent fallback to legacy tables if a core table is empty or missing.
+ * Shared read layer for the normalized academic schema:
+ * terms, core_students, core_people, core_courses, core_class_offerings,
+ * core_class_lecturers, core_transcripts, and std_list.
  */
 import { Student } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -10,7 +10,6 @@ import {
   getTermSortOrder,
   normalizeSeasonName,
 } from '../utils/gcedSurvey/termFormat';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 
 const PAGE_SIZE = 1000;
 
@@ -37,6 +36,8 @@ export interface CoreClassStudent {
   fullName?: string;
   className: string;
   status?: string;
+  studentStatus?: string;
+  classStatus?: string;
 }
 
 export interface CoreOfferingSummaryItem {
@@ -56,7 +57,7 @@ export interface CoreLecturerSuggestion {
   emailSwin: string;
 }
 
-export type CoreDataSource = 'core' | 'legacy';
+export type CoreDataSource = 'core';
 
 async function fetchAllRows<T>(
   buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>
@@ -87,27 +88,13 @@ function normalizeHandleSimple(raw?: string | null): string {
   return clean;
 }
 
-function parseLegacyLecturerTokens(raw?: string | null): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const part of String(raw || '').split(/[,;/|\n]+/)) {
-    const handle = normalizeHandleSimple(part);
-    if (handle && !seen.has(handle)) {
-      seen.add(handle);
-      out.push(handle);
-    }
-  }
-  return out;
-}
-
 export interface LoadCoreTermsOptions {
   onlyWithOfferings?: boolean;
 }
 
 /**
- * Loads academic terms from `public.terms`, falling back to `course_list` if empty/unavailable.
- * When `onlyWithOfferings` is true, filters `public.terms` down to terms that actually have
- * rows in `core_class_offerings` so empty/future seeded terms do not appear in class dropdowns.
+ * Loads academic terms from `public.terms`.
+ * When `onlyWithOfferings` is true, filters to terms that actually have rows in `core_class_offerings`.
  */
 export async function loadCoreTerms(options?: LoadCoreTermsOptions): Promise<{
   terms: CoreTermOption[];
@@ -119,15 +106,12 @@ export async function loadCoreTerms(options?: LoadCoreTermsOptions): Promise<{
 
   const onlyWithOfferings = Boolean(options?.onlyWithOfferings);
 
-  // 1. Prefer normalized `public.terms`
   try {
-    const termsQuery = supabase
-      .from('terms')
-      .select('term_code, semester, year, term_label, sort_order')
-      .order('sort_order', { ascending: false });
-
     const [termsRes, offeringTermCodes] = await Promise.all([
-      termsQuery,
+      supabase
+        .from('terms')
+        .select('term_code, semester, year, term_label, sort_order')
+        .order('sort_order', { ascending: false }),
       onlyWithOfferings
         ? fetchAllRows<{ term_code: string | null }>((from, to) =>
             supabase
@@ -148,7 +132,6 @@ export async function loadCoreTerms(options?: LoadCoreTermsOptions): Promise<{
     ]);
 
     const { data, error } = termsRes;
-
     if (!error && Array.isArray(data) && data.length > 0) {
       const terms: CoreTermOption[] = [];
       for (const row of data) {
@@ -176,50 +159,14 @@ export async function loadCoreTerms(options?: LoadCoreTermsOptions): Promise<{
       }
     }
   } catch {
-    // Fall back transparently to legacy `course_list`
+    // Return empty when unavailable
   }
 
-  // 2. Fallback: distinct (semester, year) from legacy `course_list`
-  if (isLegacyTablesHidden()) {
-    recordBlockedLegacyRead('course_list', 'coreAcademicService.loadCoreTerms');
-    return { terms: [], source: 'core' };
-  }
-  const rows = await fetchAllRows<{ semester: string | null; year: number | null }>((from, to) =>
-    supabase
-      .from('course_list')
-      .select('semester, year')
-      .order('year', { ascending: false })
-      .range(from, to)
-  );
-
-  const map = new Map<string, CoreTermOption>();
-  for (const row of rows) {
-    const sem = normalizeSeasonName(row.semester);
-    const yr = Number(row.year);
-    if (!sem || !Number.isFinite(yr) || yr <= 0) continue;
-    const termCode = formatSemesterYearToMmmYy(sem, yr);
-    if (!termCode) continue;
-    if (!map.has(termCode)) {
-      map.set(termCode, {
-        key: termCode,
-        termCode,
-        semester: sem,
-        year: yr,
-        label: termCode,
-        sortOrder: getTermSortOrder(sem, yr, ''),
-      });
-    }
-  }
-
-  return {
-    terms: Array.from(map.values()).sort((a, b) => b.sortOrder - a.sortOrder),
-    source: 'legacy',
-  };
+  return { terms: [], source: 'core' };
 }
 
 /**
- * Loads classes for a term from `core_class_offerings` joined with `core_courses`,
- * falling back to `course_list` if empty/unavailable.
+ * Loads classes for a term from `core_class_offerings` joined with `core_courses`.
  */
 export async function loadCoreClassesByTerm(term: CoreTermOption): Promise<{
   classes: CoreClassOption[];
@@ -229,7 +176,6 @@ export async function loadCoreClassesByTerm(term: CoreTermOption): Promise<{
     throw new Error('Chưa cấu hình kết nối Supabase.');
   }
 
-  // 1. Prefer normalized `core_class_offerings` + `core_courses`
   try {
     const rows = await fetchAllRows<{
       class_name: string | null;
@@ -248,83 +194,38 @@ export async function loadCoreClassesByTerm(term: CoreTermOption): Promise<{
         .range(from, to)
     );
 
-    if (rows.length > 0) {
-      const map = new Map<string, CoreClassOption>();
-      for (const row of rows) {
-        const className = String(row.class_name || '').trim();
-        if (!className) continue;
-        const key = className.toUpperCase();
-        if (map.has(key)) continue;
-        const courseRel = Array.isArray(row.core_courses)
-          ? row.core_courses[0]
-          : row.core_courses;
-        const countNum = Number(row.number_of_student ?? 0);
-        map.set(key, {
-          className,
-          subjectCode: String(row.subject_code || '').trim(),
-          subjectName: String(courseRel?.subject_name || '').trim(),
-          major: String(courseRel?.major || '').trim(),
-          expectedCount: Number.isFinite(countNum) && countNum > 0 ? countNum : 0,
-        });
-      }
-      if (map.size > 0) {
-        return {
-          classes: Array.from(map.values()).sort((a, b) =>
-            a.className.localeCompare(b.className)
-          ),
-          source: 'core',
-        };
-      }
+    const map = new Map<string, CoreClassOption>();
+    for (const row of rows) {
+      const className = String(row.class_name || '').trim();
+      if (!className) continue;
+      const key = className.toUpperCase();
+      if (map.has(key)) continue;
+      const courseRel = Array.isArray(row.core_courses)
+        ? row.core_courses[0]
+        : row.core_courses;
+      const countNum = Number(row.number_of_student ?? 0);
+      map.set(key, {
+        className,
+        subjectCode: String(row.subject_code || '').trim(),
+        subjectName: String(courseRel?.subject_name || '').trim(),
+        major: String(courseRel?.major || '').trim(),
+        expectedCount: Number.isFinite(countNum) && countNum > 0 ? countNum : 0,
+      });
     }
-  } catch {
-    // Fall back transparently to legacy `course_list`
-  }
 
-  // 2. Fallback: legacy `course_list`
-  if (isLegacyTablesHidden()) {
-    recordBlockedLegacyRead('course_list', 'coreAcademicService.loadCoreClassesByTerm');
+    return {
+      classes: Array.from(map.values()).sort((a, b) =>
+        a.className.localeCompare(b.className)
+      ),
+      source: 'core',
+    };
+  } catch {
     return { classes: [], source: 'core' };
   }
-  const rows = await fetchAllRows<{
-    class_name: string | null;
-    subject_code: string | null;
-    subject_name: string | null;
-    number_of_student: number | string | null;
-  }>((from, to) =>
-    supabase
-      .from('course_list')
-      .select('class_name, subject_code, subject_name, number_of_student')
-      .ilike('semester', term.semester)
-      .eq('year', term.year)
-      .order('class_name', { ascending: true })
-      .range(from, to)
-  );
-
-  const map = new Map<string, CoreClassOption>();
-  for (const row of rows) {
-    const className = String(row.class_name || '').trim();
-    if (!className) continue;
-    const key = className.toUpperCase();
-    if (map.has(key)) continue;
-    const countNum = Number.parseInt(String(row.number_of_student ?? ''), 10);
-    map.set(key, {
-      className,
-      subjectCode: String(row.subject_code || '').trim(),
-      subjectName: String(row.subject_name || '').trim(),
-      major: '',
-      expectedCount: Number.isFinite(countNum) && countNum > 0 ? countNum : 0,
-    });
-  }
-
-  return {
-    classes: Array.from(map.values()).sort((a, b) => a.className.localeCompare(b.className)),
-    source: 'legacy',
-  };
 }
 
 /**
- * Loads enrolled students for a class from `std_list` and enriches names from `core_students`
- * (falling back to the already-loaded `studentLookup` map).
+ * Loads enrolled students for a class from `std_list` and enriches names from `core_students`.
  */
 export async function loadCoreClassStudents(
   term: CoreTermOption,
@@ -353,29 +254,39 @@ export async function loadCoreClassStudents(
       .range(from, to)
   );
 
-  const missingNameCodes = Array.from(
+  const codesNeedingLookup = Array.from(
     new Set(
       rows
-        .filter((r) => !String(r.name || '').trim())
         .map((r) => String(r.std_id_vn || '').trim().toUpperCase())
-        .filter(Boolean)
+        .filter((code) => {
+          if (!code) return false;
+          const local = studentLookup?.get(code);
+          const hasName = Boolean(local?.full_name?.trim());
+          const hasStatus = Boolean(local?.status?.trim());
+          return !hasName || !hasStatus;
+        })
     )
   );
 
-  const coreNameMap = new Map<string, string>();
-  if (missingNameCodes.length > 0) {
+  const coreStudentMeta = new Map<string, { fullName?: string; status?: string }>();
+  if (codesNeedingLookup.length > 0) {
     try {
-      const { data } = await supabase
-        .from('core_students')
-        .select('student_code, full_name')
-        .in('student_code', missingNameCodes);
-      for (const s of data || []) {
-        const code = String(s.student_code || '').trim().toUpperCase();
-        const name = String(s.full_name || '').trim();
-        if (code && name) coreNameMap.set(code, name);
+      for (let i = 0; i < codesNeedingLookup.length; i += 200) {
+        const chunk = codesNeedingLookup.slice(i, i + 200);
+        const { data } = await supabase
+          .from('core_students')
+          .select('student_code, full_name, status')
+          .in('student_code', chunk);
+        for (const s of data || []) {
+          const code = String(s.student_code || '').trim().toUpperCase();
+          if (!code) continue;
+          const name = String(s.full_name || '').trim() || undefined;
+          const status = String(s.status || '').trim() || undefined;
+          coreStudentMeta.set(code, { fullName: name, status });
+        }
       }
     } catch {
-      // Ignore if core_students not available yet
+      // Ignore if lookup unavailable
     }
   }
 
@@ -386,17 +297,23 @@ export async function loadCoreClassStudents(
     if (!studentId) continue;
     if (deduplicate && seen.has(studentId)) continue;
     seen.add(studentId);
+    const localMeta = studentLookup?.get(studentId);
+    const remoteMeta = coreStudentMeta.get(studentId);
     const fullName =
       String(row.name || '').trim() ||
-      coreNameMap.get(studentId) ||
-      studentLookup?.get(studentId)?.full_name ||
+      localMeta?.full_name?.trim() ||
+      remoteMeta?.fullName ||
       undefined;
+    const classStatus = String(row.status || '').trim() || undefined;
+    const studentStatus = localMeta?.status?.trim() || remoteMeta?.status || undefined;
     result.push({
       id: `${studentId}-${row.id}`,
       studentId,
       fullName,
       className: String(row.class || className).trim(),
-      status: String(row.status || '').trim() || undefined,
+      status: studentStatus || classStatus,
+      studentStatus,
+      classStatus,
     });
   }
 
@@ -404,19 +321,71 @@ export async function loadCoreClassStudents(
 }
 
 /**
- * Summarizes offerings by (term_code, subject_code) for Canvas access reconciliation.
- * Prefers `core_class_offerings` + `core_courses` + `core_class_lecturers` (clean relational joins,
- * no string-parsing `: 36` needed), falling back cleanly to `course_list`.
+ * Loads enrolled class names grouped by uppercase `std_id_vn` for a given term from `std_list`.
+ */
+export async function loadCoreTermEnrollmentsByStudent(
+  term: CoreTermOption
+): Promise<Map<string, string[]>> {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Chưa cấu hình kết nối Supabase.');
+  }
+
+  const rows = await fetchAllRows<{
+    std_id_vn: string | null;
+    class: string | null;
+  }>((from, to) =>
+    supabase
+      .from('std_list')
+      .select('std_id_vn, class')
+      .ilike('semester', term.semester)
+      .eq('year', term.year)
+      .order('class', { ascending: true })
+      .range(from, to)
+  );
+
+  const map = new Map<string, string[]>();
+  const seenPerStudent = new Map<string, Set<string>>();
+
+  for (const row of rows) {
+    const studentId = String(row.std_id_vn || '').trim().toUpperCase();
+    const className = String(row.class || '').trim();
+    if (!studentId || !className) continue;
+    const classKey = className.toUpperCase();
+
+    let seen = seenPerStudent.get(studentId);
+    if (!seen) {
+      seen = new Set<string>();
+      seenPerStudent.set(studentId, seen);
+    }
+    if (seen.has(classKey)) continue;
+    seen.add(classKey);
+
+    let list = map.get(studentId);
+    if (!list) {
+      list = [];
+      map.set(studentId, list);
+    }
+    list.push(className);
+  }
+
+  for (const list of map.values()) {
+    list.sort((a, b) => a.localeCompare(b, 'en'));
+  }
+
+  return map;
+}
+
+/**
+ * Summarizes offerings by (term_code, subject_code) from `core_class_offerings` + `core_courses` + `core_class_lecturers`.
  */
 export async function loadCoreOfferingSummaries(): Promise<{
   items: CoreOfferingSummaryItem[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { items: [], source: 'legacy' };
+    return { items: [], source: 'core' };
   }
 
-  // 1. Prefer normalized core tables
   try {
     const [offerings, classLecturers] = await Promise.all([
       fetchAllRows<{
@@ -447,126 +416,74 @@ export async function loadCoreOfferingSummaries(): Promise<{
       ),
     ]);
 
-    if (offerings.length > 0) {
-      const lecByOffering = new Map<string, string[]>();
-      for (const cl of classLecturers) {
-        const handle = normalizeHandleSimple(cl.lecturer_handle);
-        if (!handle || !cl.offering_id) continue;
-        let list = lecByOffering.get(cl.offering_id);
-        if (!list) {
-          list = [];
-          lecByOffering.set(cl.offering_id, list);
-        }
-        if (!list.includes(handle)) list.push(handle);
+    const lecByOffering = new Map<string, string[]>();
+    for (const cl of classLecturers) {
+      const handle = normalizeHandleSimple(cl.lecturer_handle);
+      if (!handle || !cl.offering_id) continue;
+      let list = lecByOffering.get(cl.offering_id);
+      if (!list) {
+        list = [];
+        lecByOffering.set(cl.offering_id, list);
       }
-
-      const summaryMap = new Map<string, CoreOfferingSummaryItem>();
-      for (const row of offerings) {
-        const semester = String(row.term_code || '').trim();
-        const subjCode = String(row.subject_code || '').trim().toUpperCase();
-        if (!semester || !subjCode) continue;
-        const key = `${semester}::${subjCode}`;
-        const courseRel = Array.isArray(row.core_courses)
-          ? row.core_courses[0]
-          : row.core_courses;
-
-        let existing = summaryMap.get(key);
-        if (!existing) {
-          existing = {
-            semester,
-            subj_code: subjCode,
-            subj_name: String(courseRel?.subject_name || '').trim(),
-            major: String(courseRel?.major || '').trim() || undefined,
-            class_names: [],
-            lecturer_handles: [],
-            total_students: 0,
-          };
-          summaryMap.set(key, existing);
-        }
-
-        const cls = String(row.class_name || '').trim();
-        if (cls && !existing.class_names.includes(cls)) existing.class_names.push(cls);
-        if (!existing.subj_name && courseRel?.subject_name) {
-          existing.subj_name = String(courseRel.subject_name).trim();
-        }
-        if (!existing.major && courseRel?.major) {
-          existing.major = String(courseRel.major).trim();
-        }
-        for (const h of lecByOffering.get(row.id) || []) {
-          if (!existing.lecturer_handles.includes(h)) existing.lecturer_handles.push(h);
-        }
-        const nStu = Number(row.number_of_student ?? 0);
-        if (Number.isFinite(nStu) && nStu > 0) existing.total_students += nStu;
-      }
-
-      if (summaryMap.size > 0) {
-        return { items: Array.from(summaryMap.values()), source: 'core' };
-      }
+      if (!list.includes(handle)) list.push(handle);
     }
-  } catch {
-    // Fall back transparently to legacy `course_list`
-  }
 
-  // 2. Fallback: legacy `course_list`
-  if (isLegacyTablesHidden()) {
-    recordBlockedLegacyRead('course_list', 'coreAcademicService.loadCoreOfferingSummaries');
+    const summaryMap = new Map<string, CoreOfferingSummaryItem>();
+    for (const row of offerings) {
+      const semester = String(row.term_code || '').trim();
+      const subjCode = String(row.subject_code || '').trim().toUpperCase();
+      if (!semester || !subjCode) continue;
+      const key = `${semester}::${subjCode}`;
+      const courseRel = Array.isArray(row.core_courses)
+        ? row.core_courses[0]
+        : row.core_courses;
+
+      let existing = summaryMap.get(key);
+      if (!existing) {
+        existing = {
+          semester,
+          subj_code: subjCode,
+          subj_name: String(courseRel?.subject_name || '').trim(),
+          major: String(courseRel?.major || '').trim() || undefined,
+          class_names: [],
+          lecturer_handles: [],
+          total_students: 0,
+        };
+        summaryMap.set(key, existing);
+      }
+
+      const cls = String(row.class_name || '').trim();
+      if (cls && !existing.class_names.includes(cls)) existing.class_names.push(cls);
+      if (!existing.subj_name && courseRel?.subject_name) {
+        existing.subj_name = String(courseRel.subject_name).trim();
+      }
+      if (!existing.major && courseRel?.major) {
+        existing.major = String(courseRel.major).trim();
+      }
+      for (const h of lecByOffering.get(row.id) || []) {
+        if (!existing.lecturer_handles.includes(h)) existing.lecturer_handles.push(h);
+      }
+      const nStu = Number(row.number_of_student ?? 0);
+      if (Number.isFinite(nStu) && nStu > 0) existing.total_students += nStu;
+    }
+
+    return { items: Array.from(summaryMap.values()), source: 'core' };
+  } catch {
     return { items: [], source: 'core' };
   }
-  const rawCourseList = await fetchAllRows<any>((from, to) =>
-    supabase
-      .from('course_list')
-      .select('id, semester, year, class_name, subject_code, subject_name, lecturers, number_of_student')
-      .order('id', { ascending: true })
-      .range(from, to)
-  ).catch(() => []);
-
-  const summaryMap = new Map<string, CoreOfferingSummaryItem>();
-  for (const row of rawCourseList) {
-    const semRaw = normalizeSeasonName(row.semester);
-    const yr = Number(row.year);
-    const subjCode = String(row.subject_code || '').trim().toUpperCase();
-    if (!semRaw || !Number.isFinite(yr) || !subjCode) continue;
-    const semester = formatSemesterYearToMmmYy(semRaw, yr);
-    const key = `${semester}::${subjCode}`;
-    let existing = summaryMap.get(key);
-    if (!existing) {
-      existing = {
-        semester,
-        subj_code: subjCode,
-        subj_name: String(row.subject_name || '').trim(),
-        class_names: [],
-        lecturer_handles: [],
-        total_students: 0,
-      };
-      summaryMap.set(key, existing);
-    }
-    const cls = String(row.class_name || '').trim();
-    if (cls && !existing.class_names.includes(cls)) existing.class_names.push(cls);
-    if (!existing.subj_name && row.subject_name) {
-      existing.subj_name = String(row.subject_name).trim();
-    }
-    for (const h of parseLegacyLecturerTokens(row.lecturers)) {
-      if (!existing.lecturer_handles.includes(h)) existing.lecturer_handles.push(h);
-    }
-    const nStu = Number(row.number_of_student);
-    if (Number.isFinite(nStu) && nStu > 0) existing.total_students += nStu;
-  }
-
-  return { items: Array.from(summaryMap.values()), source: 'legacy' };
 }
 
 /**
- * Loads lecturer/staff suggestions from `core_people`, falling back to `lecturer`.
+ * Loads lecturer/staff suggestions from `core_people`.
  */
 export async function loadCoreLecturerSuggestions(): Promise<{
   lecturers: CoreLecturerSuggestion[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { lecturers: [], source: 'legacy' };
+    return { lecturers: [], source: 'core' };
   }
 
-  // 1. Prefer normalized `core_people`
   try {
     const rows = await fetchAllRows<{
       handle: string | null;
@@ -583,76 +500,40 @@ export async function loadCoreLecturerSuggestions(): Promise<{
         .range(from, to)
     );
 
-    if (rows.length > 0) {
-      const seen = new Set<string>();
-      const list: CoreLecturerSuggestion[] = [];
-      for (const p of rows) {
-        if (p.is_active === false) continue;
-        const handle = normalizeHandleSimple(p.handle);
-        if (!handle || seen.has(handle)) continue;
-        seen.add(handle);
-        list.push({
-          handle,
-          fullName: String(p.full_name || handle).trim(),
-          emailFe: String(p.email_fpt || p.email_primary || `${handle}@fe.edu.vn`).trim(),
-          emailSwin: String(p.email_swin || '').trim(),
-        });
-      }
-      if (list.length > 0) {
-        return {
-          lecturers: list.sort((a, b) => a.handle.localeCompare(b.handle)),
-          source: 'core',
-        };
-      }
+    const seen = new Set<string>();
+    const list: CoreLecturerSuggestion[] = [];
+    for (const p of rows) {
+      if (p.is_active === false) continue;
+      const handle = normalizeHandleSimple(p.handle);
+      if (!handle || seen.has(handle)) continue;
+      seen.add(handle);
+      list.push({
+        handle,
+        fullName: String(p.full_name || handle).trim(),
+        emailFe: String(p.email_fpt || p.email_primary || `${handle}@fe.edu.vn`).trim(),
+        emailSwin: String(p.email_swin || '').trim(),
+      });
     }
-  } catch {
-    // Fall back transparently to legacy `lecturer`
-  }
 
-  // 2. Fallback: legacy `lecturer`
-  if (isLegacyTablesHidden()) {
-    recordBlockedLegacyRead('lecturer', 'coreAcademicService.loadCoreLecturerSuggestions');
+    return {
+      lecturers: list.sort((a, b) => a.handle.localeCompare(b.handle)),
+      source: 'core',
+    };
+  } catch {
     return { lecturers: [], source: 'core' };
   }
-  const rawLecturers = await fetchAllRows<any>((from, to) =>
-    supabase
-      .from('lecturer')
-      .select('id, full_name, local_user, email, email_au, email_fpt')
-      .order('id', { ascending: true })
-      .range(from, to)
-  ).catch(() => []);
-
-  const seenLec = new Set<string>();
-  const lecturers: CoreLecturerSuggestion[] = [];
-  for (const l of rawLecturers) {
-    const handle = normalizeHandleSimple(l.local_user || l.email_fpt || l.email);
-    if (!handle || seenLec.has(handle)) continue;
-    seenLec.add(handle);
-    lecturers.push({
-      handle,
-      fullName: String(l.full_name || handle).trim(),
-      emailFe: String(l.email_fpt || l.email || `${handle}@fe.edu.vn`).trim(),
-      emailSwin: String(l.email_au || '').trim(),
-    });
-  }
-
-  return {
-    lecturers: lecturers.sort((a, b) => a.handle.localeCompare(b.handle)),
-    source: 'legacy',
-  };
 }
 
 /**
- * Loads normalized student profiles from `core_students` (merges legacy `std_stt` + `std_inf`).
+ * Loads normalized student profiles from `core_students`.
  * SECURITY: Never selects `cccd`, `phone_parent`, or `parent_email`.
- * Returns `{ students: [], source: 'legacy' }` if empty or unavailable so callers fall back cleanly.
  */
 export async function loadCoreStudents(): Promise<{
   students: Student[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { students: [], source: 'legacy' };
+    return { students: [], source: 'core' };
   }
 
   try {
@@ -697,26 +578,21 @@ export async function loadCoreStudents(): Promise<{
         phone_student: r.phone_student ? String(r.phone_student).trim() : undefined,
       }));
 
-    if (students.length > 0) {
-      return { students, source: 'core' };
-    }
+    return { students, source: 'core' };
   } catch {
-    // Fall back transparently to legacy `std_stt` + `std_inf`
+    return { students: [], source: 'core' };
   }
-
-  return { students: [], source: 'legacy' };
 }
 
 /**
  * Loads distinct uppercase subject codes currently present in `core_class_offerings`.
- * Returns `{ codes: [], source: 'legacy' }` if empty or unavailable.
  */
 export async function loadCoreOpenCourseCodes(): Promise<{
   codes: string[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { codes: [], source: 'legacy' };
+    return { codes: [], source: 'core' };
   }
 
   try {
@@ -733,14 +609,10 @@ export async function loadCoreOpenCourseCodes(): Promise<{
       if (code && code !== 'SUBJECT_CODE') set.add(code);
     }
 
-    if (set.size > 0) {
-      return { codes: Array.from(set), source: 'core' };
-    }
+    return { codes: Array.from(set), source: 'core' };
   } catch {
-    // Fall back transparently to legacy `course_list`
+    return { codes: [], source: 'core' };
   }
-
-  return { codes: [], source: 'legacy' };
 }
 
 export interface CoreLecturerLookupRow {
@@ -755,15 +627,14 @@ export interface CoreLecturerLookupRow {
 }
 
 /**
- * Loads `core_people` mapped to the legacy `DbLecturerRow` shape for lookup compatibility
- * (used by Exam Schedule and similar modules without creating circular imports).
+ * Loads `core_people` mapped for lecturer lookup helpers across modules.
  */
 export async function loadCorePeopleAsLecturerRows(): Promise<{
   rows: CoreLecturerLookupRow[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { rows: [], source: 'legacy' };
+    return { rows: [], source: 'core' };
   }
 
   try {
@@ -797,14 +668,10 @@ export async function loadCorePeopleAsLecturerRows(): Promise<{
         title: p.title || null,
       }));
 
-    if (rows.length > 0) {
-      return { rows, source: 'core' };
-    }
+    return { rows, source: 'core' };
   } catch {
-    // Fall back transparently to legacy `lecturer`
+    return { rows: [], source: 'core' };
   }
-
-  return { rows: [], source: 'legacy' };
 }
 
 export interface CoreTermOfferingItem {
@@ -814,15 +681,18 @@ export interface CoreTermOfferingItem {
   subjectCode: string;
   subjectName: string;
   half: string;
+  blended?: string;
+  slot?: string;
   lecturerHandles: string[];
   numberOfStudent?: number;
+  failCount?: number;
   startDay?: string;
   endDay?: string;
 }
 
 /**
  * Loads normalized class offerings for a term from `core_class_offerings` joined with
- * `core_courses` and `core_class_lecturers` (eliminating raw string splitting of `lecturers`).
+ * `core_courses` and `core_class_lecturers`.
  */
 export async function loadCoreOfferingsForTerm(term: {
   semester: string;
@@ -833,13 +703,13 @@ export async function loadCoreOfferingsForTerm(term: {
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { offerings: [], source: 'legacy' };
+    return { offerings: [], source: 'core' };
   }
 
   const normSem = normalizeSeasonName(term.semester);
   const termCode = term.termCode?.trim() || formatSemesterYearToMmmYy(normSem, term.year);
   if (!termCode) {
-    return { offerings: [], source: 'legacy' };
+    return { offerings: [], source: 'core' };
   }
 
   try {
@@ -849,7 +719,10 @@ export async function loadCoreOfferingsForTerm(term: {
       class_name: string | null;
       subject_code: string | null;
       block: string | null;
+      blended: string | null;
+      slot: string | null;
       number_of_student: number | null;
+      fail_count: number | null;
       start_day: string | null;
       end_day: string | null;
       core_courses:
@@ -860,7 +733,7 @@ export async function loadCoreOfferingsForTerm(term: {
       supabase
         .from('core_class_offerings')
         .select(
-          'id, term_code, class_name, subject_code, block, number_of_student, start_day, end_day, core_courses(subject_name, major)'
+          'id, term_code, class_name, subject_code, block, blended, slot, number_of_student, fail_count, start_day, end_day, core_courses(subject_name, major)'
         )
         .eq('term_code', termCode)
         .order('class_name', { ascending: true })
@@ -868,13 +741,12 @@ export async function loadCoreOfferingsForTerm(term: {
     );
 
     if (rawOfferings.length === 0) {
-      return { offerings: [], source: 'legacy' };
+      return { offerings: [], source: 'core' };
     }
 
     const offeringIds = rawOfferings.map((o) => o.id).filter(Boolean);
     const lecByOffering = new Map<string, string[]>();
 
-    // Fetch joined lecturers in safe chunks so PostgREST URL length never overflows
     const CHUNK = 150;
     for (let i = 0; i < offeringIds.length; i += CHUNK) {
       const slice = offeringIds.slice(i, i + CHUNK);
@@ -901,6 +773,7 @@ export async function loadCoreOfferingsForTerm(term: {
       .map((r) => {
         const courseRel = Array.isArray(r.core_courses) ? r.core_courses[0] : r.core_courses;
         const countNum = Number(r.number_of_student ?? 0);
+        const failNum = Number(r.fail_count ?? 0);
         return {
           id: String(r.id),
           termCode: String(r.term_code || termCode),
@@ -908,21 +781,20 @@ export async function loadCoreOfferingsForTerm(term: {
           subjectCode: String(r.subject_code || '').trim().toUpperCase(),
           subjectName: String(courseRel?.subject_name || '').trim(),
           half: String(r.block || '').trim(),
+          blended: r.blended ? String(r.blended).trim() : undefined,
+          slot: r.slot ? String(r.slot).trim() : undefined,
           lecturerHandles: lecByOffering.get(r.id) || [],
           numberOfStudent: Number.isFinite(countNum) && countNum > 0 ? countNum : undefined,
+          failCount: Number.isFinite(failNum) ? failNum : undefined,
           startDay: r.start_day ? String(r.start_day).trim() : undefined,
           endDay: r.end_day ? String(r.end_day).trim() : undefined,
         };
       });
 
-    if (offerings.length > 0) {
-      return { offerings, source: 'core' };
-    }
+    return { offerings, source: 'core' };
   } catch {
-    // Fall back transparently to legacy `course_list`
+    return { offerings: [], source: 'core' };
   }
-
-  return { offerings: [], source: 'legacy' };
 }
 
 export interface CoreTranscriptRow {
@@ -942,22 +814,20 @@ export interface CoreTranscriptRow {
 }
 
 /**
- * Loads normalized academic transcripts from `public.v_transcripts`.
- * Returns `{ rows: [], source: 'legacy' }` if the view is missing/empty/errors
- * so callers transparently fall back to legacy `aca_trans`.
+ * Loads normalized academic transcripts from `public.core_transcripts`.
  */
 export async function loadCoreTranscripts(): Promise<{
   rows: CoreTranscriptRow[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { rows: [], source: 'legacy' };
+    return { rows: [], source: 'core' };
   }
 
   try {
     const raw = await fetchAllRows<any>((from, to) =>
       supabase
-        .from('v_transcripts')
+        .from('core_transcripts')
         .select(
           'id, student_login, student_code, full_name, category, subject_code, subject_name, credit_points, mark_numeric, mark_raw, status, subject_semester, enrollment_attempt'
         )
@@ -965,44 +835,41 @@ export async function loadCoreTranscripts(): Promise<{
         .range(from, to)
     );
 
-    if (raw.length > 0) {
-      const rows: CoreTranscriptRow[] = raw.map((r) => ({
-        id: r.id,
-        student_login: String(r.student_login || '').trim().toLowerCase(),
-        student_code: String(r.student_code || '').trim().toUpperCase(),
-        full_name: String(r.full_name || '').trim(),
-        category: String(r.category || 'CORE').trim().toUpperCase(),
-        subject_code: String(r.subject_code || '').trim().toUpperCase(),
-        subject_name: String(r.subject_name || '').trim(),
-        credit_points:
-          typeof r.credit_points === 'number'
-            ? r.credit_points
-            : r.credit_points !== null && r.credit_points !== undefined && String(r.credit_points).trim() !== ''
-            ? Number(r.credit_points)
-            : null,
-        mark_numeric:
-          typeof r.mark_numeric === 'number'
-            ? r.mark_numeric
-            : r.mark_numeric !== null && r.mark_numeric !== undefined && String(r.mark_numeric).trim() !== ''
-            ? Number(r.mark_numeric)
-            : null,
-        mark_raw: r.mark_raw !== null && r.mark_raw !== undefined ? String(r.mark_raw).trim() : '',
-        status: String(r.status || '--').trim(),
-        subject_semester: String(r.subject_semester || '').trim(),
-        enrollment_attempt:
-          typeof r.enrollment_attempt === 'number'
-            ? r.enrollment_attempt
-            : r.enrollment_attempt !== null && r.enrollment_attempt !== undefined
-            ? Number(r.enrollment_attempt)
-            : null,
-      }));
-      return { rows, source: 'core' };
-    }
-  } catch {
-    // Fall back transparently to legacy `aca_trans`
-  }
+    const rows: CoreTranscriptRow[] = raw.map((r) => ({
+      id: r.id,
+      student_login: String(r.student_login || '').trim().toLowerCase(),
+      student_code: String(r.student_code || '').trim().toUpperCase(),
+      full_name: String(r.full_name || '').trim(),
+      category: String(r.category || 'CORE').trim().toUpperCase(),
+      subject_code: String(r.subject_code || '').trim().toUpperCase(),
+      subject_name: String(r.subject_name || '').trim(),
+      credit_points:
+        typeof r.credit_points === 'number'
+          ? r.credit_points
+          : r.credit_points !== null && r.credit_points !== undefined && String(r.credit_points).trim() !== ''
+          ? Number(r.credit_points)
+          : null,
+      mark_numeric:
+        typeof r.mark_numeric === 'number'
+          ? r.mark_numeric
+          : r.mark_numeric !== null && r.mark_numeric !== undefined && String(r.mark_numeric).trim() !== ''
+          ? Number(r.mark_numeric)
+          : null,
+      mark_raw: r.mark_raw !== null && r.mark_raw !== undefined ? String(r.mark_raw).trim() : '',
+      status: String(r.status || '--').trim(),
+      subject_semester: String(r.subject_semester || '').trim(),
+      enrollment_attempt:
+        typeof r.enrollment_attempt === 'number'
+          ? r.enrollment_attempt
+          : r.enrollment_attempt !== null && r.enrollment_attempt !== undefined
+          ? Number(r.enrollment_attempt)
+          : null,
+    }));
 
-  return { rows: [], source: 'legacy' };
+    return { rows, source: 'core' };
+  } catch {
+    return { rows: [], source: 'core' };
+  }
 }
 
 export interface CorePersonFullRow {
@@ -1024,15 +891,14 @@ export interface CorePersonFullRow {
 }
 
 /**
- * Loads full normalized people/lecturer records from `core_people` mapped cleanly
- * to the field shape expected by Lecturer Report, Class Arrangement, and GCED Admin.
+ * Loads full normalized people/lecturer records from `core_people`.
  */
 export async function loadCorePeopleFull(): Promise<{
   rows: CorePersonFullRow[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { rows: [], source: 'legacy' };
+    return { rows: [], source: 'core' };
   }
 
   try {
@@ -1086,14 +952,10 @@ export async function loadCorePeopleFull(): Promise<{
       });
     }
 
-    if (rows.length > 0) {
-      return { rows, source: 'core' };
-    }
+    return { rows, source: 'core' };
   } catch {
-    // Fall back transparently to legacy `lecturer`
+    return { rows: [], source: 'core' };
   }
-
-  return { rows: [], source: 'legacy' };
 }
 
 export interface CoreSimpleOfferingRow {
@@ -1109,14 +971,13 @@ export interface CoreSimpleOfferingRow {
 
 /**
  * Loads all offerings across terms from `core_class_offerings` joined with `terms` and `core_courses`.
- * Used by Class Arrangement mismatch checks and GCED Admin term counts.
  */
 export async function loadCoreAllOfferings(): Promise<{
   rows: CoreSimpleOfferingRow[];
   source: CoreDataSource;
 }> {
   if (!isSupabaseConfigured()) {
-    return { rows: [], source: 'legacy' };
+    return { rows: [], source: 'core' };
   }
 
   try {
@@ -1143,10 +1004,6 @@ export async function loadCoreAllOfferings(): Promise<{
           .range(from, to)
       ),
     ]);
-
-    if (offerings.length === 0) {
-      return { rows: [], source: 'legacy' };
-    }
 
     const termLookup = new Map<string, { semester: string; year: number }>();
     for (const t of termRows) {
@@ -1176,12 +1033,8 @@ export async function loadCoreAllOfferings(): Promise<{
       });
     }
 
-    if (rows.length > 0) {
-      return { rows, source: 'core' };
-    }
+    return { rows, source: 'core' };
   } catch {
-    // Fall back transparently to legacy `course_list`
+    return { rows: [], source: 'core' };
   }
-
-  return { rows: [], source: 'legacy' };
 }

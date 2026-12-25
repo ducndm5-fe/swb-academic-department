@@ -15,7 +15,7 @@ const SEASON_TO_MONTH: Record<SeasonName, number> = {
   Summer: 5,
   Fall: 9,
 };
-const LEGACY_HALF = 'Không chia Half';
+const DEFAULT_HALF = 'Không chia Half';
 const PLACEHOLDER_DATES = new Set(['', '00/00/0000', '0000-00-00', '-', '--', 'none', 'nat', 'nan']);
 const TARGET_STUDENT_STATUSES = [
   'SUT Completed and Waiting for graduation',
@@ -46,8 +46,6 @@ export interface SyncRunOptions {
   toSeason: SeasonName;
   toYear: number;
   modules: SyncModules;
-  syncLegacy: boolean;
-  syncCore: boolean;
   dryRun: boolean;
   supabaseUrl: string;
   supabaseKey: string;
@@ -61,8 +59,6 @@ export type SyncStreamEvent =
       type: 'init';
       terms: string[];
       dryRun: boolean;
-      syncLegacy: boolean;
-      syncCore: boolean;
       usingServiceRole: boolean;
     }
   | {
@@ -86,7 +82,7 @@ export type SyncStreamEvent =
   | {
       type: 'table';
       table: string;
-      layer: 'legacy' | 'core';
+      layer: 'ops' | 'core';
       term?: string;
       scraped: number;
       written: number;
@@ -205,6 +201,29 @@ function makeTermCode(season: SeasonName, year: number): string {
 
 function makeSortOrder(season: SeasonName, year: number): number {
   return year * 100 + SEASON_TO_MONTH[season];
+}
+
+function parseTranscriptTermCode(raw: unknown): string | null {
+  const s = cleanText(raw).toLowerCase();
+  if (!s) return null;
+
+  const m1 = s.match(/^(jan|feb|may|sep|oct|spring|summer|fall|autumn)[\s\-_]*(\d{2}|\d{4})$/);
+  if (m1) {
+    const yy = m1[2].slice(-2);
+    if (['jan', 'feb', 'spring'].includes(m1[1])) return `Jan-${yy}`;
+    if (['may', 'summer'].includes(m1[1])) return `May-${yy}`;
+    if (['sep', 'oct', 'fall', 'autumn'].includes(m1[1])) return `Sep-${yy}`;
+  }
+
+  const m2 = s.match(/^(\d{4})[\s\-_]*(spring|summer|fall|autumn|jan|may|sep)$/);
+  if (m2) {
+    const yy = m2[1].slice(-2);
+    if (['jan', 'spring'].includes(m2[2])) return `Jan-${yy}`;
+    if (['may', 'summer'].includes(m2[2])) return `May-${yy}`;
+    if (['sep', 'fall', 'autumn'].includes(m2[2])) return `Sep-${yy}`;
+  }
+
+  return null;
 }
 
 function normalizeHandle(raw: unknown): string | null {
@@ -632,7 +651,7 @@ function parseAttendanceTable(
     const base = {
       semester: season,
       year,
-      half: LEGACY_HALF,
+      half: DEFAULT_HALF,
       class: groupName,
       user: uVal.toLowerCase(),
       std_id_vn: codeIdx >= 0 && codeIdx < tds.length ? nullIfEmpty(cleanText($(tds[codeIdx]).text()).toUpperCase()) : null,
@@ -685,7 +704,7 @@ async function writeSyncLog(
     await supabase.from('sync_log').insert({
       semester: season ?? null,
       year: year ?? null,
-      half: season ? LEGACY_HALF : null,
+      half: season ? DEFAULT_HALF : null,
       table_name: tableName,
       rows_affected: rowsAffected,
       status,
@@ -805,8 +824,6 @@ export async function runSwin360Sync(
     type: 'init',
     terms: terms.map((t) => t.label),
     dryRun: options.dryRun,
-    syncLegacy: options.syncLegacy,
-    syncCore: options.syncCore,
     usingServiceRole: options.usingServiceRole,
   });
 
@@ -815,7 +832,7 @@ export async function runSwin360Sync(
       type: 'log',
       level: 'warn',
       message:
-        'Server chưa có SUPABASE_SERVICE_ROLE_KEY — đang dùng phiên đăng nhập hiện tại (RLS có thể chặn ghi các bảng legacy read-only). Nên bật Dry-run hoặc chỉ ghi core_* / cấu hình key phía server.',
+        'Server chưa có SUPABASE_SERVICE_ROLE_KEY — đang dùng phiên đăng nhập hiện tại (RLS có thể chặn ghi). Nên bật Dry-run hoặc cấu hình key phía server.',
     });
   }
 
@@ -832,12 +849,12 @@ export async function runSwin360Sync(
       emit({
         type: 'table',
         table,
-        layer: 'legacy',
+        layer: 'ops',
         term: termLabel,
         scraped: 0,
         written: 0,
         status: 'skipped',
-        message: '0 dòng cào được → giữ nguyên dữ liệu cũ',
+        message: '0 dòng cào được → giữ nguyên dữ liệu hiện có',
       });
       if (!options.dryRun) {
         await writeSyncLog(supabase, table, 0, 'skipped', '0 rows scraped', season, year);
@@ -845,17 +862,17 @@ export async function runSwin360Sync(
       return;
     }
 
-    if (options.dryRun || !options.syncLegacy) {
+    if (options.dryRun) {
       tablesOk += 1;
       emit({
         type: 'table',
         table,
-        layer: 'legacy',
+        layer: 'ops',
         term: termLabel,
         scraped: records.length,
         written: 0,
-        status: options.dryRun ? 'dry_run' : 'skipped',
-        message: options.dryRun ? 'Chạy thử (chưa ghi DB)' : 'Bỏ qua ghi bảng cũ',
+        status: 'dry_run',
+        message: 'Chạy thử (chưa ghi DB)',
       });
       return;
     }
@@ -874,7 +891,7 @@ export async function runSwin360Sync(
       emit({
         type: 'table',
         table,
-        layer: 'legacy',
+        layer: 'ops',
         term: termLabel,
         scraped: records.length,
         written: count,
@@ -889,7 +906,7 @@ export async function runSwin360Sync(
       emit({
         type: 'table',
         table,
-        layer: 'legacy',
+        layer: 'ops',
         term: termLabel,
         scraped: records.length,
         written: 0,
@@ -902,19 +919,21 @@ export async function runSwin360Sync(
 
   const safeFullReplace = async (
     table: string,
-    records: Array<Record<string, unknown>>
+    records: Array<Record<string, unknown>>,
+    displayTable?: string
   ) => {
+    const shown = displayTable || table;
     totalScraped += records.length;
     if (records.length === 0) {
       tablesSkipped += 1;
       emit({
         type: 'table',
-        table,
-        layer: 'legacy',
+        table: shown,
+        layer: 'ops',
         scraped: 0,
         written: 0,
         status: 'skipped',
-        message: '0 dòng cào được → giữ nguyên dữ liệu cũ',
+        message: '0 dòng cào được → giữ nguyên dữ liệu hiện có',
       });
       if (!options.dryRun) {
         await writeSyncLog(supabase, table, 0, 'skipped', '0 rows scraped');
@@ -922,16 +941,16 @@ export async function runSwin360Sync(
       return;
     }
 
-    if (options.dryRun || !options.syncLegacy) {
+    if (options.dryRun) {
       tablesOk += 1;
       emit({
         type: 'table',
-        table,
-        layer: 'legacy',
+        table: shown,
+        layer: 'ops',
         scraped: records.length,
         written: 0,
-        status: options.dryRun ? 'dry_run' : 'skipped',
-        message: options.dryRun ? 'Chạy thử (chưa ghi DB)' : 'Bỏ qua ghi bảng cũ',
+        status: 'dry_run',
+        message: 'Chạy thử (chưa ghi DB)',
       });
       return;
     }
@@ -945,8 +964,8 @@ export async function runSwin360Sync(
       tablesOk += 1;
       emit({
         type: 'table',
-        table,
-        layer: 'legacy',
+        table: shown,
+        layer: 'ops',
         scraped: records.length,
         written: count,
         status: 'ok',
@@ -959,8 +978,8 @@ export async function runSwin360Sync(
       tablesError += 1;
       emit({
         type: 'table',
-        table,
-        layer: 'legacy',
+        table: shown,
+        layer: 'ops',
         scraped: records.length,
         written: 0,
         status: 'error',
@@ -1164,7 +1183,7 @@ export async function runSwin360Sync(
             out.course.push({
               semester: t.season,
               year: t.year,
-              half: LEGACY_HALF,
+              half: DEFAULT_HALF,
               stt: parseIntVal($list(tds[0]).text()),
               class_name: className,
               subject_code: nullIfEmpty($list(tds[2]).text().toUpperCase()),
@@ -1234,7 +1253,7 @@ export async function runSwin360Sync(
                   out.preterm.push({
                     semester: t.season,
                     year: t.year,
-                    half: LEGACY_HALF,
+                    half: DEFAULT_HALF,
                     preterm: prevName,
                     stt: parseIntVal($f(tds[0]).text()),
                     student_name: nullIfEmpty($f(tds[1]).text()),
@@ -1317,7 +1336,7 @@ export async function runSwin360Sync(
                     out.students.push({
                       semester: t.season,
                       year: t.year,
-                      half: LEGACY_HALF,
+                      half: DEFAULT_HALF,
                       class: groupName,
                       user: cols[1].toLowerCase(),
                       std_id_vn: nullIfEmpty(cols[2].toUpperCase()),
@@ -1345,7 +1364,7 @@ export async function runSwin360Sync(
                   out.schedule.push({
                     semester: t.season,
                     year: t.year,
-                    half: LEGACY_HALF,
+                    half: DEFAULT_HALF,
                     class: groupName,
                     lec_sequence: item.no,
                     desc: item.desc,
@@ -1403,7 +1422,7 @@ export async function runSwin360Sync(
 
         scrapedTerms.set(t.label, out);
 
-        // Push ONLY still-inherited operational tables (replaced `course_list` is ignored!)
+        // Push active operational tables
         if (options.modules.roster) {
           await safeTermReplace(t.season, t.year, t.label, 'std_list', out.students);
         }
@@ -1473,7 +1492,7 @@ export async function runSwin360Sync(
           action: tds.length > 14 ? nullIfEmpty($(tds[14]).text()) : null,
         });
       });
-      // Replaced `lecturer` table is ignored — rows feed directly into `core_people`
+      // Lecturers feed directly into `core_people`
       emit({
         type: 'phase',
         phaseId: 'lecturers',
@@ -1485,14 +1504,14 @@ export async function runSwin360Sync(
       emit({ type: 'phase', phaseId: 'lecturers', label: 'Cào danh sách giảng viên', status: 'skipped' });
     }
 
-    // PHASE 3: Students master (std_inf + std_stt)
+    // PHASE 3: Students master -> core_students
     const stdInfRows: Array<Record<string, unknown>> = [];
     const stdSttRows: Array<Record<string, unknown>> = [];
     if (options.modules.students) {
       if (options.signal.aborted) throw new Error('ABORTED');
       emit({ type: 'phase', phaseId: 'students', label: 'Cào hồ sơ & trạng thái sinh viên', status: 'running' });
 
-      // std_inf
+      // Student profile details
       const infHtml = await fetchHtml('/curriculum/student_list.php', options.cookieHeader, undefined, options.signal, 25000);
       const $inf = cheerio.load(infHtml);
       const seenInf = new Set<string>();
@@ -1526,7 +1545,7 @@ export async function runSwin360Sync(
         });
       });
 
-      // std_stt
+      // Student status report
       const sttHtml = await fetchHtml('/dropout/report_full_student.php', options.cookieHeader, undefined, options.signal, 25000);
       const $stt = cheerio.load(sttHtml);
       const seenStt = new Set<string>();
@@ -1571,7 +1590,7 @@ export async function runSwin360Sync(
         });
       });
 
-      // Replaced `std_inf` & `std_stt` tables are ignored — merged directly into `core_students`
+      // Student records merge directly into `core_students`
       emit({
         type: 'phase',
         phaseId: 'students',
@@ -1584,6 +1603,8 @@ export async function runSwin360Sync(
     }
 
     // PHASE 4: Transcripts & Exemptions
+    const coreTranscriptRows: Array<Record<string, unknown>> = [];
+    const scrapedTranscriptStudentCodes = new Set<string>();
     if (options.modules.transcripts) {
       if (options.signal.aborted) throw new Error('ABORTED');
       emit({
@@ -1593,19 +1614,20 @@ export async function runSwin360Sync(
         status: 'running',
       });
 
-      // Use newly scraped std_stt if available; otherwise pull target students from Supabase
+      // Use newly scraped student statuses if available; otherwise pull target students from core_students
       let targets: Array<{ student_login: string; student_code: string; full_name: string }> = [];
       if (stdSttRows.length > 0) {
         targets = stdSttRows
           .filter(
             (s) =>
               Boolean(s.student_login) &&
+              Boolean(s.student_code) &&
               TARGET_STUDENT_STATUSES.some((st) => String(s.status || '').includes(st))
           )
           .map((s) => ({
-            student_login: String(s.student_login),
-            student_code: String(s.student_code || ''),
-            full_name: String(s.full_name || ''),
+            student_login: String(s.student_login).trim().toLowerCase(),
+            student_code: String(s.student_code).trim().toUpperCase(),
+            full_name: String(s.full_name || '').trim(),
           }));
       } else {
         const { data: coreSt } = await supabase
@@ -1617,12 +1639,13 @@ export async function runSwin360Sync(
           .filter(
             (s: any) =>
               Boolean(s.student_login) &&
+              Boolean(s.student_code) &&
               TARGET_STUDENT_STATUSES.some((st) => String(s.status || '').includes(st))
           )
           .map((s: any) => ({
-            student_login: String(s.student_login),
-            student_code: String(s.student_code || ''),
-            full_name: String(s.full_name || ''),
+            student_login: String(s.student_login).trim().toLowerCase(),
+            student_code: String(s.student_code).trim().toUpperCase(),
+            full_name: String(s.full_name || '').trim(),
           }));
       }
 
@@ -1632,7 +1655,6 @@ export async function runSwin360Sync(
         message: `Đang cào bảng điểm & miễn môn cho ${targets.length} sinh viên target...`,
       });
 
-      const acaRows: Array<Record<string, unknown>> = [];
       const exmRows: Array<Record<string, unknown>> = [];
 
       for (let i = 0; i < targets.length; i++) {
@@ -1681,29 +1703,35 @@ export async function runSwin360Sync(
                 if (texts.length < 5) return;
                 const unitCode = texts[1].toUpperCase();
                 const unitName = texts[2];
-                if (!unitCode || ['UNIT CODE', 'NAN', '--'].includes(unitCode)) {
-                  if (!unitName) return;
+                if (!unitCode || ['NO.', 'UNIT CODE', 'NAN', '--'].includes(unitCode)) {
+                  return;
                 }
-                acaRows.push({
-                  semester: latestTerm.season,
-                  year: latestTerm.year,
-                  half: LEGACY_HALF,
-                  user: st.student_login,
-                  std_id_vn: nullIfEmpty(st.student_code),
-                  name: nullIfEmpty(st.full_name),
-                  category: currentCat,
-                  no: nullIfEmpty(texts[0]),
-                  unit_code: nullIfEmpty(unitCode),
-                  unit_name: nullIfEmpty(unitName),
-                  credit_points: nullIfEmpty(texts[3]),
-                  mark: nullIfEmpty(texts[4]),
-                  status: texts.length > 5 ? nullIfEmpty(texts[5]) : null,
-                  subject_semester: texts.length > 6 ? nullIfEmpty(texts[6]) : null,
-                  no_of_enrollment: texts.length > 7 ? nullIfEmpty(texts[7]) : null,
+                const subjectSem = texts.length > 6 ? nullIfEmpty(texts[6]) : null;
+                const markRaw = nullIfEmpty(texts[4]);
+                coreTranscriptRows.push({
+                  student_code: st.student_code,
+                  student_login: nullIfEmpty(st.student_login),
+                  full_name: nullIfEmpty(st.full_name),
+                  term_code: parseTranscriptTermCode(subjectSem),
+                  category: currentCat || 'UNKNOWN',
+                  row_no: parseIntVal(texts[0]),
+                  subject_code: unitCode,
+                  subject_name: unitName || '',
+                  credit_points: parseFloatVal(texts[3]),
+                  mark_numeric: parseFloatVal(markRaw),
+                  mark_raw: markRaw,
+                  status: (texts.length > 5 ? nullIfEmpty(texts[5]) : null) || '--',
+                  subject_semester: subjectSem,
+                  enrollment_attempt: texts.length > 7 ? parseIntVal(texts[7]) : null,
+                  updated_at: new Date().toISOString(),
                 });
                 nAca += 1;
               });
           });
+
+          if (nAca > 0) {
+            scrapedTranscriptStudentCodes.add(st.student_code);
+          }
 
           const exHtml = await fetchHtml(
             '/grade_view/mien_giam.php',
@@ -1759,7 +1787,7 @@ export async function runSwin360Sync(
               exmRows.push({
                 semester: latestTerm.season,
                 year: latestTerm.year,
-                half: LEGACY_HALF,
+                half: DEFAULT_HALF,
                 no: parseIntVal(g(iStt), nEx + 1),
                 user: st.student_login,
                 user_code: nullIfEmpty(st.student_code),
@@ -1799,26 +1827,26 @@ export async function runSwin360Sync(
         }
       }
 
-      await safeFullReplace('aca_trans', acaRows);
+      // Exemption is independent of core_students FK; core_transcripts writes in Phase 5 right after core_students upsert
       await safeFullReplace('exemption', exmRows);
       emit({
         type: 'phase',
         phaseId: 'transcripts',
         label: 'Cào bảng điểm & miễn giảm',
         status: 'done',
-        detail: `${acaRows.length} aca_trans · ${exmRows.length} exemption`,
+        detail: `${coreTranscriptRows.length} core_transcripts · ${exmRows.length} exemption`,
       });
     } else {
       emit({ type: 'phase', phaseId: 'transcripts', label: 'Cào bảng điểm & miễn giảm', status: 'skipped' });
     }
 
     // PHASE 5: Normalized core_* layer upserts
-    if (options.syncCore) {
+    {
       if (options.signal.aborted) throw new Error('ABORTED');
       emit({
         type: 'phase',
         phaseId: 'core',
-        label: 'Đồng bộ sạch sang hệ bảng core_*',
+        label: 'Đồng bộ hệ bảng core_*',
         status: 'running',
       });
 
@@ -1890,6 +1918,90 @@ export async function runSwin360Sync(
           };
         });
         await safeCoreUpsert('core_students', coreStudents, 'student_code');
+      }
+
+      // 2b. core_transcripts (safe per-student replace right after core_students FK exists)
+      if (options.modules.transcripts) {
+        totalScraped += coreTranscriptRows.length;
+        if (coreTranscriptRows.length === 0 || scrapedTranscriptStudentCodes.size === 0) {
+          tablesSkipped += 1;
+          emit({
+            type: 'table',
+            table: 'core_transcripts',
+            layer: 'core',
+            scraped: 0,
+            written: 0,
+            status: 'skipped',
+            message: '0 dòng cào được → giữ nguyên dữ liệu hiện có',
+          });
+          if (!options.dryRun) {
+            await writeSyncLog(supabase, 'core_transcripts', 0, 'skipped', '0 rows scraped');
+          }
+        } else if (options.dryRun) {
+          tablesOk += 1;
+          emit({
+            type: 'table',
+            table: 'core_transcripts',
+            layer: 'core',
+            scraped: coreTranscriptRows.length,
+            written: 0,
+            status: 'dry_run',
+            message: `Chạy thử (${scrapedTranscriptStudentCodes.size} SV, chưa ghi DB)`,
+          });
+        } else {
+          try {
+            const codes = Array.from(scrapedTranscriptStudentCodes);
+            const CHUNK = 100;
+            for (let i = 0; i < codes.length; i += CHUNK) {
+              if (options.signal.aborted) throw new Error('ABORTED');
+              const slice = codes.slice(i, i + CHUNK);
+              const { error: delErr } = await supabase
+                .from('core_transcripts')
+                .delete()
+                .in('student_code', slice);
+              if (delErr) throw new Error(delErr.message);
+            }
+
+            const count = await insertBatches(
+              supabase,
+              'core_transcripts',
+              coreTranscriptRows,
+              options.signal
+            );
+            totalWritten += count;
+            tablesOk += 1;
+            emit({
+              type: 'table',
+              table: 'core_transcripts',
+              layer: 'core',
+              scraped: coreTranscriptRows.length,
+              written: count,
+              status: 'ok',
+              message: `Cập nhật theo ${codes.length} SV`,
+            });
+            await writeSyncLog(
+              supabase,
+              'core_transcripts',
+              count,
+              'success',
+              `student_replace:${codes.length}`
+            );
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg === 'ABORTED') throw err;
+            tablesError += 1;
+            emit({
+              type: 'table',
+              table: 'core_transcripts',
+              layer: 'core',
+              scraped: coreTranscriptRows.length,
+              written: 0,
+              status: 'error',
+              message: msg.slice(0, 180),
+            });
+            await writeSyncLog(supabase, 'core_transcripts', 0, 'error', msg);
+          }
+        }
       }
 
       // 3. core_people + core_courses + core_class_offerings + core_class_lecturers
@@ -2006,15 +2118,8 @@ export async function runSwin360Sync(
       emit({
         type: 'phase',
         phaseId: 'core',
-        label: 'Đồng bộ sạch sang hệ bảng core_*',
+        label: 'Đồng bộ hệ bảng core_*',
         status: 'done',
-      });
-    } else {
-      emit({
-        type: 'phase',
-        phaseId: 'core',
-        label: 'Đồng bộ sạch sang hệ bảng core_*',
-        status: 'skipped',
       });
     }
   } catch (err) {

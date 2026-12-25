@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { DatasetState, Student } from '../types';
+import { loadCoreOfferingsForTerm } from '../services/coreAcademicService';
 import { getAvailableTermsFromSupabase } from './supabaseLoader';
 import { mapMajorToSheet } from './mappingRules';
 import { normalizeIdentifier, parseLocalDate } from './reschedule/dateUtils';
@@ -198,7 +199,7 @@ function getTermOrder(semester: string, year: number): number {
 
 /**
  * Fetches all rows for a given (semester, year) across ALL halves (since `attendance` stores `Không chia Half`
- * while `course_list` / `sched_list` may store `Half 1`, `Half 2`, or `Không chia Half`).
+ * while `core_class_offerings` / `sched_list` may store `Half 1`, `Half 2`, or `Không chia Half`).
  * Uses exact count on page 0 + parallel batch pagination for fast loading of 25k+ rows.
  */
 async function fetchPaginatedBySemesterYear<T>(
@@ -281,7 +282,7 @@ async function fetchPaginatedBySemesterYear<T>(
 
 /**
  * Discovers all available (semester, year) terms directly from `attendance` (via lightweight parallel HEAD counts)
- * merged with `course_list` terms from the main app.
+ * merged with `terms` / `core_class_offerings` from the main app.
  */
 export async function getAttendanceTerms(forceRefresh = false): Promise<AttendanceTermOption[]> {
   const termMap = new Map<string, AttendanceTermOption>();
@@ -306,7 +307,7 @@ export async function getAttendanceTerms(forceRefresh = false): Promise<Attendan
     });
   };
 
-  // 1. Seed from course_list (fast cached)
+  // 1. Seed from terms / core_class_offerings (fast cached)
   const mainTerms = await getAvailableTermsFromSupabase(forceRefresh);
   for (const t of mainTerms) {
     addTerm(t.semester, t.year);
@@ -381,7 +382,7 @@ export async function fetchAttendanceReviewData(
     if (cached) return cached;
   }
 
-  const [rawAttendance, rawScheds, rawCourses] = await Promise.all([
+  const [rawAttendance, rawScheds, coreOfferingsRes] = await Promise.all([
     fetchPaginatedBySemesterYear<any>(
       'attendance',
       'id, semester, year, half, class, user, std_id_vn, name, attendance_date, status, note',
@@ -396,16 +397,14 @@ export async function fetchAttendanceReviewData(
       term.year,
       options.signal
     ),
-    fetchPaginatedBySemesterYear<any>(
-      'course_list',
-      'id, half, class_name, subject_code, subject_name, slot, lecturers',
-      term.semester,
-      term.year,
-      options.signal
-    ),
+    loadCoreOfferingsForTerm({
+      semester: term.semester,
+      year: term.year,
+    }),
   ]);
+  const rawCourses = coreOfferingsRes.offerings;
 
-  // 1. Index course_list by normalized class name
+  // 1. Index core_class_offerings by normalized class name
   const courseByClass = new Map<
     string,
     {
@@ -418,18 +417,18 @@ export async function fetchAttendanceReviewData(
     }
   >();
   for (const c of rawCourses) {
-    const rawClass = String(c.class_name ?? '').trim();
+    const rawClass = String(c.className ?? '').trim();
     const key = normalizeIdentifier(rawClass);
     if (!key || courseByClass.has(key)) continue;
-    const subjCode = String(c.subject_code ?? '').trim().toUpperCase();
+    const subjCode = String(c.subjectCode ?? '').trim().toUpperCase();
     const catalogHit = subjCode ? dataset.courseCatalog.get(subjCode) : undefined;
     courseByClass.set(key, {
       rawClassName: rawClass,
       subjectCode: subjCode,
-      subjectName: String(c.subject_name ?? '').trim() || catalogHit?.name || subjCode,
+      subjectName: String(c.subjectName ?? '').trim() || catalogHit?.name || subjCode,
       half: String(c.half ?? '').trim() || 'Không chia Half',
       slot: c.slot ? String(c.slot).trim() : undefined,
-      lecturers: c.lecturers ? String(c.lecturers).trim() : undefined,
+      lecturers: c.lecturerHandles.length > 0 ? c.lecturerHandles.join(', ') : undefined,
     });
   }
 

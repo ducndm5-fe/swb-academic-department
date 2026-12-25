@@ -24,7 +24,6 @@ import {
 } from '../utils/lecturerReport/dateUtils';
 import { fetchAll } from '../utils/supabaseLoader';
 import { loadCorePeopleFull } from './coreAcademicService';
-import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 
 const LOCAL_STORAGE_REPORTS_KEY = 'swb_teaching_reports_local_v1';
 const LOCAL_STORAGE_REPORT_SESSIONS_PREFIX = 'swb_teaching_report_sessions_';
@@ -737,37 +736,8 @@ function pickPreferredMajor(a?: string, b?: string): string | undefined {
 }
 
 export async function fetchLecturersFromSupabase(): Promise<LecturerRecord[]> {
-  let rows: any[] = [];
-
-  // 1. Prefer normalized `core_people`
   const corePeopleRes = await loadCorePeopleFull();
-  if (corePeopleRes.rows.length > 0) {
-    rows = corePeopleRes.rows;
-  } else if (isLegacyTablesHidden()) {
-    recordBlockedLegacyRead('lecturer', 'lecturerReportService.fetchLecturersFromSupabase');
-  } else {
-    // 2. Fallback: legacy `lecturer`
-    try {
-      rows = await fetchAll<any>((from, to) =>
-        supabase
-          .from('lecturer')
-          .select('*')
-          .order('id', { ascending: true })
-          .range(from, to)
-      );
-    } catch (paginatedErr) {
-      try {
-        const { data, error } = await supabase.from('lecturer').select('*');
-        if (!error && data) {
-          rows = data;
-        } else if (error) {
-          console.warn('Could not query lecturer table from Supabase:', error);
-        }
-      } catch (err) {
-        console.warn('Could not query lecturer table from Supabase:', paginatedErr, err);
-      }
-    }
-  }
+  const rows: any[] = corePeopleRes.rows;
 
   const dbByHandle = new Map<string, LecturerRecord>();
   const dbByName = new Map<string, LecturerRecord>();

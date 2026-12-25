@@ -246,12 +246,11 @@ export async function loadCanvasAccessBundle(): Promise<CanvasAccessBundle> {
   const tableState = await probeCanvasTables();
   const hasAllTables = tableState.staffTable && tableState.coursesTable && tableState.entriesTable;
 
-  // Load normalized offerings (core_class_offerings + core_class_lecturers) & core_people,
-  // falling back transparently to legacy course_list / lecturer if not populated yet.
+  // Load normalized offerings (core_class_offerings + core_class_lecturers) & core_people.
   const [offeringRes, lecturerRes, termsRes, staffRes, coursesRes, entriesRes] = await Promise.all([
     loadCoreOfferingSummaries(),
     loadCoreLecturerSuggestions(),
-    loadCoreTerms({ onlyWithOfferings: true }).catch(() => ({ terms: [], source: 'legacy' as const })),
+    loadCoreTerms({ onlyWithOfferings: true }).catch(() => ({ terms: [], source: 'core' as const })),
     hasAllTables
       ? supabase
           .from('canvas_access_staff')
@@ -544,6 +543,45 @@ export async function deleteCanvasStaff(
   const { error } = await supabase.from('canvas_access_staff').delete().eq('handle', clean);
   if (error) return { success: false, error: error.message };
   return { success: true };
+}
+
+export async function reorderCanvasStaff(
+  orderedHandles: string[],
+  isLocalFallback: boolean
+): Promise<{ success: boolean; error?: string }> {
+  const cleaned = orderedHandles.map((h) => normalizeHandle(h)).filter(Boolean);
+  if (cleaned.length === 0) return { success: true };
+
+  if (isLocalFallback || !isSupabaseConfigured()) {
+    const local = readLocalCanvasData();
+    const orderMap = new Map<string, number>();
+    cleaned.forEach((h, idx) => orderMap.set(h, (idx + 1) * 10));
+    local.staff = local.staff
+      .map((s) => {
+        const nextOrder = orderMap.get(normalizeHandle(s.handle));
+        return nextOrder !== undefined ? { ...s, display_order: nextOrder } : s;
+      })
+      .sort((a, b) => a.display_order - b.display_order || a.handle.localeCompare(b.handle));
+    writeLocalCanvasData(local.staff, local.courses, local.entries);
+    return { success: true };
+  }
+
+  try {
+    const updates = cleaned.map((handle, idx) =>
+      supabase
+        .from('canvas_access_staff')
+        .update({ display_order: (idx + 1) * 10 })
+        .eq('handle', handle)
+    );
+    const results = await Promise.all(updates);
+    const firstErr = results.find((r) => r.error)?.error;
+    if (firstErr) {
+      return { success: false, error: firstErr.message };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Không thể lưu thứ tự cột.' };
+  }
 }
 
 export async function upsertCanvasCourse(
