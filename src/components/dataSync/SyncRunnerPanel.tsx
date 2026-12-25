@@ -138,6 +138,7 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
   const [dryRun, setDryRun] = useState<boolean>(false);
 
   const [hasServiceRoleKey, setHasServiceRoleKey] = useState<boolean | null>(null);
+  const [backendUnavailable, setBackendUnavailable] = useState<boolean>(false);
   const [isTestingCookie, setIsTestingCookie] = useState<boolean>(false);
   const [cookieStatus, setCookieStatus] = useState<{
     ok: boolean;
@@ -195,14 +196,18 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
       const res = await fetch('/api/data-sync/status', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         const data = (await res.json()) as { hasServiceRoleKey?: boolean };
         const hasKey = Boolean(data.hasServiceRoleKey);
+        setBackendUnavailable(false);
         setHasServiceRoleKey(hasKey);
         setSyncLegacy(hasKey);
+      } else if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+        setBackendUnavailable(true);
       }
     } catch {
-      // Non-blocking
+      setBackendUnavailable(true);
     }
   }, []);
 
@@ -253,10 +258,11 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
         body: JSON.stringify({ cookies: trimmed }),
       });
       if (res.status === 405) {
+        setBackendUnavailable(true);
         setCookieStatus({
           ok: false,
           message:
-            'Máy chủ hiện tại không hỗ trợ API backend (HTTP 405). Hãy mở đúng bản Development / Full-stack (server.ts) thay vì bản static (Vercel/preview cũ).',
+            'Bản triển khai hiện tại chưa kích hoạt API /api/data-sync/* (HTTP 405). Hãy deploy lại bản mới nhất (đã kèm Vercel Functions trong thư mục api/) hoặc chạy bằng server.ts.',
         });
         return;
       }
@@ -335,9 +341,10 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
 
       if (!res.ok) {
         if (res.status === 405) {
+          setBackendUnavailable(true);
           appendLog(
             'error',
-            'Máy chủ không hỗ trợ POST /api/data-sync/run (HTTP 405). Tính năng Sync cần chạy trên bản có server.ts (Development/Full-stack), không chạy trên bản static như Vercel.'
+            'Bản triển khai hiện tại chưa có API POST /api/data-sync/run (HTTP 405). Hãy redeploy bản mới nhất (đã thêm Serverless Functions /api/* cho Vercel và cập nhật vercel.json) hoặc chạy server.ts.'
           );
           return;
         }
@@ -462,8 +469,23 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
 
   return (
     <div className="space-y-4">
+      {/* Backend availability notice */}
+      {backendUnavailable && (
+        <div className="flex items-start gap-2.5 px-4 py-3 bg-rose-50/80 border border-rose-200 rounded-[var(--radius-lg)] text-xs text-rose-900">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              Máy chủ hiện tại chưa phục vụ API <span className="font-mono">/api/data-sync/*</span>
+            </p>
+            <p className="text-rose-800/90 leading-relaxed">
+              Nếu bạn đang xem trên Vercel, hãy <strong>redeploy</strong> bản mới nhất để kích hoạt các Serverless Functions trong <span className="font-mono">api/data-sync/</span>. Nếu đang chạy local/dev, hãy đảm bảo server khởi chạy bằng <span className="font-mono">npm run dev</span> (<span className="font-mono">tsx server.ts</span>) thay vì <span className="font-mono">vite</span> thuần.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Server capability notice (no API key input!) */}
-      {hasServiceRoleKey === false && (
+      {!backendUnavailable && hasServiceRoleKey === false && (
         <div className="flex items-start gap-2.5 px-4 py-3 bg-amber-50/80 border border-amber-200 rounded-[var(--radius-lg)] text-xs text-amber-900">
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-0.5">

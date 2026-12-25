@@ -3,8 +3,20 @@ import express from 'express';
 import type { Request, Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
 import { createServer as createViteServer } from 'vite';
+import {
+  MAX_PDF_BYTES,
+  PDF_TIMEOUT_MS,
+  SAFE_LOGIN_ID_RE,
+  SAFE_STUDENT_ID_RE,
+  SEARCH_TIMEOUT_MS,
+  SWIN360_ORIGIN,
+  fetchWithTimeout,
+  getSupabaseConfig,
+  isPdfMagicBytes,
+  parseAndSanitizeCookies,
+  verifyBearerUser,
+} from './server/apiHelpers.ts';
 import {
   SEASON_ORDER,
   type SeasonName,
@@ -16,134 +28,13 @@ import {
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
-// Fixed, allowlisted upstream host for transcript downloads
-const SWIN360_ORIGIN = 'https://swin360.swin.edu.vn';
-const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB safety limit
-const SEARCH_TIMEOUT_MS = 15000;
-const PDF_TIMEOUT_MS = 25000;
-
-const SAFE_STUDENT_ID_RE = /^[A-Za-z0-9_-]{3,24}$/;
-const SAFE_LOGIN_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const SAFE_COOKIE_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
-const SAFE_COOKIE_VALUE_RE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
-
-const SUPABASE_URL =
-  process.env.SUPABASE_URL ||
-  process.env.VITE_SUPABASE_URL ||
-  'https://dnyedtobclexcxrzubqv.supabase.co';
-
-const SUPABASE_ANON_KEY =
-  process.env.SUPABASE_ANON_KEY ||
-  process.env.VITE_SUPABASE_ANON_KEY ||
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRueWVkdG9iY2xleGN4cnp1YnF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1MDMzNzcsImV4cCI6MjEwOTA3OTM3N30.Vv8hDIurXXeUK934fvy75jGtfKIuzcxqyzv1XHpQwhI';
-
-const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-  },
-});
-
-function parseAndSanitizeCookies(rawInput: string): {
-  header: string;
-  hasPhpSessId: boolean;
-} {
-  const cleaned = rawInput.replace(/[\r\n]+/g, ';').trim();
-  if (!cleaned) {
-    return { header: '', hasPhpSessId: false };
-  }
-
-  // Allow users to paste either "PHPSESSID=xxx; ..." or just the bare PHPSESSID token
-  const parts = cleaned.includes('=')
-    ? cleaned.split(';')
-    : [`PHPSESSID=${cleaned}`];
-
-  const safePairs: string[] = [];
-  let hasPhpSessId = false;
-
-  for (const part of parts) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const eqIdx = trimmed.indexOf('=');
-    if (eqIdx <= 0) continue;
-
-    const name = trimmed.slice(0, eqIdx).trim();
-    const value = trimmed.slice(eqIdx + 1).trim();
-
-    if (!SAFE_COOKIE_NAME_RE.test(name) || !SAFE_COOKIE_VALUE_RE.test(value)) {
-      continue;
-    }
-
-    if (name === 'PHPSESSID') {
-      hasPhpSessId = true;
-    }
-    safePairs.push(`${name}=${value}`);
-  }
-
-  return {
-    header: safePairs.join('; '),
-    hasPhpSessId,
-  };
-}
-
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number
-): Promise<globalThis.Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      ...init,
-      signal: controller.signal,
-      redirect: 'manual',
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function verifyBearerUser(req: Request): Promise<{ ok: boolean; token?: string; error?: string }> {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return { ok: false, error: 'Vui lòng đăng nhập lại trước khi thực hiện thao tác.' };
-  }
-
-  const token = authHeader.slice(7).trim();
-  if (!token) {
-    return { ok: false, error: 'Thiếu token xác thực phiên đăng nhập.' };
-  }
-
-  try {
-    const { data, error } = await supabaseAuth.auth.getUser(token);
-    if (error || !data?.user) {
-      return { ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' };
-    }
-    return { ok: true, token };
-  } catch {
-    return { ok: false, error: 'Không thể xác thực phiên đăng nhập.' };
-  }
-}
-
-function isPdfMagicBytes(buffer: Buffer): boolean {
-  if (buffer.length < 5) return false;
-  return (
-    buffer[0] === 0x25 && // %
-    buffer[1] === 0x50 && // P
-    buffer[2] === 0x44 && // D
-    buffer[3] === 0x46 && // F
-    buffer[4] === 0x2d    // -
-  );
-}
-
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '128kb' }));
 
   app.post('/api/transcript-pool/fetch', async (req: Request, res: Response) => {
-    const authResult = await verifyBearerUser(req);
+    const authResult = await verifyBearerUser(req.headers.authorization);
     if (!authResult.ok) {
       res.status(401).json({ error: authResult.error });
       return;
@@ -286,22 +177,22 @@ async function startServer() {
   // =========================================================================
   // Data Sync Manager API (port of recommendation/03_from_swin360_to_supabase_v2.py)
   // =========================================================================
-  const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-
   app.get('/api/data-sync/status', async (req: Request, res: Response) => {
-    const authResult = await verifyBearerUser(req);
+    const authResult = await verifyBearerUser(req.headers.authorization);
     if (!authResult.ok) {
       res.status(401).json({ error: authResult.error });
       return;
     }
+    const { url, serviceRoleKey } = getSupabaseConfig();
     res.json({
-      hasServiceRoleKey: Boolean(SUPABASE_SERVICE_ROLE_KEY),
-      supabaseUrlConfigured: Boolean(SUPABASE_URL),
+      hasServiceRoleKey: Boolean(serviceRoleKey),
+      supabaseUrlConfigured: Boolean(url),
+      runtime: 'express',
     });
   });
 
   app.post('/api/data-sync/test-cookie', async (req: Request, res: Response) => {
-    const authResult = await verifyBearerUser(req);
+    const authResult = await verifyBearerUser(req.headers.authorization);
     if (!authResult.ok) {
       res.status(401).json({ error: authResult.error });
       return;
@@ -322,7 +213,7 @@ async function startServer() {
   });
 
   app.post('/api/data-sync/run', async (req: Request, res: Response) => {
-    const authResult = await verifyBearerUser(req);
+    const authResult = await verifyBearerUser(req.headers.authorization);
     if (!authResult.ok) {
       res.status(401).json({ error: authResult.error });
       return;
@@ -381,7 +272,6 @@ async function startServer() {
         abortController.abort();
       }
     };
-    req.on('close', onClose);
     res.on('close', onClose);
 
     const emit = (event: unknown) => {
@@ -389,7 +279,8 @@ async function startServer() {
       res.write(`${JSON.stringify(event)}\n`);
     };
 
-    const usingServiceRole = Boolean(SUPABASE_SERVICE_ROLE_KEY);
+    const { url: supabaseUrl, anonKey, serviceRoleKey } = getSupabaseConfig();
+    const usingServiceRole = Boolean(serviceRoleKey);
     try {
       await runSwin360Sync(
         {
@@ -402,8 +293,8 @@ async function startServer() {
           syncLegacy,
           syncCore,
           dryRun,
-          supabaseUrl: SUPABASE_URL,
-          supabaseKey: usingServiceRole ? SUPABASE_SERVICE_ROLE_KEY : SUPABASE_ANON_KEY,
+          supabaseUrl,
+          supabaseKey: usingServiceRole ? serviceRoleKey : anonKey,
           userJwt: authResult.token,
           usingServiceRole,
           signal: abortController.signal,
@@ -411,7 +302,6 @@ async function startServer() {
         emit
       );
     } finally {
-      req.off('close', onClose);
       res.off('close', onClose);
       if (!res.writableEnded) {
         res.end();
