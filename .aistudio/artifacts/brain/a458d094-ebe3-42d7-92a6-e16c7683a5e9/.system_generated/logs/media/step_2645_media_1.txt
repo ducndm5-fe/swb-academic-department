@@ -1,0 +1,754 @@
+!pip install supabase pandas openpyxl -q
+
+# ============================================================
+# SWIN360 → SUPABASE: PUSH THEO KHOẢNG KỲ (Spring → Summer → Fall)
+# ============================================================
+import re
+import pandas as pd
+import requests
+import numpy as np
+import ipywidgets as widgets
+from bs4 import BeautifulSoup
+from google.colab import userdata
+from IPython.display import display, clear_output
+from io import StringIO
+from time import sleep
+from datetime import datetime
+from supabase import create_client, Client
+
+SEASON_ORDER = ['Spring', 'Summer', 'Fall']
+YEARS = [str(y) for y in range(2020, 2031)]
+HALF = 'Không chia Half'
+PLACEHOLDER_DATES = {'00/00/0000', '0000-00-00', ''}
+BAD_DATES = []  # chuỗi ngày không đọc được, in ra cuối lần chạy
+
+# ==========================================
+# 1. HÀM TIỆN ÍCH
+# ==========================================
+def clean_excel_string(value):
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return ''
+    value = str(value)
+    value = re.sub(r'[\x00-\x1F\x7F]', '', value)
+    value = re.sub(r'<[^>]+>', '', value)
+    return value.strip()
+
+def clean_dataframe(df):
+    df = df.copy()
+    for col in df.columns:
+        if df[col].dtype == 'object':
+            df[col] = df[col].apply(clean_excel_string)
+    return df
+
+def clean_att_column(col):
+    col = str(col).strip()
+    match = re.search(r'(\d{1,2}/\d{1,2}(?:_\d+)?)', col)
+    if match:
+        return match.group(1)
+    mapping = {
+        'STT': 'stt', 'Tên đăng nhập': 'user', 'Mã': 'std_id_vn',
+        'Tổng Vắng': 'total_absent', '% Vắng': 'percent_absent', 'Tổng': 'total',
+    }
+    for k, v in mapping.items():
+        if k.lower() in col.lower():
+            return v
+    return col
+
+def decode_cf_email(cfemail):
+    try:
+        r = int(cfemail[:2], 16)
+        return ''.join([chr(int(cfemail[i:i+2], 16) ^ r) for i in range(2, len(cfemail), 2)])
+    except Exception:
+        return ''
+
+def extract_email_from_cell(td):
+    if td is None:
+        return ''
+    a_tag = td.find('a', class_='__cf_email__') or td.find('a', attrs={'data-cfemail': True})
+    if a_tag and a_tag.get('data-cfemail'):
+        decoded = decode_cf_email(a_tag.get('data-cfemail'))
+        if decoded and '@' in decoded:
+            return decoded
+    text = td.get_text(strip=True)
+    if text and text.lower() not in ['[email protected]', '[email\xa0protected]', '']:
+        return text
+    return ''
+
+def parse_attendance_date(date_str, year):
+    """'17/08_1' hoặc '17/08' + năm → 'YYYY-MM-DD'"""
+    if not date_str:
+        return None
+    try:
+        clean_date = re.sub(r'(_\d+)$', '', str(date_str).strip())
+        parts = clean_date.split('/')
+        if len(parts) == 2:
+            return f"{year}-{int(parts[1]):02d}-{int(parts[0]):02d}"
+    except Exception:
+        pass
+    return None
+
+def parse_plan_page(soup):
+    """Đọc lịch học từ trang plan_tab.php.
+    - Ngày, mô tả, phòng, GV1: lấy từ form edit_plan (input có đủ năm dd/mm/yyyy).
+    - Ca (S1/S2/S3) và GV2: lấy từ bảng tóm tắt phía trên, khớp theo thứ tự buổi."""
+    slots, lec2 = [], []
+    for tr in soup.find_all('tr'):
+        tds = tr.find_all('td')
+        if not tds:
+            continue
+        label = tds[0].get_text(strip=True).lower()
+        if label == 'ngày tháng':
+            for td in tds[1:]:
+                m = re.search(r'\((S\d+)\)', td.get_text(' ', strip=True))
+                slots.append(m.group(1) if m else '')
+        elif label == 'giảng viên 2':
+            for td in tds[1:]:
+                a = td.find('a')
+                lec2.append(a.get_text(strip=True) if a else '')
+
+    form = soup.find('form', {'name': 'edit_plan'})
+    if not form:
+        return []
+
+    out = []
+    for tr in form.find_all('tr'):
+        date_inp = tr.find('input', {'name': re.compile(r'^date_\d+$')})
+        if not date_inp:
+            continue
+        sid = date_inp['name'].split('_', 1)[1]
+        first_td = tr.find('td')
+        m_no = re.match(r'\s*(\d+)', first_td.get_text(' ', strip=True)) if first_td else None
+        no = m_no.group(1) if m_no else str(len(out) + 1)
+
+        def val(prefix):
+            inp = tr.find('input', {'name': f'{prefix}_{sid}'})
+            return inp.get('value', '').strip() if inp else ''
+
+        idx = len(out)
+        out.append({
+            'no': no,
+            'date': val('date'),
+            'desc': val('description'),
+            'room': val('room'),
+            'teacher': val('teacher'),
+            'slot': slots[idx] if idx < len(slots) else '',
+            'lecturer2': lec2[idx] if idx < len(lec2) else '',
+        })
+    return out
+
+def extract_student_status_data(session):
+    all_std_stt = []
+    print("👥 Đang lấy danh sách sinh viên (Std. stt)...")
+    try:
+        res = session.get("https://swin360.swin.edu.vn/dropout/report_full_student.php", timeout=25)
+        soup = BeautifulSoup(res.text, 'html.parser')
+        table = soup.find('table', {'id': 'TBL'}) or soup.find('table', class_='sortable')
+        if table:
+            tbody = table.find('tbody')
+            rows = tbody.find_all('tr') if tbody else table.find_all('tr')[1:]
+            for row in rows:
+                tds = row.find_all('td')
+                if len(tds) < 5:
+                    continue
+                login_td = tds[1]
+                login = login_td.find('a').get_text(strip=True) if login_td.find('a') else login_td.get_text(strip=True)
+                g = lambda i: clean_excel_string(tds[i].get_text(strip=True)) if len(tds) > i else ''
+                all_std_stt.append({
+                    'stt': g(0), 'student_login': clean_excel_string(login),
+                    'full_name': g(2), 'student_code': g(3), 'student_code_au': g(4),
+                    'gender': g(5), 'cccd': g(6), 'dob': g(7),
+                    'personal_email': clean_excel_string(extract_email_from_cell(tds[8]) if len(tds) > 8 else ''),
+                    'course_intake': g(9), 'major_intake': g(10), 'intake_gc': g(11),
+                    'intake': g(12), 'intake_course': g(13), 'change_status_term': g(14),
+                    'semester_return': g(15), 'scholarship': g(16), 'total_credit': g(17),
+                    'total_credit_complete': g(18), 'semester_credit': g(19),
+                    'total_group': g(20), 'semester_group': g(21), 'status': g(22),
+                    'date_change': g(23), 'description': g(24),
+                })
+        print(f"   ✅ Lấy được {len(all_std_stt)} sinh viên\n")
+    except Exception as e:
+        print(f"   ⚠️ Lỗi: {e}\n")
+    return all_std_stt
+
+def clean_for_supabase(df, date_cols=()):
+    """Chuyển DataFrame thành list dict sạch.
+    Chỉ các cột trong date_cols mới được đọc thành ngày (YYYY-MM-DD)."""
+    if df is None or df.empty:
+        return []
+    df = df.copy()
+    df = df.replace({np.nan: None, pd.NaT: None})
+    for col in df.select_dtypes(include=['object']).columns:
+        df[col] = df[col].astype(str).str.strip()
+        df[col] = df[col].replace(['nan', 'None', 'NaT', ''], None)
+    for col in date_cols:
+        if col not in df.columns:
+            continue
+        raw = df[col]
+        parsed = pd.to_datetime(raw, errors='coerce', dayfirst=True, format='mixed')
+        for orig, p in zip(raw, parsed):
+            if orig is not None and str(orig) not in PLACEHOLDER_DATES and pd.isna(p):
+                BAD_DATES.append(str(orig))
+        df[col] = parsed.dt.strftime('%Y-%m-%d').where(parsed.notna(), None)
+    records = []
+    for r in df.to_dict(orient='records'):
+        clean = {}
+        for k, v in r.items():
+            if v is None or (isinstance(v, float) and np.isnan(v)):
+                clean[k] = None
+            elif isinstance(v, str) and v.strip().lower() in ['nan', 'none', 'nat', '']:
+                clean[k] = None
+            else:
+                clean[k] = v
+        records.append(clean)
+    return records
+
+def insert_batches(supabase, table_name, records, batch_size=400):
+    total = 0
+    for i in range(0, len(records), batch_size):
+        batch = records[i:i + batch_size]
+        supabase.table(table_name).insert(batch).execute()
+        total += len(batch)
+        sleep(0.12)
+    return total
+
+def full_refresh(supabase, table_name, records):
+    """Bảng không theo kỳ: xóa toàn bộ rồi insert."""
+    if not records:
+        print(f"   ⚠️  {table_name:<14}: 0 dòng → bỏ qua")
+        return 0
+    try:
+        supabase.table(table_name).delete().neq("id", 0).execute()
+        total = insert_batches(supabase, table_name, records)
+        print(f"   ✅ {table_name:<14}: {total} dòng (full refresh)")
+        return total
+    except Exception as e:
+        print(f"   ❌ {table_name:<14}: {e}")
+        return 0
+
+def term_refresh(supabase, season, year, table_map):
+    """Xóa đúng dữ liệu của 1 kỳ (semester + year) rồi insert lại."""
+    for table_name, records in table_map.items():
+        if not records:
+            print(f"      ⚠️  {table_name:<12}: 0 dòng → bỏ qua")
+            continue
+        try:
+            (supabase.table(table_name).delete()
+                .eq("semester", season).eq("year", year).execute())
+            total = insert_batches(supabase, table_name, records)
+            print(f"      ✅ {table_name:<12}: {total} dòng")
+        except Exception as e:
+            print(f"      ❌ {table_name:<12}: {e}")
+
+def term_index(season, year):
+    return int(year) * 3 + SEASON_ORDER.index(season)
+
+def build_terms(s1, y1, s2, y2):
+    a, b = term_index(s1, y1), term_index(s2, y2)
+    terms = []
+    for k in range(a, b + 1):
+        y, si = divmod(k, 3)
+        terms.append((SEASON_ORDER[si], str(y)))
+    return terms
+
+# ==========================================
+# 2. WIDGET
+# ==========================================
+cookie_input = widgets.Text(
+    value='', placeholder='Nhập giá trị PHPSESSID...',
+    description='Cookie (PHPSESSID):',
+    style={'description_width': 'initial'},
+    layout=widgets.Layout(width='90%')
+)
+from_season = widgets.Dropdown(options=SEASON_ORDER, value='Spring', description='Từ kỳ:',
+                               layout=widgets.Layout(width='30%'))
+from_year = widgets.Dropdown(options=YEARS, value='2026', description='Năm:',
+                             layout=widgets.Layout(width='25%'))
+to_season = widgets.Dropdown(options=SEASON_ORDER, value='Fall', description='Đến kỳ:',
+                             layout=widgets.Layout(width='30%'))
+to_year = widgets.Dropdown(options=YEARS, value='2026', description='Năm:',
+                           layout=widgets.Layout(width='25%'))
+submit_button = widgets.Button(
+    description='🚀 CÀO + PUSH SUPABASE THEO KHOẢNG KỲ',
+    button_style='success', icon='cloud-upload',
+    layout=widgets.Layout(width='460px', height='40px')
+)
+output_area = widgets.Output()
+
+# ==========================================
+# 3. CÀO THEO KỲ
+# ==========================================
+def scrape_term(session, season, year, term_id, term_text):
+    out = {'course': [], 'students': [], 'schedule': [], 'attendance': [], 'preterm': []}
+    print(f"\n📘 === {term_text} (term_id={term_id}) ===")
+
+    # Course list
+    list_url = "https://swin360.swin.edu.vn/group/group_showlist.php"
+    params = {'term_id': term_id, 'number_class': '1000', 'block_id': '', 'department_id': '',
+              'course_id': '', 'group_name': '', 'group_status': ''}
+    soup_list = BeautifulSoup(session.get(list_url, params=params, timeout=20).text, 'html.parser')
+    table = soup_list.find('table', {'id': 'id'}) or soup_list.find('table', class_='sortable')
+    if not table:
+        print("   ❌ Không thấy bảng lớp, bỏ qua kỳ này")
+        return None
+    rows = table.find('tbody').find_all('tr') if table.find('tbody') else table.find_all('tr')[1:]
+    class_urls = []
+    for row in rows:
+        tds = row.find_all('td')
+        if len(tds) < 12:
+            continue
+        a_tag = tds[1].find('a')
+        if not a_tag or not a_tag.get('href'):
+            continue
+        m = re.search(r'id=(\d+)', a_tag.get('href'))
+        if not m:
+            continue
+        class_urls.append(f"https://swin360.swin.edu.vn/group/group_add.php?id={m.group(1)}")
+        out['course'].append({
+            'semester': season, 'year': year, 'half': HALF,
+            'stt': tds[0].get_text(strip=True), 'class_name': a_tag.get_text(strip=True),
+            'subject_code': tds[2].get_text(strip=True), 'subject_name': tds[3].get_text(strip=True),
+            'block': tds[4].get_text(strip=True), 'blended': tds[5].get_text(strip=True),
+            'slot': tds[6].get_text(strip=True), 'lecturers': tds[7].get_text(strip=True),
+            'number_of_student': tds[8].get_text(strip=True), 'fail': tds[9].get_text(strip=True),
+            'start_day': tds[10].get_text(strip=True), 'end_day': tds[11].get_text(strip=True),
+            'action': tds[12].get_text(" || ", strip=True) if len(tds) > 12 else ''
+        })
+    print(f"   • {len(class_urls)} lớp")
+
+    # Preterm fail: lấy kỳ liền trước
+    try:
+        report_url = "https://swin360.swin.edu.vn/report/report_relearn.php"
+        soup_rep = BeautifulSoup(session.get(report_url, timeout=15).text, 'html.parser')
+        sel = soup_rep.find('select', {'name': 'term_id'})
+        term_options = []
+        if sel:
+            for opt in sel.find_all('option'):
+                val, text = opt.get('value'), opt.get_text(strip=True)
+                if val and val != 'all' and text:
+                    term_options.append((val, text))
+        prev_id, prev_name = None, None
+        for i, (val, text) in enumerate(term_options):
+            if text == term_text and i > 0:
+                prev_id, prev_name = term_options[i - 1]
+                break
+        if prev_id:
+            soup_fail = BeautifulSoup(
+                session.get(report_url, params={'term_id': prev_id, 'btnSubmit': 'View'}, timeout=20).text,
+                'html.parser')
+            t_fail = soup_fail.find('table', {'id': 'TBL'}) or soup_fail.find('table', class_='sortable')
+            if t_fail:
+                rows_f = t_fail.find('tbody').find_all('tr') if t_fail.find('tbody') else t_fail.find_all('tr')[1:]
+                for row in rows_f:
+                    tds = row.find_all('td')
+                    if len(tds) < 12:
+                        continue
+                    out['preterm'].append({
+                        'semester': season, 'year': year, 'half': HALF, 'preterm': prev_name,
+                        'stt': tds[0].get_text(strip=True), 'student_name': tds[1].get_text(strip=True),
+                        'student_code': tds[2].get_text(strip=True), 'group_name': tds[3].get_text(strip=True),
+                        'subject_name': tds[4].get_text(strip=True), 'subject_code': tds[5].get_text(strip=True),
+                        'grade': tds[6].get_text(strip=True), 'status': tds[7].get_text(strip=True),
+                        'percent_of_absences': tds[8].get_text(strip=True),
+                        'start_date': tds[9].get_text(strip=True), 'end_date': tds[10].get_text(strip=True),
+                        'class_status': tds[11].get_text(strip=True)
+                    })
+        print(f"   • Preterm fail: {len(out['preterm'])} dòng")
+    except Exception as e:
+        print(f"   ⚠️ Preterm lỗi: {e}")
+
+    # Từng lớp: students, schedule, attendance
+    for idx, url in enumerate(class_urls, 1):
+        group_id = re.search(r'id=(\d+)', url).group(1)
+        try:
+            soup_main = BeautifulSoup(session.get(url, timeout=10).text, 'html.parser')
+            gi = soup_main.find('input', {'name': 'group_name'})
+            group_name = gi.get('value', '').strip() if gi else "N/A"
+
+            # Students
+            soup_m = BeautifulSoup(session.get(
+                f"https://swin360.swin.edu.vn/group/member_tab.php?id={group_id}", timeout=10).text, 'html.parser')
+            t_mem = soup_m.find('table', {'id': 'member_list'}) or soup_m.find('table')
+            n_std = 0
+            if t_mem:
+                for row in t_mem.find_all('tr'):
+                    if row.find_all('th'):
+                        continue
+                    cols = [td.text.strip() for td in row.find_all('td')]
+                    if len(cols) >= 7:
+                        if cols[0].upper() in ['STT', 'NO', 'NO.'] or 'TÊN ĐĂNG NHẬP' in cols[1].upper():
+                            continue
+                        out['students'].append({
+                            'semester': season, 'year': year, 'half': HALF, 'class': group_name,
+                            'user': cols[1], 'std_id_vn': cols[2], 'std_id_aus': cols[3],
+                            'name': cols[4], 'joint_date': cols[5], 'status': cols[6],
+                            'fee': cols[7] if len(cols) > 7 else ''
+                        })
+                        n_std += 1
+
+            # Schedule (đọc từ form edit_plan, có năm đầy đủ)
+            soup_p = BeautifulSoup(session.get(
+                f"https://swin360.swin.edu.vn/group/plan_tab.php?id={group_id}", timeout=10).text, 'html.parser')
+            n_ses = 0
+            for item in parse_plan_page(soup_p):
+                out['schedule'].append({
+                    'semester': season, 'year': year, 'half': HALF, 'class': group_name,
+                    'lec_sequence': item['no'], 'desc': item['desc'],
+                    'date': item['date'],
+                    'slot': item['slot'],
+                    'lecturer1': item['teacher'], 'lecturer2': item['lecturer2'], 'room': item['room']
+                })
+                n_ses += 1
+
+            # Attendance
+            n_att = 0
+            try:
+                res_att = session.get(
+                    f"https://swin360.swin.edu.vn/attendance/view_tab.php?show=1&group={group_id}", timeout=15)
+                dfs = pd.read_html(StringIO(res_att.text))
+                if dfs:
+                    df_att = max(dfs, key=lambda x: x.shape[1])
+                    if isinstance(df_att.columns, pd.MultiIndex):
+                        df_att.columns = ['_'.join(str(c).strip() for c in col if str(c) != 'nan').strip('_')
+                                          for col in df_att.columns]
+                    else:
+                        df_att.columns = [str(c).strip() for c in df_att.columns]
+                    df_att.columns = [clean_att_column(c) for c in df_att.columns]
+                    df_att.insert(0, 'class', group_name)
+                    df_att.insert(0, 'half', HALF)
+                    df_att.insert(0, 'year', year)
+                    df_att.insert(0, 'semester', season)
+                    df_att = df_att[~df_att.iloc[:, 4].astype(str).str.upper()
+                                    .isin(['STT', 'TÊN ĐĂNG NHẬP', 'NO', 'NO.', ''])]
+                    df_att = df_att.reset_index(drop=True)
+                    if not df_att.empty:
+                        out['attendance'].append(df_att)
+                        n_att = len(df_att)
+            except Exception:
+                print(f"      ⚠️ Lỗi điểm danh {group_name}")
+
+            print(f"   [{idx}/{len(class_urls)}] ✅ {group_name}: {n_std} SV | {n_ses} buổi | {n_att} điểm danh")
+        except Exception as e:
+            print(f"   [{idx}/{len(class_urls)}] ❌ ID {group_id}: {e}")
+    return out
+
+# ==========================================
+# 4. CÀO 1 LẦN
+# ==========================================
+def scrape_lecturer(session):
+    rows_out = []
+    try:
+        soup = BeautifulSoup(session.get("https://swin360.swin.edu.vn/lectuer/", timeout=15).text, 'html.parser')
+        t = soup.find('table')
+        if t:
+            for row in t.find_all('tr'):
+                tds = row.find_all('td')
+                if len(tds) < 10 or not tds[0].get_text(strip=True).isdigit():
+                    continue
+                cv_link = ""
+                if len(tds) >= 14:
+                    a = tds[13].find('a')
+                    if a and a.get('href'):
+                        cv_link = a.get('href')
+                        if not cv_link.startswith('http'):
+                            cv_link = "https://swin360.swin.edu.vn/lectuer/" + cv_link.lstrip('/')
+                rows_out.append({
+                    'stt': tds[0].get_text(strip=True), 'full_name': tds[1].get_text(strip=True),
+                    'local_user': tds[2].get_text(strip=True), 'email': extract_email_from_cell(tds[3]),
+                    'email_au': extract_email_from_cell(tds[4]), 'email_fpt': extract_email_from_cell(tds[5]),
+                    'major': tds[6].get_text(strip=True), 'phone': tds[7].get_text(strip=True),
+                    'title': tds[8].get_text(strip=True), 'academic_rank': tds[9].get_text(strip=True),
+                    'rate': tds[10].get_text(strip=True) if len(tds) > 10 else '',
+                    'fulltime_parttime': tds[11].get_text(strip=True) if len(tds) > 11 else '',
+                    'total_teaching_hours': tds[12].get_text(strip=True) if len(tds) > 12 else '',
+                    'cv': cv_link or (tds[13].get_text(strip=True) if len(tds) > 13 else ''),
+                    'action': tds[14].get_text(strip=True) if len(tds) > 14 else ''
+                })
+        print(f"   • Lecturer (thô): {len(rows_out)}")
+    except Exception as e:
+        print(f"   ⚠️ Lecturer lỗi: {e}")
+    return rows_out
+
+def scrape_std_inf(session):
+    rows_out = []
+    try:
+        soup = BeautifulSoup(session.get("https://swin360.swin.edu.vn/curriculum/student_list.php",
+                                         timeout=25).text, 'html.parser')
+        t = soup.find('table')
+        if t:
+            tbody = t.find('tbody')
+            rows = tbody.find_all('tr') if tbody else t.find_all('tr')[1:]
+            for row in rows:
+                tds = row.find_all('td')
+                if len(tds) < 15:
+                    continue
+                rows_out.append({
+                    'stt': tds[0].get_text(strip=True), 'student_code': tds[2].get_text(strip=True),
+                    'student_code_au': tds[3].get_text(strip=True), 'full_name': tds[4].get_text(strip=True),
+                    'dob': tds[5].get_text(strip=True), 'gender': tds[6].get_text(strip=True),
+                    'scholarship': tds[7].get_text(strip=True), 'email': extract_email_from_cell(tds[8]),
+                    'curriculum': tds[9].get_text(strip=True), 'course': tds[10].get_text(strip=True),
+                    'major': tds[11].get_text(strip=True), 'address': tds[12].get_text(strip=True),
+                    'status': tds[13].get_text(strip=True), 'phone_student': tds[14].get_text(strip=True),
+                    'phone_parent': tds[15].get_text(strip=True) if len(tds) > 15 else '',
+                    'personal_email': extract_email_from_cell(tds[16]) if len(tds) > 16 else '',
+                    'parent_email1': extract_email_from_cell(tds[17]) if len(tds) > 17 else '',
+                    'ccid': tds[18].get_text(strip=True) if len(tds) > 18 else ''
+                })
+        print(f"   • Std. inf: {len(rows_out)}")
+    except Exception as e:
+        print(f"   ⚠️ Std. inf lỗi: {e}")
+    return rows_out
+
+def scrape_aca_exemption(session, std_stt, latest_season, latest_year):
+    """Lọc theo status sinh viên (không theo kỳ). Gắn nhãn semester/year = kỳ Đến."""
+    target_statuses = ['SUT Completed and Waiting for graduation', 'INTAKE COURSE', 'DEFER', 'Waiting for B2', 'Intake Pre.Uni (GC)']
+    targets = [s for s in std_stt
+               if s.get('student_login', '').strip()
+               and any(t in s.get('status', '') for t in target_statuses)]
+    print(f"   • Sinh viên target: {len(targets)}")
+    aca_rows, exm_rows = [], []
+
+    for i, s in enumerate(targets, 1):
+        user = s['student_login'].strip()
+        std_id, std_name = s.get('student_code', ''), s.get('full_name', '')
+        try:
+            # Academic transcript
+            soup = BeautifulSoup(session.get(
+                f"https://swin360.swin.edu.vn/grade_view/grade_view_student_news.php?login={user}",
+                timeout=20).text, 'html.parser')
+            current_category, n_aca = "UNKNOWN", 0
+            for table in soup.find_all('table'):
+                for row in table.find_all('tr'):
+                    cells = row.find_all(['td', 'th'])
+                    if not cells:
+                        continue
+                    texts = [c.get_text(strip=True) for c in cells]
+                    first = texts[0].upper()
+                    joined = " ".join(texts).upper()
+                    if first in ['CORE', 'MAJOR', 'ELECTIVE', 'GC']:
+                        for cat in ['CORE', 'MAJOR', 'ELECTIVE', 'GC']:
+                            if cat in joined:
+                                current_category = cat
+                                break
+                        continue
+                    if any(h in first for h in ['NO.', 'UNIT CODE', 'UNIT NAME', 'CREDIT', 'MARK', 'STATUS']):
+                        continue
+                    if len(texts) < 5:
+                        continue
+                    unit_code, unit_name = texts[1], texts[2]
+                    if not unit_code or unit_code.upper() in ['UNIT CODE', 'NAN', '--']:
+                        if not unit_name:
+                            continue
+                    aca_rows.append({
+                        'semester': latest_season, 'year': latest_year, 'half': HALF,
+                        'user': user, 'std_id_vn': std_id, 'name': std_name, 'category': current_category,
+                        'no': texts[0], 'unit_code': unit_code, 'unit_name': unit_name,
+                        'credit_points': texts[3], 'mark': texts[4],
+                        'status': texts[5] if len(texts) > 5 else '',
+                        'subject_semester': texts[6] if len(texts) > 6 else '',
+                        'no_of_enrollment': texts[7] if len(texts) > 7 else ''
+                    })
+                    n_aca += 1
+
+            # Exemption
+            soup_ex = BeautifulSoup(session.get(
+                f"https://swin360.swin.edu.vn/grade_view/mien_giam.php?user_login={user}",
+                timeout=15).text, 'html.parser')
+            n_ex = 0
+            for table in soup_ex.find_all('table'):
+                rows = table.find_all('tr')
+                if len(rows) < 2:
+                    continue
+                header = [c.get_text(strip=True).lower() for c in rows[0].find_all(['th', 'td'])]
+
+                def find_idx(keywords, default):
+                    for kw in keywords:
+                        for j, h in enumerate(header):
+                            if kw in h:
+                                return j
+                    return default
+
+                i_stt = find_idx(['#', 'stt', 'no.', 'no'], 0)
+                i_code = find_idx(['mã môn', 'unit code', 'subject code', 'mã học phần', 'mã môn học', 'code'], 1)
+                i_name = find_idx(['tên môn', 'subject name', 'unit name', 'tên học phần', 'tên môn học', 'name'], 2)
+                i_cred = find_idx(['số tín chỉ', 'credit', 'tín chỉ', 'số tc', 'tc'], 3)
+                i_note = find_idx(['ghi chú', 'note', 'ghi chu', 'lý do', 'remark'], 4)
+                for row in rows[1:]:
+                    cells = row.find_all(['td', 'th'])
+                    if len(cells) < 3:
+                        continue
+                    texts = [c.get_text(strip=True) for c in cells]
+                    if texts[0].upper() in ['#', 'STT', 'NO', 'NO.', 'SUBJECT CODE', 'UNIT CODE', 'MÃ MÔN']:
+                        continue
+                    g = lambda j: texts[j] if j < len(texts) else ''
+                    code, name = g(i_code), g(i_name)
+                    if code and (len(code) > 25 or code.count(' ') >= 2):
+                        if i_code + 1 < len(texts) and len(texts[i_code + 1]) < 20:
+                            name, code = code, texts[i_code + 1]
+                        elif i_code - 1 >= 0 and len(texts[i_code - 1]) < 20:
+                            name, code = code, texts[i_code - 1]
+                    if not code and not name:
+                        continue
+                    exm_rows.append({
+                        'semester': latest_season, 'year': latest_year, 'half': HALF,
+                        'no': g(i_stt) or str(n_ex + 1), 'user': user, 'user_code': std_id,
+                        'subject_code': code, 'subject_name': name,
+                        'number_credit': g(i_cred), 'note': g(i_note)
+                    })
+                    n_ex += 1
+
+            print(f"   [{i}/{len(targets)}] ✅ {user}: {n_aca} môn | Exemption: {n_ex}")
+            if i % 8 == 0:
+                sleep(0.5)
+        except Exception as e:
+            print(f"   [{i}/{len(targets)}] ❌ {user} — {e}")
+    return aca_rows, exm_rows
+
+# ==========================================
+# 5. HÀM CHÍNH
+# ==========================================
+def on_button_click(b):
+    with output_area:
+        clear_output()
+        BAD_DATES.clear()
+        phpsessid = cookie_input.value.strip()
+        if not phpsessid:
+            print("⚠️ Vui lòng nhập Cookie!")
+            return
+
+        terms = build_terms(from_season.value, from_year.value, to_season.value, to_year.value)
+        if not terms:
+            print("⚠️ Mốc Đến phải bằng hoặc sau mốc Từ!")
+            return
+        latest_season, latest_year = terms[-1]
+
+        print("📌 THÔNG TIN CẤU HÌNH:")
+        print(f"   • Khoảng kỳ: {terms[0][0]} {terms[0][1]} → {latest_season} {latest_year} ({len(terms)} kỳ)")
+        print(f"   • Nhãn aca_trans/exemption: {latest_season}{latest_year}")
+        print(f"   • Half: {HALF}\n")
+
+        SUPABASE_URL = userdata.get("SUPABASE_URL")
+        SUPABASE_KEY = userdata.get("SUPABASE_SERVICE_ROLE_KEY")
+        if not SUPABASE_URL or not SUPABASE_KEY:
+            print("❌ Thiếu SUPABASE_URL hoặc SUPABASE_SERVICE_ROLE_KEY trong Secrets")
+            return
+        supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        print("✅ Đã kết nối Supabase\n")
+
+        session = requests.Session()
+        session.cookies.update({'PHPSESSID': phpsessid})
+        session.headers.update({
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Accept-Language': 'en-US,en;q=0.9,vi;q=0.8'
+        })
+
+        # Bảng term_id: text kỳ → value
+        try:
+            soup_list = BeautifulSoup(session.get(
+                "https://swin360.swin.edu.vn/group/group_showlist.php", timeout=15).text, 'html.parser')
+            sel = soup_list.find('select', {'name': 'term_id'})
+            term_map = {o.get_text(strip=True): o.get('value')
+                        for o in sel.find_all('option') if o.get('value')} if sel else {}
+        except Exception as e:
+            print(f"❌ Không lấy được danh sách kỳ: {e}")
+            return
+        if not term_map:
+            print("❌ Không đăng nhập được hoặc không có danh sách kỳ. Kiểm tra lại Cookie.")
+            return
+
+        # ---------- PHẦN 1: THEO KỲ ----------
+        print("🔥 === PHẦN 1: THEO KỲ ===")
+        summary = {}
+        for season, year in terms:
+            text = f"{season}{year}"
+            if text not in term_map:
+                print(f"\n⚠️ Bỏ qua {text}: Swin360 không có kỳ này")
+                continue
+            data = scrape_term(session, season, year, term_map[text], text)
+            if data is None:
+                continue
+
+            print(f"   🔄 Push {text}...")
+            table_map = {
+                'course_list': clean_for_supabase(clean_dataframe(pd.DataFrame(data['course'])),
+                                                  date_cols=['start_day', 'end_day']),
+                'std_list': clean_for_supabase(clean_dataframe(pd.DataFrame(data['students'])),
+                                               date_cols=['joint_date']),
+                'sched_list': clean_for_supabase(clean_dataframe(pd.DataFrame(data['schedule'])),
+                                                 date_cols=['date']),
+                'preterm_fail': clean_for_supabase(clean_dataframe(pd.DataFrame(data['preterm'])),
+                                                   date_cols=['start_date', 'end_date']),
+            }
+
+            # Attendance dạng long, chỉ lấy cột có dạng ngày
+            att_records = []
+            exclude = {'semester', 'year', 'half', 'class', 'stt', 'user', 'std_id_vn', 'name',
+                       'total_absent', 'percent_absent', 'total', 'tổng vắng', '% vắng', 'tổng'}
+            for df_att in data['attendance']:
+                df_att = clean_dataframe(df_att)
+                user_col = next((c for c in df_att.columns if c.lower() in ['user', 'tên đăng nhập']), None)
+                name_col = next((c for c in df_att.columns if c.lower() in ['name', 'họ tên', 'full_name']), None)
+                code_col = next((c for c in df_att.columns if 'std_id' in c.lower() or c.lower() == 'mã'), None)
+                date_cols = [c for c in df_att.columns
+                             if c not in exclude and str(c).lower() not in exclude
+                             and ('/' in str(c) or re.search(r'\d{1,2}[/-]\d{1,2}', str(c)))]
+                for _, row in df_att.iterrows():
+                    base = {
+                        'semester': season, 'year': year, 'half': HALF, 'class': row.get('class'),
+                        'user': row.get(user_col) if user_col else None,
+                        'std_id_vn': row.get(code_col) if code_col else None,
+                        'name': row.get(name_col) if name_col else None,
+                    }
+                    for dcol in date_cols:
+                        val = row.get(dcol)
+                        if pd.notna(val) and str(val).strip() not in ['', 'nan', 'None']:
+                            pd_date = parse_attendance_date(str(dcol), year)
+                            if pd_date:
+                                att_records.append({**base, 'attendance_date': pd_date,
+                                                    'status': str(val).strip(), 'note': None})
+            table_map['attendance'] = att_records
+
+            term_refresh(supabase, season, year, table_map)
+            summary[text] = {k: len(v) for k, v in table_map.items()}
+
+        # ---------- PHẦN 2: CÀO 1 LẦN ----------
+        print("\n🔥 === PHẦN 2: CÀO 1 LẦN ===")
+        lecturer_rows = scrape_lecturer(session)
+        std_inf_rows = scrape_std_inf(session)
+        std_stt_rows = extract_student_status_data(session)
+        print("\n📜 Đang lấy Academic Transcript + Exemption...")
+        aca_rows, exm_rows = scrape_aca_exemption(session, std_stt_rows, latest_season, latest_year)
+
+        # ---------- PHẦN 3: FULL REFRESH 1 LẦN ----------
+        print("\n🔥 === PHẦN 3: FULL REFRESH (1 lần) ===")
+        df_lec = pd.DataFrame(lecturer_rows)
+        if not df_lec.empty:
+            df_lec = df_lec.drop_duplicates(subset=['local_user'], keep='first')
+        full_refresh(supabase, 'lecturer', clean_for_supabase(clean_dataframe(df_lec)))
+        full_refresh(supabase, 'std_inf', clean_for_supabase(clean_dataframe(pd.DataFrame(std_inf_rows)),
+                                                             date_cols=['dob']))
+        full_refresh(supabase, 'std_stt', clean_for_supabase(clean_dataframe(pd.DataFrame(std_stt_rows)),
+                                                             date_cols=['dob', 'date_change']))
+        full_refresh(supabase, 'aca_trans', clean_for_supabase(clean_dataframe(pd.DataFrame(aca_rows))))
+        full_refresh(supabase, 'exemption', clean_for_supabase(clean_dataframe(pd.DataFrame(exm_rows))))
+
+        # ---------- TỔNG KẾT ----------
+        print("\n" + "=" * 60)
+        print("🎉 HOÀN THÀNH")
+        for t, cnt in summary.items():
+            print(f"   {t}: {cnt}")
+        if BAD_DATES:
+            uniq = sorted(set(BAD_DATES))
+            print(f"\n⚠️ {len(BAD_DATES)} ngày không đọc được (ghi NULL), {len(uniq)} chuỗi khác nhau. Ví dụ:")
+            for s in uniq[:15]:
+                print(f"   • '{s}'")
+        print(f"⏰ {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+
+submit_button.on_click(on_button_click)
+
+print("👇 Chọn khoảng kỳ (Từ → Đến) rồi bấm nút:")
+display(cookie_input)
+display(widgets.HBox([from_season, from_year]))
+display(widgets.HBox([to_season, to_year]))
+display(submit_button)
+display(output_area)

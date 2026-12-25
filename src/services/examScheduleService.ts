@@ -25,6 +25,12 @@ import { isStudentActiveStatus } from '../utils/reschedule/conflictChecker';
 import { normalizeIdentifier } from '../utils/reschedule/dateUtils';
 import { parseSlotText } from '../utils/reschedule/scheduleLoader';
 import { fetchAll } from '../utils/supabaseLoader';
+import {
+  loadCoreOfferingsForTerm,
+  loadCorePeopleAsLecturerRows,
+  loadCoreTerms,
+} from './coreAcademicService';
+import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 
 const LOCAL_STORAGE_KEY_PREFIX = 'swb_exam_schedules_v1_';
 
@@ -86,7 +92,8 @@ function writeLocalSchedules(semester: string, year: number, records: ExamSchedu
 }
 
 /**
- * Queries distinct (semester, year) terms from `course_list` formatted strictly as `Mmm-YY`.
+ * Queries distinct (semester, year) terms from normalized `terms` (with offerings),
+ * falling back transparently to `course_list`, formatted strictly as `Mmm-YY`.
  */
 export async function fetchExamScheduleTerms(): Promise<ExamScheduleTermOption[]> {
   const fallback: ExamScheduleTermOption[] = [
@@ -104,34 +111,19 @@ export async function fetchExamScheduleTerms(): Promise<ExamScheduleTermOption[]
   }
 
   try {
-    const { data, error } = await supabase
-      .from('course_list')
-      .select('semester, year')
-      .limit(1500);
-
-    if (error || !data || data.length === 0) {
-      return fallback;
+    const { terms } = await loadCoreTerms({ onlyWithOfferings: true });
+    if (terms.length > 0) {
+      return terms
+        .map((t) => ({
+          key: buildTermKey(t.semester, t.year, ''),
+          semester: t.semester,
+          year: t.year,
+          termCode: t.termCode || formatSemesterYearToMmmYy(t.semester, t.year),
+          sortOrder: getTermSortOrder(t.semester, t.year, ''),
+        }))
+        .sort((a, b) => b.sortOrder - a.sortOrder);
     }
-
-    const termMap = new Map<string, ExamScheduleTermOption>();
-    for (const row of data) {
-      const sem = normalizeSeasonName(row.semester);
-      const yr = Number(row.year);
-      if (!sem || Number.isNaN(yr)) continue;
-      const key = buildTermKey(sem, yr, '');
-      if (!termMap.has(key)) {
-        termMap.set(key, {
-          key,
-          semester: sem,
-          year: yr,
-          termCode: formatSemesterYearToMmmYy(sem, yr),
-          sortOrder: getTermSortOrder(sem, yr, ''),
-        });
-      }
-    }
-
-    const sorted = Array.from(termMap.values()).sort((a, b) => b.sortOrder - a.sortOrder);
-    return sorted.length > 0 ? sorted : fallback;
+    return fallback;
   } catch {
     return fallback;
   }
@@ -166,45 +158,71 @@ export async function fetchExamScheduleTermBundle(
 
   const normSem = normalizeSeasonName(term.semester);
 
-  const [rawCourses, rawScheds, rawStudents, lecturerRes, examSchedRes] = await Promise.all([
-    fetchAll<any>((from, to) =>
+  const [coreOfferingsRes, coreLecturersRes, rawScheds, rawStudents, examSchedRes] =
+    await Promise.all([
+      loadCoreOfferingsForTerm({
+        semester: normSem,
+        year: term.year,
+        termCode: term.termCode,
+      }),
+      loadCorePeopleAsLecturerRows(),
+      fetchAll<any>((from, to) =>
+        supabase
+          .from('sched_list')
+          .select('id, semester, year, class, desc, date, slot, lecturer1, lecturer2, room')
+          .ilike('semester', normSem)
+          .eq('year', term.year)
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAll<any>((from, to) =>
+        supabase
+          .from('std_list')
+          .select('id, class, std_id_vn, name, status')
+          .ilike('semester', normSem)
+          .eq('year', term.year)
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
       supabase
-        .from('course_list')
-        .select('id, semester, year, half, stt, class_name, subject_code, subject_name, lecturers, number_of_student, start_day, end_day')
+        .from('exam_schedules')
+        .select('*')
         .ilike('semester', normSem)
         .eq('year', term.year)
-        .order('id', { ascending: true })
-        .range(from, to)
-    ),
-    fetchAll<any>((from, to) =>
-      supabase
-        .from('sched_list')
-        .select('id, semester, year, class, desc, date, slot, lecturer1, lecturer2, room')
-        .ilike('semester', normSem)
-        .eq('year', term.year)
-        .order('id', { ascending: true })
-        .range(from, to)
-    ),
-    fetchAll<any>((from, to) =>
-      supabase
-        .from('std_list')
-        .select('id, class, std_id_vn, name, status')
-        .ilike('semester', normSem)
-        .eq('year', term.year)
-        .order('id', { ascending: true })
-        .range(from, to)
-    ),
-    supabase.from('lecturer').select('*'),
-    supabase
-      .from('exam_schedules')
-      .select('*')
-      .ilike('semester', normSem)
-      .eq('year', term.year)
-      .order('exam_date', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true }),
+        .order('exam_date', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true }),
+    ]);
+
+  // Transparent fallback to legacy `course_list` / `lecturer` ONLY if core tables are empty/missing
+  const legacyHidden = isLegacyTablesHidden();
+  if (legacyHidden && coreOfferingsRes.offerings.length === 0) {
+    recordBlockedLegacyRead('course_list', 'examScheduleService.loadExamTermBundle');
+  }
+  if (legacyHidden && coreLecturersRes.rows.length === 0) {
+    recordBlockedLegacyRead('lecturer', 'examScheduleService.loadExamTermBundle');
+  }
+  const [legacyCourses, legacyLecturerRes] = await Promise.all([
+    !legacyHidden && coreOfferingsRes.offerings.length === 0
+      ? fetchAll<any>((from, to) =>
+          supabase
+            .from('course_list')
+            .select(
+              'id, semester, year, half, stt, class_name, subject_code, subject_name, lecturers, number_of_student, start_day, end_day'
+            )
+            .ilike('semester', normSem)
+            .eq('year', term.year)
+            .order('id', { ascending: true })
+            .range(from, to)
+        )
+      : Promise.resolve([] as any[]),
+    !legacyHidden && coreLecturersRes.rows.length === 0
+      ? supabase.from('lecturer').select('*')
+      : Promise.resolve({ data: null as DbLecturerRow[] | null }),
   ]);
 
-  const lecturerRows = (lecturerRes.data || []) as DbLecturerRow[];
+  const lecturerRows = (
+    coreLecturersRes.rows.length > 0 ? coreLecturersRes.rows : legacyLecturerRes.data || []
+  ) as DbLecturerRow[];
   const lecturerLookup = buildDbLecturerLookup(lecturerRows);
 
   const resolveName = (rawHandle?: string | null): string => {
@@ -215,33 +233,61 @@ export async function fetchExamScheduleTermBundle(
 
   // Deduplicate courses by className while preserving informative metadata
   const courseMap = new Map<string, ExamCourseRow>();
-  for (const row of rawCourses) {
-    const className = String(row.class_name || '').trim();
-    if (!className) continue;
-    const key = normalizeIdentifier(className);
-    if (courseMap.has(key)) continue;
+  if (coreOfferingsRes.offerings.length > 0) {
+    for (const off of coreOfferingsRes.offerings) {
+      const className = off.className;
+      if (!className) continue;
+      const key = normalizeIdentifier(className);
+      if (courseMap.has(key)) continue;
 
-    const rawLecHandles = String(row.lecturers || '')
-      .split(/[,;/|]+/)
-      .map((s) => resolveName(s))
-      .filter(Boolean);
+      const resolvedLecturers = off.lecturerHandles
+        .map((h) => resolveName(h))
+        .filter(Boolean);
 
-    const numStd = Number.parseInt(String(row.number_of_student ?? ''), 10);
+      courseMap.set(key, {
+        key,
+        stt: 0,
+        subjectCode: off.subjectCode,
+        subjectName: off.subjectName,
+        className,
+        semester: normSem,
+        year: term.year,
+        half: off.half,
+        courseLecturers: Array.from(new Set(resolvedLecturers)),
+        numberOfStudent: off.numberOfStudent,
+        startDay: off.startDay,
+        endDay: off.endDay,
+      });
+    }
+  } else {
+    for (const row of legacyCourses) {
+      const className = String(row.class_name || '').trim();
+      if (!className) continue;
+      const key = normalizeIdentifier(className);
+      if (courseMap.has(key)) continue;
 
-    courseMap.set(key, {
-      key,
-      stt: 0,
-      subjectCode: String(row.subject_code || '').trim().toUpperCase(),
-      subjectName: String(row.subject_name || '').trim(),
-      className,
-      semester: normSem,
-      year: term.year,
-      half: String(row.half || '').trim(),
-      courseLecturers: Array.from(new Set(rawLecHandles)),
-      numberOfStudent: Number.isFinite(numStd) ? numStd : undefined,
-      startDay: row.start_day ? String(row.start_day).trim() : undefined,
-      endDay: row.end_day ? String(row.end_day).trim() : undefined,
-    });
+      const rawLecHandles = String(row.lecturers || '')
+        .split(/[,;/|]+/)
+        .map((s) => resolveName(s))
+        .filter(Boolean);
+
+      const numStd = Number.parseInt(String(row.number_of_student ?? ''), 10);
+
+      courseMap.set(key, {
+        key,
+        stt: 0,
+        subjectCode: String(row.subject_code || '').trim().toUpperCase(),
+        subjectName: String(row.subject_name || '').trim(),
+        className,
+        semester: normSem,
+        year: term.year,
+        half: String(row.half || '').trim(),
+        courseLecturers: Array.from(new Set(rawLecHandles)),
+        numberOfStudent: Number.isFinite(numStd) ? numStd : undefined,
+        startDay: row.start_day ? String(row.start_day).trim() : undefined,
+        endDay: row.end_day ? String(row.end_day).trim() : undefined,
+      });
+    }
   }
 
   const courses = Array.from(courseMap.values())

@@ -5,6 +5,13 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { createServer as createViteServer } from 'vite';
+import {
+  SEASON_ORDER,
+  type SeasonName,
+  type SyncModules,
+  runSwin360Sync,
+  testSwin360Cookie,
+} from './server/swin360Sync.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
@@ -97,10 +104,10 @@ async function fetchWithTimeout(
   }
 }
 
-async function verifyBearerUser(req: Request): Promise<{ ok: boolean; error?: string }> {
+async function verifyBearerUser(req: Request): Promise<{ ok: boolean; token?: string; error?: string }> {
   const authHeader = req.headers.authorization || '';
   if (!authHeader.startsWith('Bearer ')) {
-    return { ok: false, error: 'Vui lòng đăng nhập lại trước khi tải transcript.' };
+    return { ok: false, error: 'Vui lòng đăng nhập lại trước khi thực hiện thao tác.' };
   }
 
   const token = authHeader.slice(7).trim();
@@ -113,7 +120,7 @@ async function verifyBearerUser(req: Request): Promise<{ ok: boolean; error?: st
     if (error || !data?.user) {
       return { ok: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' };
     }
-    return { ok: true };
+    return { ok: true, token };
   } catch {
     return { ok: false, error: 'Không thể xác thực phiên đăng nhập.' };
   }
@@ -273,6 +280,142 @@ async function startServer() {
       }
       const message = err instanceof Error ? err.message : 'network error';
       res.status(502).json({ error: message.slice(0, 80) });
+    }
+  });
+
+  // =========================================================================
+  // Data Sync Manager API (port of recommendation/03_from_swin360_to_supabase_v2.py)
+  // =========================================================================
+  const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+
+  app.get('/api/data-sync/status', async (req: Request, res: Response) => {
+    const authResult = await verifyBearerUser(req);
+    if (!authResult.ok) {
+      res.status(401).json({ error: authResult.error });
+      return;
+    }
+    res.json({
+      hasServiceRoleKey: Boolean(SUPABASE_SERVICE_ROLE_KEY),
+      supabaseUrlConfigured: Boolean(SUPABASE_URL),
+    });
+  });
+
+  app.post('/api/data-sync/test-cookie', async (req: Request, res: Response) => {
+    const authResult = await verifyBearerUser(req);
+    if (!authResult.ok) {
+      res.status(401).json({ error: authResult.error });
+      return;
+    }
+    const rawCookies = typeof req.body?.cookies === 'string' ? req.body.cookies : '';
+    const { header: cookieHeader, hasPhpSessId } = parseAndSanitizeCookies(rawCookies);
+    if (!hasPhpSessId || !cookieHeader) {
+      res.status(400).json({ error: 'Thiếu hoặc sai định dạng PHPSESSID.' });
+      return;
+    }
+
+    const result = await testSwin360Cookie(cookieHeader);
+    if (!result.ok) {
+      res.status(401).json({ error: result.error || 'Cookie không hợp lệ.' });
+      return;
+    }
+    res.json({ ok: true, terms: result.terms });
+  });
+
+  app.post('/api/data-sync/run', async (req: Request, res: Response) => {
+    const authResult = await verifyBearerUser(req);
+    if (!authResult.ok) {
+      res.status(401).json({ error: authResult.error });
+      return;
+    }
+
+    const rawCookies = typeof req.body?.cookies === 'string' ? req.body.cookies : '';
+    const { header: cookieHeader, hasPhpSessId } = parseAndSanitizeCookies(rawCookies);
+    if (!hasPhpSessId || !cookieHeader) {
+      res.status(400).json({ error: 'Thiếu hoặc sai định dạng PHPSESSID.' });
+      return;
+    }
+
+    const isValidSeason = (v: unknown): v is SeasonName =>
+      typeof v === 'string' && (SEASON_ORDER as readonly string[]).includes(v);
+
+    const fromSeason = isValidSeason(req.body?.fromSeason) ? req.body.fromSeason : 'Fall';
+    const toSeason = isValidSeason(req.body?.toSeason) ? req.body.toSeason : fromSeason;
+    const fromYear = Number(req.body?.fromYear);
+    const toYear = Number(req.body?.toYear);
+    if (
+      !Number.isInteger(fromYear) ||
+      !Number.isInteger(toYear) ||
+      fromYear < 2019 ||
+      fromYear > 2035 ||
+      toYear < 2019 ||
+      toYear > 2035
+    ) {
+      res.status(400).json({ error: 'Năm học không hợp lệ (2019–2035).' });
+      return;
+    }
+
+    const rawMod = (req.body?.modules && typeof req.body.modules === 'object') ? req.body.modules : {};
+    const modules: SyncModules = {
+      offerings: Boolean(rawMod.offerings),
+      roster: Boolean(rawMod.roster),
+      schedule: Boolean(rawMod.schedule),
+      attendance: Boolean(rawMod.attendance),
+      preterm: Boolean(rawMod.preterm),
+      lecturers: Boolean(rawMod.lecturers),
+      students: Boolean(rawMod.students),
+      transcripts: Boolean(rawMod.transcripts),
+    };
+
+    const syncLegacy = Boolean(req.body?.syncLegacy);
+    const syncCore = Boolean(req.body?.syncCore);
+    const dryRun = Boolean(req.body?.dryRun);
+
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    };
+    req.on('close', onClose);
+    res.on('close', onClose);
+
+    const emit = (event: unknown) => {
+      if (res.writableEnded || res.destroyed) return;
+      res.write(`${JSON.stringify(event)}\n`);
+    };
+
+    const usingServiceRole = Boolean(SUPABASE_SERVICE_ROLE_KEY);
+    try {
+      await runSwin360Sync(
+        {
+          cookieHeader,
+          fromSeason,
+          fromYear,
+          toSeason,
+          toYear,
+          modules,
+          syncLegacy,
+          syncCore,
+          dryRun,
+          supabaseUrl: SUPABASE_URL,
+          supabaseKey: usingServiceRole ? SUPABASE_SERVICE_ROLE_KEY : SUPABASE_ANON_KEY,
+          userJwt: authResult.token,
+          usingServiceRole,
+          signal: abortController.signal,
+        },
+        emit
+      );
+    } finally {
+      req.off('close', onClose);
+      res.off('close', onClose);
+      if (!res.writableEnded) {
+        res.end();
+      }
     }
   });
 

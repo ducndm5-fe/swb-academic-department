@@ -13,6 +13,11 @@ import { fetchAll } from '../supabaseLoader';
 import { normalizeTermCode } from '../closedCoursesService';
 import { isStudentActiveStatus } from '../reschedule/conflictChecker';
 import { formatTermMmmYy } from './slotRules';
+import {
+  loadCoreAllOfferings,
+  loadCorePeopleFull,
+} from '../../services/coreAcademicService';
+import { isLegacyTablesHidden, recordBlockedLegacyRead } from '../../services/legacyHideConfig';
 
 function normalizeArrangementDisplayName(rawName: string | null | undefined, fallbackTermCode: string): string {
   const cleanName = (rawName || '').trim();
@@ -140,26 +145,9 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
   let lecturerError: string | null = null;
   let stdListError: string | null = null;
 
-  const [lecRes, courseRes, stdRes] = await Promise.all([
-    fetchAll<any>(async (from, to) => {
-      const res = await (supabase as any)
-        .from('lecturer')
-        .select('id, full_name, email_fpt, email, major, title, fulltime_parttime')
-        .order('id', { ascending: true })
-        .range(from, to);
-      return { data: res.data ?? null, error: res.error };
-    }).catch((err) => {
-      lecturerError = err?.message || 'Lỗi tải bảng lecturer';
-      return [] as any[];
-    }),
-    fetchAll<any>(async (from, to) => {
-      const res = await (supabase as any)
-        .from('course_list')
-        .select('id, semester, year, half, class_name, subject_code, subject_name')
-        .order('id', { ascending: true })
-        .range(from, to);
-      return { data: res.data ?? null, error: res.error };
-    }).catch(() => [] as any[]),
+  const [coreLecRes, coreCourseRes, stdRes] = await Promise.all([
+    loadCorePeopleFull().catch(() => ({ rows: [], source: 'legacy' as const })),
+    loadCoreAllOfferings().catch(() => ({ rows: [], source: 'legacy' as const })),
     fetchAll<any>(async (from, to) => {
       const res = await (supabase as any)
         .from('std_list')
@@ -173,8 +161,41 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
     }),
   ]);
 
-  rawLecturers = lecRes;
-  rawCourses = courseRes;
+  const legacyHidden = isLegacyTablesHidden();
+  if (legacyHidden && coreLecRes.rows.length === 0) {
+    recordBlockedLegacyRead('lecturer', 'arrangementService');
+  }
+  if (legacyHidden && coreCourseRes.rows.length === 0) {
+    recordBlockedLegacyRead('course_list', 'arrangementService');
+  }
+  const [fallbackLec, fallbackCourses] = await Promise.all([
+    !legacyHidden && coreLecRes.rows.length === 0
+      ? fetchAll<any>(async (from, to) => {
+          const res = await (supabase as any)
+            .from('lecturer')
+            .select('id, full_name, email_fpt, email, major, title, fulltime_parttime')
+            .order('id', { ascending: true })
+            .range(from, to);
+          return { data: res.data ?? null, error: res.error };
+        }).catch((err) => {
+          lecturerError = err?.message || 'Lỗi tải bảng lecturer';
+          return [] as any[];
+        })
+      : Promise.resolve([] as any[]),
+    !legacyHidden && coreCourseRes.rows.length === 0
+      ? fetchAll<any>(async (from, to) => {
+          const res = await (supabase as any)
+            .from('course_list')
+            .select('id, semester, year, half, class_name, subject_code, subject_name')
+            .order('id', { ascending: true })
+            .range(from, to);
+          return { data: res.data ?? null, error: res.error };
+        }).catch(() => [] as any[])
+      : Promise.resolve([] as any[]),
+  ]);
+
+  rawLecturers = coreLecRes.rows.length > 0 ? coreLecRes.rows : fallbackLec;
+  rawCourses = coreCourseRes.rows.length > 0 ? coreCourseRes.rows : fallbackCourses;
   rawStdList = stdRes;
 
   // 1. Parse lecturers: key is prefix before '@' of email_fpt

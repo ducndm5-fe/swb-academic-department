@@ -302,7 +302,8 @@ export type ActiveTab =
   | 'exam_evidence'
   | 'roll_call_attendance'
   | 'transcript_pool'
-  | 'qr_pool';
+  | 'qr_pool'
+  | 'data_sync';
 
 export interface NEPlanRecord {
   id: string;

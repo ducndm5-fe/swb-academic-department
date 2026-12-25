@@ -41,6 +41,7 @@ import {
   FileStack,
   QrCode,
   Package,
+  RefreshCw,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -83,6 +84,7 @@ const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   roll_call_attendance: <UserCheck className="w-[18px] h-[18px] shrink-0" />,
   transcript_pool: <FileStack className="w-[18px] h-[18px] shrink-0" />,
   qr_pool: <QrCode className="w-[18px] h-[18px] shrink-0" />,
+  data_sync: <RefreshCw className="w-[18px] h-[18px] shrink-0" />,
 };
 
 interface SectionTheme {
@@ -225,8 +227,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [collapsedGroups]);
 
-  // Auto-expand the group containing the active route
+  // Auto-expand the group containing the active route (or Tools & Data for data_sync)
   useEffect(() => {
+    if (activeView === 'data_sync') {
+      setIsToolsOpen(true);
+      return;
+    }
     const activeSection = NAV_SECTIONS.find((sec) => sec.itemIds.includes(activeView));
     if (activeSection && collapsedGroups[activeSection.id]) {
       setCollapsedGroups((prev) => ({ ...prev, [activeSection.id]: false }));
@@ -508,6 +514,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </span>
               )}
             </button>
+
+            <NavLink
+              to={TAB_TO_PATH.data_sync}
+              onClick={() => setIsMobileOpen(false)}
+              title="Data sync & schema (Swin360 v2 + ERD)"
+              className={({ isActive }) =>
+                `w-full flex items-center rounded-[var(--radius-md)] text-[13px] transition-colors h-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/35 ${
+                  collapsed ? 'justify-center px-0' : 'justify-between gap-2.5 px-3'
+                } ${
+                  isActive
+                    ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                    : 'font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary'
+                }`
+              }
+            >
+              <span className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
+                <RefreshCw className="w-[17px] h-[17px] shrink-0" />
+                {!collapsed && <span className="truncate whitespace-nowrap">Data sync &amp; schema</span>}
+              </span>
+            </NavLink>
 
             {onOpenSupabaseHub && (
               <button

@@ -1,4 +1,9 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import {
+  loadCoreLecturerSuggestions,
+  loadCoreOfferingSummaries,
+  loadCoreTerms,
+} from './coreAcademicService';
 import { formatSemesterYearToMmmYy, normalizeSeasonName } from '../utils/gcedSurvey/termFormat';
 import {
   CanvasAccessBundle,
@@ -241,22 +246,12 @@ export async function loadCanvasAccessBundle(): Promise<CanvasAccessBundle> {
   const tableState = await probeCanvasTables();
   const hasAllTables = tableState.staffTable && tableState.coursesTable && tableState.entriesTable;
 
-  // Always load course_list and lecturer from Supabase for live reconciliation
-  const [rawCourseList, rawLecturers, staffRes, coursesRes, entriesRes] = await Promise.all([
-    fetchAll<any>((from, to) =>
-      supabase
-        .from('course_list')
-        .select('id, semester, year, class_name, subject_code, subject_name, lecturers, number_of_student')
-        .order('id', { ascending: true })
-        .range(from, to)
-    ).catch(() => []),
-    fetchAll<any>((from, to) =>
-      supabase
-        .from('lecturer')
-        .select('id, full_name, local_user, email, email_au, email_fpt')
-        .order('id', { ascending: true })
-        .range(from, to)
-    ).catch(() => []),
+  // Load normalized offerings (core_class_offerings + core_class_lecturers) & core_people,
+  // falling back transparently to legacy course_list / lecturer if not populated yet.
+  const [offeringRes, lecturerRes, termsRes, staffRes, coursesRes, entriesRes] = await Promise.all([
+    loadCoreOfferingSummaries(),
+    loadCoreLecturerSuggestions(),
+    loadCoreTerms({ onlyWithOfferings: true }).catch(() => ({ terms: [], source: 'legacy' as const })),
     hasAllTables
       ? supabase
           .from('canvas_access_staff')
@@ -289,55 +284,16 @@ export async function loadCanvasAccessBundle(): Promise<CanvasAccessBundle> {
       : Promise.resolve({ data: null, error: { code: '42P01' } }),
   ]);
 
-  // Summarize course_list by (semester Mmm-YY, subj_code)
-  const summaryMap = new Map<string, CourseListSummaryItem>();
-  for (const row of rawCourseList) {
-    const semRaw = normalizeSeasonName(row.semester);
-    const yr = Number(row.year);
-    const subjCode = String(row.subject_code || '').trim().toUpperCase();
-    if (!semRaw || !Number.isFinite(yr) || !subjCode) continue;
-    const semester = formatSemesterYearToMmmYy(semRaw, yr);
-    const key = `${semester}::${subjCode}`;
-    let existing = summaryMap.get(key);
-    if (!existing) {
-      existing = {
-        semester,
-        subj_code: subjCode,
-        subj_name: String(row.subject_name || '').trim(),
-        class_names: [],
-        lecturer_handles: [],
-        total_students: 0,
-      };
-      summaryMap.set(key, existing);
-    }
-    const cls = String(row.class_name || '').trim();
-    if (cls && !existing.class_names.includes(cls)) existing.class_names.push(cls);
-    if (!existing.subj_name && row.subject_name) {
-      existing.subj_name = String(row.subject_name).trim();
-    }
-    for (const h of parseLecturerTokens(row.lecturers)) {
-      if (!existing.lecturer_handles.includes(h)) existing.lecturer_handles.push(h);
-    }
-    const nStu = Number(row.number_of_student);
-    if (Number.isFinite(nStu) && nStu > 0) existing.total_students += nStu;
-  }
-  const courseListItems = Array.from(summaryMap.values());
+  const courseListItems: CourseListSummaryItem[] = offeringRes.items.map((item) => ({
+    semester: item.semester,
+    subj_code: item.subj_code,
+    subj_name: item.subj_name,
+    class_names: item.class_names,
+    lecturer_handles: item.lecturer_handles,
+    total_students: item.total_students,
+  }));
 
-  // Normalize lecturer suggestions
-  const seenLec = new Set<string>();
-  const availableLecturers: CanvasAccessBundle['availableLecturers'] = [];
-  for (const l of rawLecturers) {
-    const handle = normalizeHandle(l.local_user || l.email_fpt || l.email);
-    if (!handle || seenLec.has(handle)) continue;
-    seenLec.add(handle);
-    availableLecturers.push({
-      handle,
-      fullName: String(l.full_name || handle).trim(),
-      emailFe: String(l.email_fpt || l.email || `${handle}@fe.edu.vn`).trim(),
-      emailSwin: String(l.email_au || '').trim(),
-    });
-  }
-  availableLecturers.sort((a, b) => a.handle.localeCompare(b.handle));
+  const availableLecturers: CanvasAccessBundle['availableLecturers'] = lecturerRes.lecturers;
 
   let staff: CanvasStaffMember[];
   let courses: CanvasCourseRow[];
@@ -359,6 +315,9 @@ export async function loadCanvasAccessBundle(): Promise<CanvasAccessBundle> {
   }
 
   const termSet = new Set<string>();
+  for (const t of termsRes.terms) {
+    if (t.termCode) termSet.add(t.termCode);
+  }
   for (const c of courses) {
     if (c.semester) termSet.add(normalizeTermCode(c.semester));
   }

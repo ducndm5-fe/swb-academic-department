@@ -31,6 +31,7 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   roll_call_attendance: '/roll-call-attendance',
   transcript_pool: '/transcript-pool',
   qr_pool: '/qr-pool',
+  data_sync: '/data-sync',
 };
 
 export interface NavSection {
@@ -109,6 +110,7 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   },
   { id: 'transcript_pool', path: TAB_TO_PATH.transcript_pool, label: 'Transcript pool' },
   { id: 'qr_pool', path: TAB_TO_PATH.qr_pool, label: 'QR pool' },
+  { id: 'data_sync', path: TAB_TO_PATH.data_sync, label: 'Data sync & schema' },
 ];
 
 const PATH_TO_TAB_MAP = new Map<string, ActiveTab>(

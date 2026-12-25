@@ -28,6 +28,7 @@ import { GcedLecturersAdminView } from './components/gcedLecturers/GcedLecturers
 import { CanvasAccessView } from './components/canvasAccess/CanvasAccessView';
 import { QrPoolView } from './components/materialSupport/QrPoolView';
 import { TranscriptPoolView } from './components/materialSupport/TranscriptPoolView';
+import { DataSyncHubView } from './components/dataSync/DataSyncHubView';
 import { ExamDocumentsHandoff } from './types/examSchedule';
 import { AcademicRulesHelpModal } from './components/AcademicRulesHelpModal';
 import { CourseDetailDrawer } from './components/CourseDetailDrawer';
@@ -126,6 +127,7 @@ function AcademicAppContent() {
   const [hasVisitedCanvasAccess, setHasVisitedCanvasAccess] = useState<boolean>(false);
   const [hasVisitedTranscriptPool, setHasVisitedTranscriptPool] = useState<boolean>(false);
   const [hasVisitedQrPool, setHasVisitedQrPool] = useState<boolean>(false);
+  const [hasVisitedDataSync, setHasVisitedDataSync] = useState<boolean>(false);
   const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
   useEffect(() => {
@@ -157,6 +159,8 @@ function AcademicAppContent() {
       setHasVisitedTranscriptPool(true);
     } else if (activeView === 'qr_pool') {
       setHasVisitedQrPool(true);
+    } else if (activeView === 'data_sync') {
+      setHasVisitedDataSync(true);
     }
   }, [activeView]);
 
@@ -321,7 +325,8 @@ function AcademicAppContent() {
     activeView === 'exam_evidence' ||
     activeView === 'roll_call_attendance' ||
     activeView === 'transcript_pool' ||
-    activeView === 'qr_pool';
+    activeView === 'qr_pool' ||
+    activeView === 'data_sync';
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-app-bg text-ink-primary font-sans">
@@ -420,6 +425,14 @@ function AcademicAppContent() {
             aria-hidden={activeView !== 'qr_pool'}
           >
             <QrPoolView datasetStudents={dataset.students} />
+          </div>
+        )}
+        {(hasVisitedDataSync || activeView === 'data_sync') && (
+          <div
+            className={activeView === 'data_sync' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'data_sync'}
+          >
+            <DataSyncHubView onReloadDataset={() => void fetchAcademicData()} />
           </div>
         )}
         {!isStandaloneView && dataset.isLoading ? (

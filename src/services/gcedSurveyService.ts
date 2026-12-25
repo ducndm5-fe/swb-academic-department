@@ -25,6 +25,8 @@ import {
   normalizeSeasonName,
   normalizeSurveyHalf,
 } from '../utils/gcedSurvey/termFormat';
+import { loadCorePeopleAsLecturerRows } from './coreAcademicService';
+import { isLegacyTablesHidden, recordBlockedLegacyRead } from './legacyHideConfig';
 import {
   buildDbLecturerLookup,
   DbLecturerRow,
@@ -351,7 +353,14 @@ export async function loadGcedSurveyState(): Promise<GcedSurveyDatabaseState> {
           .order('submitted_at', { ascending: false })
           .range(from, to)
       ),
-      supabase.from('lecturer').select('*'),
+      loadCorePeopleAsLecturerRows().then(async (res) => {
+        if (res.rows.length > 0) return { data: res.rows, error: null };
+        if (isLegacyTablesHidden()) {
+          recordBlockedLegacyRead('lecturer', 'gcedSurveyService');
+          return { data: [], error: null };
+        }
+        return supabase.from('lecturer').select('*');
+      }),
     ]);
 
   if (settingsRes.error) throw settingsRes.error;

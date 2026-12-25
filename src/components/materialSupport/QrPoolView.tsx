@@ -14,12 +14,13 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { Student } from '../../types';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import {
-  formatSemesterYearToMmmYy,
-  getTermSortOrder,
-  normalizeSeasonName,
-} from '../../utils/gcedSurvey/termFormat';
+  CoreClassOption,
+  CoreTermOption,
+  loadCoreClassesByTerm,
+  loadCoreClassStudents,
+  loadCoreTerms,
+} from '../../services/coreAcademicService';
 import { Button, EmptyState, ModalShell, SectionCard } from '../ui';
 
 interface QrPoolViewProps {
@@ -37,21 +38,6 @@ interface QrStudentItem {
   dataUrl?: string;
 }
 
-interface TermOption {
-  key: string;
-  semester: string;
-  year: number;
-  label: string;
-  sortOrder: number;
-}
-
-interface ClassOption {
-  className: string;
-  subjectCode: string;
-  subjectName: string;
-  expectedCount: number;
-}
-
 const SIZE_LEVELS: Array<{
   value: number;
   bitmapPx: number;
@@ -65,26 +51,6 @@ const SIZE_LEVELS: Array<{
   { value: 350, bitmapPx: 500, label: '350px', maxWidthClass: 'max-w-[212px]' },
   { value: 400, bitmapPx: 580, label: '400px', maxWidthClass: 'max-w-full' },
 ];
-
-const PAGE_SIZE = 1000;
-
-async function fetchAllRows<T>(
-  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>
-): Promise<T[]> {
-  const all: T[] = [];
-  let from = 0;
-  while (true) {
-    const to = from + PAGE_SIZE - 1;
-    const { data, error } = await buildQuery(from, to);
-    if (error) throw error;
-    const batch = data || [];
-    all.push(...batch);
-    if (batch.length < PAGE_SIZE) break;
-    from += PAGE_SIZE;
-    if (from > 20000) break;
-  }
-  return all;
-}
 
 function parseStudentIds(raw: string, deduplicate: boolean): string[] {
   const tokens = raw
@@ -112,11 +78,11 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
   const [rawIdsText, setRawIdsText] = useState<string>('');
   const [deduplicate, setDeduplicate] = useState<boolean>(true);
 
-  // Mode 2: By Class (Supabase read-only)
-  const [terms, setTerms] = useState<TermOption[]>([]);
+  // Mode 2: By Class (reads terms / core_class_offerings / core_courses with legacy fallback)
+  const [terms, setTerms] = useState<CoreTermOption[]>([]);
   const [isLoadingTerms, setIsLoadingTerms] = useState<boolean>(false);
   const [selectedTermKey, setSelectedTermKey] = useState<string>('');
-  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [classes, setClasses] = useState<CoreClassOption[]>([]);
   const [isLoadingClasses, setIsLoadingClasses] = useState<boolean>(false);
   const [classSearch, setClassSearch] = useState<string>('');
   const [selectedClassName, setSelectedClassName] = useState<string>('');
@@ -213,54 +179,24 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
     }
   }, [activeSizeConfig.bitmapPx, items, renderQrBitmaps]);
 
-  // Load available terms from course_list when user opens "By class" mode
+  // Load available terms from normalized `terms` table (with fallback to `course_list`)
   useEffect(() => {
     if (mode !== 'class' || terms.length > 0) return;
-    if (!isSupabaseConfigured()) {
-      setClassError('Chưa cấu hình kết nối Supabase.');
-      return;
-    }
 
     let cancelled = false;
     const loadTerms = async () => {
       setIsLoadingTerms(true);
       setClassError(null);
       try {
-        const rows = await fetchAllRows<{ semester: string | null; year: number | null }>(
-          (from, to) =>
-            supabase
-              .from('course_list')
-              .select('semester, year')
-              .order('year', { ascending: false })
-              .range(from, to)
-        );
-
+        const { terms: loaded } = await loadCoreTerms({ onlyWithOfferings: true });
         if (cancelled) return;
-        const map = new Map<string, TermOption>();
-        for (const row of rows) {
-          const sem = normalizeSeasonName(row.semester);
-          const yr = Number(row.year);
-          if (!sem || !Number.isFinite(yr) || yr <= 0) continue;
-          const key = `${sem}|${yr}`;
-          if (!map.has(key)) {
-            map.set(key, {
-              key,
-              semester: sem,
-              year: yr,
-              label: formatSemesterYearToMmmYy(sem, yr) || `${sem} ${yr}`,
-              sortOrder: getTermSortOrder(sem, yr, ''),
-            });
-          }
-        }
-
-        const sorted = Array.from(map.values()).sort((a, b) => b.sortOrder - a.sortOrder);
-        setTerms(sorted);
-        if (sorted.length > 0) {
-          setSelectedTermKey((prev) => prev || sorted[0].key);
+        setTerms(loaded);
+        if (loaded.length > 0) {
+          setSelectedTermKey((prev) => prev || loaded[0].key);
         }
       } catch (err: any) {
         if (!cancelled) {
-          setClassError(err?.message || 'Không thể tải danh sách kỳ học từ course_list.');
+          setClassError(err?.message || 'Không thể tải danh sách kỳ học.');
         }
       } finally {
         if (!cancelled) setIsLoadingTerms(false);
@@ -273,7 +209,7 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
     };
   }, [mode, terms.length]);
 
-  // Load classes when selectedTermKey changes
+  // Load classes from `core_class_offerings` + `core_courses` (with fallback to `course_list`)
   useEffect(() => {
     if (mode !== 'class' || !selectedTermKey) return;
     const selectedTerm = terms.find((t) => t.key === selectedTermKey);
@@ -286,44 +222,11 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
       setClasses([]);
       setSelectedClassName('');
       try {
-        const rows = await fetchAllRows<{
-          class_name: string | null;
-          subject_code: string | null;
-          subject_name: string | null;
-          number_of_student: number | string | null;
-        }>((from, to) =>
-          supabase
-            .from('course_list')
-            .select('class_name, subject_code, subject_name, number_of_student')
-            .ilike('semester', selectedTerm.semester)
-            .eq('year', selectedTerm.year)
-            .order('class_name', { ascending: true })
-            .range(from, to)
-        );
-
+        const { classes: loaded } = await loadCoreClassesByTerm(selectedTerm);
         if (cancelled) return;
-        const map = new Map<string, ClassOption>();
-        for (const row of rows) {
-          const className = String(row.class_name || '').trim();
-          if (!className) continue;
-          const key = className.toUpperCase();
-          if (!map.has(key)) {
-            const countNum = Number.parseInt(String(row.number_of_student ?? ''), 10);
-            map.set(key, {
-              className,
-              subjectCode: String(row.subject_code || '').trim(),
-              subjectName: String(row.subject_name || '').trim(),
-              expectedCount: Number.isFinite(countNum) ? countNum : 0,
-            });
-          }
-        }
-
-        const sorted = Array.from(map.values()).sort((a, b) =>
-          a.className.localeCompare(b.className)
-        );
-        setClasses(sorted);
-        if (sorted.length > 0) {
-          setSelectedClassName(sorted[0].className);
+        setClasses(loaded);
+        if (loaded.length > 0) {
+          setSelectedClassName(loaded[0].className);
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -386,39 +289,12 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
     setIsLoadingStudents(true);
     setClassError(null);
     try {
-      const rows = await fetchAllRows<{
-        id: number | string;
-        class: string | null;
-        std_id_vn: string | null;
-        name: string | null;
-        status: string | null;
-      }>((from, to) =>
-        supabase
-          .from('std_list')
-          .select('id, class, std_id_vn, name, status')
-          .ilike('semester', selectedTerm.semester)
-          .eq('year', selectedTerm.year)
-          .ilike('class', selectedClassName)
-          .order('std_id_vn', { ascending: true })
-          .range(from, to)
+      const nextItems: QrStudentItem[] = await loadCoreClassStudents(
+        selectedTerm,
+        selectedClassName,
+        deduplicate,
+        studentLookup
       );
-
-      const seen = new Set<string>();
-      const nextItems: QrStudentItem[] = [];
-      for (const row of rows) {
-        const studentId = String(row.std_id_vn || '').trim().toUpperCase();
-        if (!studentId) continue;
-        if (deduplicate && seen.has(studentId)) continue;
-        seen.add(studentId);
-        const matched = studentLookup.get(studentId);
-        nextItems.push({
-          id: `${studentId}-${row.id}`,
-          studentId,
-          fullName: String(row.name || '').trim() || matched?.full_name || undefined,
-          className: String(row.class || selectedClassName).trim(),
-          status: String(row.status || '').trim() || undefined,
-        });
-      }
 
       if (nextItems.length === 0) {
         setClassError(

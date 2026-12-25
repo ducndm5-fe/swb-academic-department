@@ -34,6 +34,13 @@ import { parseCourseLevel } from './courseLevel';
 import { isGCOrVOVCourse } from './studentProfile';
 import { setRuntimeMinorsCatalog, syncMinorCoursesIntoCatalog } from './minorRules';
 import { populateCatalogWithAddedCourses } from './addedCoursesService';
+import {
+  loadCoreOpenCourseCodes,
+  loadCoreStudents,
+  loadCoreTerms,
+  loadCoreTranscripts,
+} from '../services/coreAcademicService';
+import { isLegacyTablesHidden, recordBlockedLegacyRead } from '../services/legacyHideConfig';
 import * as XLSX from 'xlsx';
 
 export interface TermKey {
@@ -158,48 +165,27 @@ export async function getAvailableTermsFromSupabase(forceRefresh = false): Promi
 
   inFlightTermsPromise = (async () => {
     try {
-      // Attempt to query course_list for distinct terms
-      const { data, error } = await supabase
-        .from('course_list')
-        .select('semester, year, half')
-        .limit(500);
-
-      if (error || !data || data.length === 0) {
-        cachedAvailableTerms = fallbackTerms;
-        return fallbackTerms;
-      }
-
-      const termMap = new Map<string, AvailableTermOption>();
-
-      for (const row of data) {
-        if (!row.semester || !row.year) continue;
-        const sem = String(row.semester).trim();
-        const yr = parseInt(String(row.year), 10);
-        if (isNaN(yr)) continue;
-        const h = row.half ? String(row.half).trim() : undefined;
-
-        const key = `${sem}_${yr}_${h || ''}`.toLowerCase();
-        if (!termMap.has(key)) {
-          const info = computeTermInfo(sem, yr, h);
-          const halfText = h && !h.toLowerCase().includes('không') ? ` (${h})` : '';
-          termMap.set(key, {
-            semester: sem,
-            year: yr,
-            half: h,
-            label: `${sem} ${yr}${halfText}`,
+      // Prefer normalized `public.terms` filtered to terms with actual offerings (falls back to `course_list`)
+      const { terms: coreTerms } = await loadCoreTerms({ onlyWithOfferings: true });
+      if (coreTerms.length > 0) {
+        const mapped: AvailableTermOption[] = coreTerms.map((t) => {
+          const info = computeTermInfo(t.semester, t.year);
+          return {
+            semester: t.semester,
+            year: t.year,
+            label: `${t.semester} ${t.year}`,
             seasonYear: info.seasonYear,
-            termCode: info.termCode,
+            termCode: t.termCode || info.termCode,
             termOrder: info.termOrder,
-          });
-        }
+          };
+        });
+        mapped.sort((a, b) => b.termOrder - a.termOrder);
+        cachedAvailableTerms = mapped;
+        return mapped;
       }
 
-      const terms = Array.from(termMap.values());
-      terms.sort((a, b) => b.termOrder - a.termOrder);
-
-      const resolved = terms.length > 0 ? terms : fallbackTerms;
-      cachedAvailableTerms = resolved;
-      return resolved;
+      cachedAvailableTerms = fallbackTerms;
+      return fallbackTerms;
     } catch {
       return fallbackTerms;
     } finally {
@@ -386,36 +372,21 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     }
   };
 
-  // 2. Fetch all required tables in parallel
+  // 2. Fetch all required tables in parallel (prefer normalized core_* tables & v_transcripts)
   const [
-    rawStdStt,
-    rawStdInf,
-    rawAcaTrans,
+    coreStudentsRes,
+    coreOpenCodesRes,
+    coreTranscriptsRes,
     rawExemptions,
     rawPretermFail,
-    rawCourseList,
     rawSubjectList,
     rawSequenceMapping,
   ] = await Promise.all([
-    // A. std_stt (SECURITY: No cccd!) - Master active students list (337 rows)
-    fetchTableAll<any>(
-      'std_stt',
-      'stt, student_login, full_name, student_code, student_code_au, gender, dob, personal_email, course_intake, major_intake, intake_gc, intake, intake_course, status, total_credit, total_credit_complete, scholarship, description'
-    ),
+    isConfig ? loadCoreStudents() : Promise.resolve({ students: [] as Student[], source: 'legacy' as const }),
+    isConfig ? loadCoreOpenCourseCodes() : Promise.resolve({ codes: [] as string[], source: 'legacy' as const }),
+    isConfig ? loadCoreTranscripts() : Promise.resolve({ rows: [] as any[], source: 'legacy' as const }),
 
-    // B. std_inf (SECURITY: No cccd!) - Student profile info
-    fetchTableAll<any>(
-      'std_inf',
-      'student_code, student_code_au, curriculum, major, address, phone_student, course, full_name, email, personal_email'
-    ),
-
-    // C. aca_trans - All transcript records across terms (2829 rows)
-    fetchTableAll<any>(
-      'aca_trans',
-      'user, std_id_vn, name, category, no, unit_code, unit_name, credit_points, mark, status, subject_semester, no_of_enrollment'
-    ),
-
-    // D. exemption - Exemptions (67 rows)
+    // D. exemption - Exemptions
     fetchTableAll<any>(
       'exemption',
       'semester, year, half, no, user, user_code, subject_code, subject_name, number_credit, note'
@@ -425,12 +396,6 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     fetchTableAll<any>(
       'preterm_fail',
       'semester, year, preterm, student_name, student_code, subject_code, group_name, subject_name, grade, status, percent_of_absences'
-    ),
-
-    // F. course_list - Currently open courses
-    fetchTableAll<any>(
-      'course_list',
-      'subject_code, semester, year, half, subject_name'
     ),
 
     // G. subject_list (from course catalog)
@@ -446,92 +411,132 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     ),
   ]);
 
-  console.log('[Supabase Loaded Counts]', {
-    std_stt: rawStdStt.length,
-    std_inf: rawStdInf.length,
-    aca_trans: rawAcaTrans.length,
-    exemption: rawExemptions.length,
-    preterm_fail: rawPretermFail.length,
-    course_list: rawCourseList.length,
-  });
+  // Transparent fallback to legacy std_stt / std_inf / course_list / aca_trans ONLY when core tables/views are empty/missing
+  const legacyHidden = isLegacyTablesHidden();
+  const needLegacyStudents = isConfig && coreStudentsRes.students.length === 0;
+  const needLegacyCourseList = isConfig && coreOpenCodesRes.codes.length === 0;
+  const needLegacyTranscripts = isConfig && coreTranscriptsRes.rows.length === 0;
 
-  // 3. Process Students (std_stt)
-  let students: Student[] = rawStdStt
-    .filter((r) => r.student_code && String(r.student_code).trim() !== '')
-    .map((r) => ({
-      stt: r.stt ? String(r.stt) : '',
-      student_login: String(r.student_login || '').trim(),
-      full_name: String(r.full_name || '').trim(),
-      student_code: String(r.student_code || '').trim().toUpperCase(),
-      student_code_au: r.student_code_au ? String(r.student_code_au).trim() : '',
-      gender: r.gender ? String(r.gender).trim() : '',
-      dob: r.dob ? String(r.dob).trim() : '',
-      personal_email: r.personal_email ? String(r.personal_email).trim() : '',
-      course_intake: String(r.course_intake || '').trim(),
-      major_intake: String(r.major_intake || '').trim(),
-      intake_gc: r.intake_gc ? String(r.intake_gc).trim() : '',
-      intake: r.intake ? String(r.intake).trim() : '',
-      intake_course: String(r.intake_course || '').trim(),
-      status: String(r.status || 'Unknown').trim(),
-      total_credit: r.total_credit ? String(r.total_credit) : '',
-      total_credit_complete: r.total_credit_complete ? String(r.total_credit_complete) : '',
-      scholarship: r.scholarship ? String(r.scholarship) : '',
-      description: r.description ? String(r.description) : '',
-    }));
+  if (legacyHidden && needLegacyStudents) {
+    recordBlockedLegacyRead('std_stt', 'supabaseLoader.loadDatasetFromSupabase');
+    recordBlockedLegacyRead('std_inf', 'supabaseLoader.loadDatasetFromSupabase');
+  }
+  if (legacyHidden && needLegacyCourseList) {
+    recordBlockedLegacyRead('course_list', 'supabaseLoader.loadDatasetFromSupabase');
+  }
+  if (legacyHidden && needLegacyTranscripts) {
+    recordBlockedLegacyRead('aca_trans', 'supabaseLoader.loadDatasetFromSupabase');
+  }
+
+  const [rawStdStt, rawStdInf, rawCourseList, rawAcaTrans] = await Promise.all([
+    needLegacyStudents && !legacyHidden
+      ? fetchTableAll<any>(
+          'std_stt',
+          'stt, student_login, full_name, student_code, student_code_au, gender, dob, personal_email, course_intake, major_intake, intake_gc, intake, intake_course, status, total_credit, total_credit_complete, scholarship, description'
+        )
+      : Promise.resolve([] as any[]),
+    needLegacyStudents && !legacyHidden
+      ? fetchTableAll<any>(
+          'std_inf',
+          'student_code, student_code_au, curriculum, major, address, phone_student, course, full_name, email, personal_email'
+        )
+      : Promise.resolve([] as any[]),
+    needLegacyCourseList && !legacyHidden
+      ? fetchTableAll<any>('course_list', 'subject_code, semester, year, half, subject_name')
+      : Promise.resolve([] as any[]),
+    needLegacyTranscripts && !legacyHidden
+      ? fetchTableAll<any>(
+          'aca_trans',
+          'user, std_id_vn, name, category, no, unit_code, unit_name, credit_points, mark, status, subject_semester, no_of_enrollment'
+        )
+      : Promise.resolve([] as any[]),
+  ]);
+
+  // 3. Process Students (prefer core_students, fallback to std_stt + std_inf)
+  let students: Student[] = [];
+  if (coreStudentsRes.students.length > 0) {
+    students = coreStudentsRes.students;
+    loadedSheets.push(`Supabase: core_students (${students.length} sinh viên chuẩn hóa)`);
+  } else {
+    students = rawStdStt
+      .filter((r) => r.student_code && String(r.student_code).trim() !== '')
+      .map((r) => ({
+        stt: r.stt ? String(r.stt) : '',
+        student_login: String(r.student_login || '').trim(),
+        full_name: String(r.full_name || '').trim(),
+        student_code: String(r.student_code || '').trim().toUpperCase(),
+        student_code_au: r.student_code_au ? String(r.student_code_au).trim() : '',
+        gender: r.gender ? String(r.gender).trim() : '',
+        dob: r.dob ? String(r.dob).trim() : '',
+        personal_email: r.personal_email ? String(r.personal_email).trim() : '',
+        course_intake: String(r.course_intake || '').trim(),
+        major_intake: String(r.major_intake || '').trim(),
+        intake_gc: r.intake_gc ? String(r.intake_gc).trim() : '',
+        intake: r.intake ? String(r.intake).trim() : '',
+        intake_course: String(r.intake_course || '').trim(),
+        status: String(r.status || 'Unknown').trim(),
+        total_credit: r.total_credit ? String(r.total_credit) : '',
+        total_credit_complete: r.total_credit_complete ? String(r.total_credit_complete) : '',
+        scholarship: r.scholarship ? String(r.scholarship) : '',
+        description: r.description ? String(r.description) : '',
+      }));
+
+    if (students.length > 0) {
+      loadedSheets.push(`Supabase: std_stt (${students.length} sinh viên thực tế)`);
+    }
+  }
 
   const isUsingSampleStudents = students.length === 0;
   if (isUsingSampleStudents) {
     students = [...SAMPLE_STUDENTS];
-    loadedSheets.push(`Dữ liệu mẫu: ${students.length} sinh viên (Bảng std_stt trên Supabase hiện có 0 dòng)`);
-  } else {
-    loadedSheets.push(`Supabase: std_stt (${students.length} sinh viên thực tế)`);
+    loadedSheets.push(`Dữ liệu mẫu: ${students.length} sinh viên (Bảng core_students/std_stt trên Supabase hiện có 0 dòng)`);
   }
 
-  // 4. Enrich students with std_inf
-  type StdInfEntry = {
-    curriculum?: string;
-    address?: string;
-    phone?: string;
-    major?: string;
-    fullName?: string;
-    email?: string;
-    personalEmail?: string;
-  };
-  const stdInfMap = new Map<string, StdInfEntry>();
-  const stdInfAuMap = new Map<string, StdInfEntry>();
-
-  for (const info of rawStdInf) {
-    const code = String(info.student_code || '').trim().toUpperCase();
-    const auCode = String(info.student_code_au || '').trim().toUpperCase();
-    const entry: StdInfEntry = {
-      curriculum: info.curriculum ? String(info.curriculum).trim() : undefined,
-      address: info.address ? String(info.address).trim() : undefined,
-      phone: info.phone_student ? String(info.phone_student).trim() : undefined,
-      major: info.major ? String(info.major).trim() : undefined,
-      fullName: info.full_name ? String(info.full_name).trim() : undefined,
-      email: info.email ? String(info.email).trim() : undefined,
-      personalEmail: info.personal_email ? String(info.personal_email).trim() : undefined,
+  // 4. Enrich legacy std_stt students with std_inf (skipped when already loaded from core_students)
+  if (needLegacyStudents && rawStdInf.length > 0) {
+    type StdInfEntry = {
+      curriculum?: string;
+      address?: string;
+      phone?: string;
+      major?: string;
+      fullName?: string;
+      email?: string;
+      personalEmail?: string;
     };
-    if (code) stdInfMap.set(code, entry);
-    if (auCode) stdInfAuMap.set(auCode, entry);
-  }
+    const stdInfMap = new Map<string, StdInfEntry>();
+    const stdInfAuMap = new Map<string, StdInfEntry>();
 
-  for (const s of students) {
-    const info =
-      stdInfMap.get(s.student_code.toUpperCase()) ||
-      (s.student_code_au ? stdInfAuMap.get(s.student_code_au.trim().toUpperCase()) : undefined);
-    if (info) {
-      if (info.curriculum && !s.curriculum) s.curriculum = info.curriculum;
-      if (info.address && !s.address) s.address = info.address;
-      if (info.phone && !s.phone_student) s.phone_student = info.phone;
-      if (!s.major_intake && info.major) s.major_intake = info.major;
-      if (!s.full_name && info.fullName) s.full_name = info.fullName;
-      if (info.email && !s.email) s.email = info.email;
-      if (info.personalEmail && !s.personal_email) s.personal_email = info.personalEmail;
+    for (const info of rawStdInf) {
+      const code = String(info.student_code || '').trim().toUpperCase();
+      const auCode = String(info.student_code_au || '').trim().toUpperCase();
+      const entry: StdInfEntry = {
+        curriculum: info.curriculum ? String(info.curriculum).trim() : undefined,
+        address: info.address ? String(info.address).trim() : undefined,
+        phone: info.phone_student ? String(info.phone_student).trim() : undefined,
+        major: info.major ? String(info.major).trim() : undefined,
+        fullName: info.full_name ? String(info.full_name).trim() : undefined,
+        email: info.email ? String(info.email).trim() : undefined,
+        personalEmail: info.personal_email ? String(info.personal_email).trim() : undefined,
+      };
+      if (code) stdInfMap.set(code, entry);
+      if (auCode) stdInfAuMap.set(auCode, entry);
     }
-  }
 
-  if (rawStdInf.length > 0) {
+    for (const s of students) {
+      const info =
+        stdInfMap.get(s.student_code.toUpperCase()) ||
+        (s.student_code_au ? stdInfAuMap.get(s.student_code_au.trim().toUpperCase()) : undefined);
+      if (info) {
+        if (info.curriculum && !s.curriculum) s.curriculum = info.curriculum;
+        if (info.address && !s.address) s.address = info.address;
+        if (info.phone && !s.phone_student) s.phone_student = info.phone;
+        if (!s.major_intake && info.major) s.major_intake = info.major;
+        if (!s.full_name && info.fullName) s.full_name = info.fullName;
+        if (info.email && !s.email) s.email = info.email;
+        if (info.personalEmail && !s.personal_email) s.personal_email = info.personalEmail;
+      }
+    }
+
     loadedSheets.push(`Supabase: std_inf (${rawStdInf.length} hồ sơ bổ sung)`);
   }
 
@@ -543,15 +548,21 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     if (s.student_login) studentLoginMap.set(s.student_login.toLowerCase(), s);
   }
 
-  // 6. Process Transcripts (aca_trans) with smart column shift auto-detection
+  // 6. Process Transcripts (prefer normalized view v_transcripts, fallback to legacy aca_trans)
   let transcripts: TranscriptEntry[] = [];
   const transcriptsByStudent = new Map<string, TranscriptEntry[]>();
+  const usingCoreTranscripts = coreTranscriptsRes.rows.length > 0;
+  const transcriptSourceRows: any[] = usingCoreTranscripts ? coreTranscriptsRes.rows : rawAcaTrans;
 
-  for (const r of rawAcaTrans) {
-    const rawUser = String(r.user || '').trim().toLowerCase();
-    let stdId = String(r.std_id_vn || '').trim().toUpperCase();
+  for (const r of transcriptSourceRows) {
+    const rawUser = String((usingCoreTranscripts ? r.student_login : r.user) || '')
+      .trim()
+      .toLowerCase();
+    let stdId = String((usingCoreTranscripts ? r.student_code : r.std_id_vn) || '')
+      .trim()
+      .toUpperCase();
 
-    // Fallback: If std_id_vn is missing in aca_trans, resolve from user login via studentLoginMap
+    // Fallback: If student code is missing, resolve from login via studentLoginMap
     if (!stdId && rawUser) {
       const matched = studentLoginMap.get(rawUser);
       if (matched?.student_code) {
@@ -562,13 +573,15 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     // Skip if neither std_id_vn nor user is present
     if (!stdId && !rawUser) continue;
 
-    const rawCode = String(r.unit_code || '').trim().toUpperCase();
-    const rawName = String(r.unit_name || '').trim();
+    const rawCode = String((usingCoreTranscripts ? r.subject_code : r.unit_code) || '')
+      .trim()
+      .toUpperCase();
+    const rawName = String((usingCoreTranscripts ? r.subject_name : r.unit_name) || '').trim();
     const rawCps = r.credit_points;
-    const rawMark = r.mark;
+    const rawMark = usingCoreTranscripts ? r.mark_raw : r.mark;
     const rawStatus = r.status;
     const rawSubjSem = r.subject_semester;
-    const rawEnroll = r.no_of_enrollment;
+    const rawEnroll = usingCoreTranscripts ? r.enrollment_attempt : r.no_of_enrollment;
 
     let unitCode = rawCode;
     let unitName = rawName;
@@ -576,10 +589,12 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     let mark = rawMark !== null && rawMark !== undefined ? String(rawMark).trim() : '';
     let status = String(rawStatus || '--').trim();
     let subjectSemester = String(rawSubjSem || '').trim();
-    let noOfEnrollment = rawEnroll ? String(rawEnroll) : '';
+    let noOfEnrollment =
+      rawEnroll !== null && rawEnroll !== undefined && String(rawEnroll).trim() !== ''
+        ? String(rawEnroll)
+        : '';
 
     // Auto-detect shifted column alignment from Excel import:
-    // When unit_code contains row number like "1", "2" and unit_name contains actual course code like "ACC10007" or "GCS-1"
     if (/^\d+$/.test(rawCode) && /^[A-Z]{2,6}[-_]?\w+/i.test(rawName)) {
       unitCode = rawName.toUpperCase();
       unitName = String(rawCps || '').trim();
@@ -610,7 +625,7 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     const entry: TranscriptEntry = {
       user: rawUser,
       std_id_vn: stdId,
-      name: String(r.name || '').trim(),
+      name: String((usingCoreTranscripts ? r.full_name : r.name) || '').trim(),
       category,
       unit_code: unitCode,
       unit_name: unitName,
@@ -628,7 +643,11 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     transcripts = [...SAMPLE_TRANSCRIPTS];
     loadedSheets.push(`Dữ liệu mẫu: ${transcripts.length} bản ghi điểm sinh viên`);
   } else {
-    loadedSheets.push(`Supabase: aca_trans (${transcripts.length} bản ghi điểm)`);
+    loadedSheets.push(
+      usingCoreTranscripts
+        ? `Supabase: v_transcripts (${transcripts.length} bản ghi điểm chuẩn hóa)`
+        : `Supabase: aca_trans (${transcripts.length} bản ghi điểm)`
+    );
   }
 
   for (const entry of transcripts) {
@@ -650,19 +669,26 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     }
   }
 
-  // 7. Process Open Courses (course_list)
+  // 7. Process Open Courses (prefer core_class_offerings, fallback to course_list)
   const openCourses = new Set<string>();
-  for (const r of rawCourseList) {
-    const code = String(r.subject_code || '').trim().toUpperCase();
-    if (code && code !== 'SUBJECT_CODE') {
+  if (coreOpenCodesRes.codes.length > 0) {
+    for (const code of coreOpenCodesRes.codes) {
       openCourses.add(code);
     }
-  }
-  if (openCourses.size === 0 && isUsingSampleStudents) {
-    SAMPLE_OPEN_COURSES.forEach((c) => openCourses.add(c));
-    loadedSheets.push(`Dữ liệu mẫu: ${openCourses.size} môn mở kỳ`);
+    loadedSheets.push(`Supabase: core_class_offerings (${openCourses.size} môn mở)`);
   } else {
-    loadedSheets.push(`Supabase: course_list (${openCourses.size} môn mở)`);
+    for (const r of rawCourseList) {
+      const code = String(r.subject_code || '').trim().toUpperCase();
+      if (code && code !== 'SUBJECT_CODE') {
+        openCourses.add(code);
+      }
+    }
+    if (openCourses.size === 0 && isUsingSampleStudents) {
+      SAMPLE_OPEN_COURSES.forEach((c) => openCourses.add(c));
+      loadedSheets.push(`Dữ liệu mẫu: ${openCourses.size} môn mở kỳ`);
+    } else {
+      loadedSheets.push(`Supabase: course_list (${openCourses.size} môn mở)`);
+    }
   }
 
   // 8. Process Exemptions (exemption)
