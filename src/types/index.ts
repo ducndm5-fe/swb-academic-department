@@ -26,7 +26,16 @@ export interface Student {
   curriculum?: string;        // from Std. inf if available
   address?: string;
   phone_student?: string;
+  decision_ne?: string;
+  decision_major?: string;
+  decision_do?: string;
+  decision_reback?: string;
+  decision_graduated?: string;
+  decisions_synced_at?: string;
+  decisions_updated_at?: string;
 }
+
+export type DecisionType = 'NE' | 'MAJOR' | 'DO' | 'REBACK' | 'GRAD';
 
 export interface TranscriptEntry {
   user: string;
@@ -301,6 +310,7 @@ export type ActiveTab =
   | 'placement_check'
   | 'exam_evidence'
   | 'roll_call_attendance'
+  | 'student_decision'
   | 'transcript_pool'
   | 'qr_pool'
   | 'student_information'

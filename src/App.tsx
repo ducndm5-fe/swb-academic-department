@@ -20,6 +20,7 @@ import { ExamDocumentsView } from './components/examDocuments/ExamDocumentsView'
 import { ExamScheduleView } from './components/examSchedule/ExamScheduleView';
 import { ExamEvidenceView } from './components/examEvidence/ExamEvidenceView';
 import { RollCallAttendanceView } from './components/rollCallAttendance/RollCallAttendanceView';
+import { StudentDecisionView } from './components/lecturerQa/StudentDecisionView';
 import { LecturerReportView } from './components/lecturerReport/LecturerReportView';
 import { AttendanceReviewView } from './components/AttendanceReviewView';
 import { VovManagementView } from './components/VovManagementView';
@@ -120,6 +121,7 @@ function AcademicAppContent() {
   const [hasVisitedExamSchedule, setHasVisitedExamSchedule] = useState<boolean>(false);
   const [hasVisitedExamEvidence, setHasVisitedExamEvidence] = useState<boolean>(false);
   const [hasVisitedRollCallAttendance, setHasVisitedRollCallAttendance] = useState<boolean>(false);
+  const [hasVisitedStudentDecision, setHasVisitedStudentDecision] = useState<boolean>(false);
   const [hasVisitedExamDocuments, setHasVisitedExamDocuments] = useState<boolean>(false);
   const [hasVisitedLecturerReport, setHasVisitedLecturerReport] = useState<boolean>(false);
   const [hasVisitedAttendanceReview, setHasVisitedAttendanceReview] = useState<boolean>(false);
@@ -145,6 +147,8 @@ function AcademicAppContent() {
       setHasVisitedExamEvidence(true);
     } else if (activeView === 'roll_call_attendance') {
       setHasVisitedRollCallAttendance(true);
+    } else if (activeView === 'student_decision') {
+      setHasVisitedStudentDecision(true);
     } else if (activeView === 'exam_documents') {
       setHasVisitedExamDocuments(true);
     } else if (activeView === 'lecturer_report') {
@@ -332,6 +336,7 @@ function AcademicAppContent() {
     activeView === 'placement_check' ||
     activeView === 'exam_evidence' ||
     activeView === 'roll_call_attendance' ||
+    activeView === 'student_decision' ||
     activeView === 'transcript_pool' ||
     activeView === 'qr_pool' ||
     activeView === 'student_information' ||
@@ -419,6 +424,14 @@ function AcademicAppContent() {
             aria-hidden={activeView !== 'roll_call_attendance'}
           >
             <RollCallAttendanceView />
+          </div>
+        )}
+        {(hasVisitedStudentDecision || activeView === 'student_decision') && (
+          <div
+            className={activeView === 'student_decision' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'student_decision'}
+          >
+            <StudentDecisionView />
           </div>
         )}
         {(hasVisitedTranscriptPool || activeView === 'transcript_pool') && (

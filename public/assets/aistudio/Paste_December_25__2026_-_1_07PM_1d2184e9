@@ -1,0 +1,1704 @@
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"
+"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><meta http-equiv="Content-type" value="text/html; charset=UTF-8" />
+ <link rel="shortcut icon" href="https://swin360.swin.edu.vn/favicon.ico" type="image/x-icon" /><title>Swinburne Viet Nam</title>
+<meta name="description" content="Swinburne - Academic Potal."/><script type="text/javascript" src="https://swin360.swin.edu.vn/core/sortable.js"></script>
+            <link rel="stylesheet" type="text/css" href="https://swin360.swin.edu.vn/core/tablesorter/blue/style.css"/>
+            <script type="text/javascript" src="https://swin360.swin.edu.vn/js/jquery-1.10.0.min.js"></script>
+            <script type="text/javascript" src="https://swin360.swin.edu.vn/js/jquery.tablesorter.min.js"></script>
+
+            <link rel='StyleSheet' href='https://swin360.swin.edu.vn/core/fu.css' type='text/css'><link rel='StyleSheet' href='https://swin360.swin.edu.vn/css/style.css' type='text/css'></head><body>
+  <div  style='
+    margin-top:-13px;
+    text-align: center;
+'> 
+  <img  src='https://swin360.swin.edu.vn/logo.png'> 
+  </div>
+  <div style='float:right;position: absolute;margin-top: 10px;margin-left: 90%;' align='left'>ducndm5 | <a href='https://swin360.swin.edu.vn/logout.php'>logout</a></div>
+<div align=left style='color:#133579; padding-top: 10px; padding-left:10px;'><a href="index.php"/>Swinburne ĐN</a> > <b>Student</b> 
+<hr></div><script type="text/javascript" src="core/jquery_core/jquery-1.6.2.min.js"></script>
+<script type="text/javascript" src="core/jquery_tab/jquery-ui-1.8.16.tab.min.js"></script>
+<link rel='StyleSheet' href="core/fu.css" type='text/css'>
+<link rel='StyleSheet' href="core/jquery_tab/jquery-ui-1.8.16.tab.css" type='text/css'>
+<script type="text/javascript" src="core/jquery.maskedinput-1.2.2.min.js"></script>
+<!--<script type="text/javascript" src="System_Tooltip.js"></script>//-->
+<script type="text/javascript">
+    $(function () {
+        $("#user_DOB").mask("99/99/9999", {placeholder: " "});
+        //$("#ngaycap").mask("99/99/9999", {placeholder: " "});
+       // $("#student_cmnd_ngaycap").mask("99/99/9999", {placeholder: " "});
+        //$("#cmt").mask("999999999999",{placeholder:" "});
+    });
+
+    function changeClass() {
+        window.open("student/change_class.php?login=haivtpswd00231", "", "location: yes, status=no, menubar=yes , resizable=yes,scrollbars=yes, copyhistory=yes, width=650, height=500");
+    }
+</script>
+<style>
+    #personal_info {
+        padding: 10px;
+        margin: 10px;
+        border: 1px #F6A828 solid;
+        -moz-border-radius: 4px 4px 4px 4px;
+        -webkit-border-radius: 4px 4px 4px 4px;
+        -border-radius: 4px 4px 4px 4px;
+    }
+
+    #thumbnail {
+        padding: 10px;
+        margin: 10px;
+        vertical-align: top;
+        display: inline-block;
+        font-size: 13px;
+    }
+
+    #user_details {
+        padding: 10px;
+        margin: 10px;
+        display: inline-block;
+    }
+
+    #ttsv_tabs {
+        margin-bottom: 30px;
+        margin-left: 10px;
+        margin-right: 10px;
+    }
+
+    .action {
+        margin: 0px 10px 10px 10px;
+        border: 1px #F6A828 solid;
+        -moz-border-radius: 4px 4px 4px 4px;
+        -webkit-border-radius: 4px 4px 4px 4px;
+        -border-radius: 4px 4px 4px 4px;
+        font-size: 13px;
+        display: inline-block;
+        vertical-align: top;
+    }
+
+    .student-warning-box {
+        max-width: 1180px;
+        margin: 0 10px 15px;
+        padding: 14px 18px;
+        border: 2px solid #dc2626;
+        border-left-width: 7px;
+        border-radius: 7px;
+        background: #fee2e2;
+        color: #7f1d1d;
+        text-align: left;
+        box-sizing: border-box;
+        animation: student-warning-pulse 1.2s ease-in-out infinite;
+    }
+
+    .student-warning-box h3 { margin: 0 0 8px; color: #991b1b; }
+    .student-warning-box ul { margin: 0; padding-left: 22px; }
+    .student-warning-box li { margin: 4px 0; font-weight: bold; }
+    @keyframes student-warning-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .12); }
+        50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, .15); }
+    }
+    @media (prefers-reduced-motion: reduce) { .student-warning-box { animation: none; } }
+	
+</style>
+<style type="text/css">
+        #recent_note{
+            width: 290px;
+            border: 1px solid #6b90da;
+            float: left;
+            margin-top: 5px;
+            margin-bottom: 10px;
+        }
+        #note_content{
+            margin: 5px;
+            border: 1px solid #6b90da;
+            height: 130px;
+            overflow-x: hidden; overflow-y: scroll;
+            font-family: "lucida grande",tahoma,verdana,arial,sans-serif;
+            font-size: 11px;
+            padding: 5px;
+        }
+        #txt_note{
+            border: 1px solid #BDC7D8;
+            font-family: "lucida grande",tahoma,verdana,arial,sans-serif;
+            font-size: 11px;
+            padding: 3px;
+            -webkit-appearance: none;
+            -webkit-border-radius: 0;
+            width: 230px;
+            margin: 5px;
+        }
+        .buttonOk{
+            background: #EEE;
+            border: 1px solid #999;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 6px;
+        }
+        #academic_note_box { clear: both; width: 290px; margin: 10px 0; border: 1px solid #6b90da; text-align: left; }
+        .academic-note-header { padding: 7px; background: #eef3fc; font-weight: bold; }
+        .academic-note-add { float: right; cursor: pointer; }
+        .academic-note-table-wrap { max-height: 220px; overflow: auto; }
+        .academic-note-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        .academic-note-table th, .academic-note-table td { padding: 5px; border: 1px solid #d5ddeb; vertical-align: top; }
+        .academic-note-empty, .academic-note-message { padding: 8px; }
+        .academic-note-error { color: #b91c1c; }
+        #academic_note_modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, .45); }
+        .academic-note-modal-content { position: relative; width: 420px; max-width: 90%; margin: 8% auto 0; padding: 18px; border: 1px solid #6b90da; background: #fff; box-shadow: 0 4px 18px rgba(0, 0, 0, .3); text-align: left; }
+        .academic-note-modal-title { margin: 0 0 12px; font-size: 16px; }
+        .academic-note-modal-close { position: absolute; right: 10px; top: 7px; border: 0; background: transparent; font-size: 22px; cursor: pointer; }
+        .academic-note-modal-actions { margin-top: 14px; text-align: right; }
+        .academic-note-modal-actions button { margin-left: 6px; padding: 5px 12px; cursor: pointer; }
+        #academic_note_modal label { display: block; margin-top: 9px; font-weight: bold; }
+        #academic_note_modal select, #academic_note_modal textarea { width: 100%; box-sizing: border-box; margin-top: 3px; }
+        #academic_note_modal textarea { height: 100px; resize: vertical; }
+    </style>
+<br><br>
+<script type="text/javascript">
+    var xmlhttp = null;
+    $(function () {
+        $("#ttsv_tabs").tabs();
+        $('#ttsv_tabs').bind('tabsselect', function (event, ui) {
+            tab_selected(ui.index);
+        });
+    });
+
+    function tab_selected(tab_index) {
+                switch (tab_index) {
+            case 0://tab tin tuc
+                document.getElementById("tabpanel_news").src = "announcements/news_tab.php";
+                break;
+            case 1://tab lich hoc
+                document.getElementById("tabpanel_timetable").src = "activity/lichhoc_tab.php?login=haivtpswd00231";
+                break;
+            case 2://tab lich thi
+                document.getElementById("tabpanel_timetable1").src = "activity/lich_thi_tab.php?login=haivtpswd00231";
+                break;
+            case 6://tab diem
+                document.getElementById("tabpanel_grade").src = "grade_view/grade_view_student.php?login=haivtpswd00231";
+                break;
+            case 7://tab bảng điểm mới
+                document.getElementById("tabpanel_grade_new").src = "grade_view/grade_view_student_news.php?login=haivtpswd00231";
+                break;
+            case 8://tab diem danh
+                document.getElementById("tabpanel_attendance").src = "attendance/attendance_view_student.php?login=haivtpswd00231";
+                break;
+            case 10://tab lịch sử
+                document.getElementById("tabpanel_history").src = "log/log_showlist.php?tab_name=tabpanel_history&passive=1&relation_login=haivtpswd00231";
+                break;
+            case 11://tab ky luat
+                document.getElementById("tabpanel_discipline").src = "discipline/view_student.php?student_login=haivtpswd00231";
+                break;
+            case 12://tab sms
+                document.getElementById("tabpanel_sms_account").src = "sms/student_account_tab.php?student_login=haivtpswd00231";
+                break;
+
+            case 13://tab sms
+                //document.getElementById("tabpanel_fee_account").src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                document.getElementById("tabpanel_fee_account").src = "fee_new/fee_new_fix.php?user_login=haivtpswd00231&campus=pd";
+                break;
+            case 14://tab sms
+                document.getElementById("tabpanel_uploaddoc").src = "user/document_list.php?login=haivtpswd00231";
+                break;
+			case 15://tab sms
+                document.getElementById("tabpanel_fee_plan_new").src = "fee_new/fee_new_fix.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;
+            case 16://tab sms
+                document.getElementById("tabpanel_club").src = "club/club_member.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;   
+			 case 17://tab sms
+                document.getElementById("tabpanel_notification").src = "notification/index.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;		
+			
+            case 18://tab sms
+                document.getElementById("tabpanel_danhgia").src = "danh_gia/danh_gia.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;
+			case 19://tab sms
+                document.getElementById("tabpanel_miengiam").src = "grade_view/mien_giam.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;	
+            case 20://tab sms
+                document.getElementById("tabpanel_ticket").src = "danh_gia/ticket.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;
+			case 21://tab sms
+                document.getElementById("tabpanel_statushistory").src = "user/status_history.php?user_login=haivtpswd00231";
+				//document.getElementById(tabpanel_fee_plan_new).src = "fee_new/fee_new.php?user_login=haivtpswd00231&campus=pd";
+                break;	
+            case 22://tab sms
+                document.getElementById("tabpanel_studentjob").src = "user/student_job.php?user_login=haivtpswd00231";
+                break;	    			
+        }
+
+
+            }
+
+    function getHttpRequest() {
+        if (window.XMLHttpRequest) {// code for IE7+, Firefox, Chrome, Opera, Safari
+            xmlhttp = new XMLHttpRequest();
+        } else {// code for IE6, IE5
+            xmlhttp = new ActiveXObject("Microsoft.XMLHTTP");
+        }
+    }
+
+    function sendRequest(url, div) {
+        getHttpRequest();
+        if (!xmlhttp) return;
+        xmlhttp.onreadystatechange = function () {
+            if (xmlhttp.readyState == 4 && xmlhttp.status == 200) {
+                document.getElementById(div).innerHTML = xmlhttp.responseText;
+                sortables_init();
+            } else {
+                document.getElementById(div).innerHTML = " <img src='core/wait.gif'/>";
+            }
+        }
+
+        xmlhttp.open("GET", url, true);
+        xmlhttp.send();
+    }
+
+    function savePersonalInfo() {
+        var address = document.getElementById("user_address").value;
+        var user_telephone = document.getElementById("user_telephone").value;
+        var ph_telephone = document.getElementById("ph_telephone").value;
+        var user_code_au = document.getElementById("user_code_au").value;
+        var personal_email = document.getElementById("personal_email").value;
+        var cmt = document.getElementById("cmt").value;
+        var parent_email2 = document.getElementById("parent_email2").value;
+        var parent_email1 = document.getElementById("parent_email1").value;
+        var user_DOB = document.getElementById("user_DOB").value;
+       // var ngaycap = document.getElementById("ngaycap").value;
+      //  var noicap = document.getElementById("noicap").value;
+        var gender = document.getElementById("gender").value;
+        var intake = document.getElementById("intake").value;
+        var intake_major = document.getElementById("intake_major").value;
+        var level_english = document.getElementById("level_english").value;
+        var kithu = document.getElementById("kithu").value;
+        var english_qualify = document.getElementById("english_qualify").value;
+        var term_graduation = document.getElementById("term_graduation").value;
+        var user_created_date = document.getElementById("user_created_date").value;
+       // var url = "user/update_infor.php?type=student&login=haivtpswd00231&address=" + address + "&cmt=" + cmt + "&ngaycap=" + ngaycap + "&noicap=" + noicap + "&user_DOB=" + user_DOB + "&gender=" + gender + "&user_created_date=" + user_created_date;
+      //  var url = "user/update_infor.php?type=student&login=haivtpswd00231&address=" + address + "&cmt=" + cmt + "&user_DOB=" + user_DOB + "&gender=" + gender + "&user_created_date=" + user_created_date;
+        var url = "user/update_infor.php?type=student&login=haivtpswd00231&address=" + address + "&cmt=" + cmt + "&user_DOB=" + user_DOB + "&gender=" + gender+ "&english_qualify=" + english_qualify + "&user_created_date=" + user_created_date+ "&personal_email=" + personal_email+ "&parent_email1=" + parent_email1+ "&parent_email2=" + parent_email2+ "&user_code_au=" + user_code_au+ "&level_english=" + level_english+ "&kithu=" + kithu+ "&user_telephone=" + user_telephone+ "&ph_telephone=" + ph_telephone+ "&intake=" + intake+ "&intake_major=" + intake_major+ "&term_graduation=" + encodeURIComponent(term_graduation);
+        sendRequest(url, "update_result");
+    }
+
+    function openpage(url) {
+        window.open(url, "New", "location: yes, status=no, menubar=yes , resizable=yes,scrollbars=yes, copyhistory=yes, width=800, height=600");
+    }
+
+    function view_grade_detail(student_login, groupid) {
+        window.open("popup_grade_detail.php?student_login=" + student_login + "&groupid=" + groupid, "Detail", "location: yes, status=no, menubar=yes , resizable=yes,scrollbars=yes, copyhistory=yes, width=400, height=400");
+    }
+
+    function view_attendance_detail(student_login, groupid) {
+        window.open("popup_attendance_detail.php?student_login=" + student_login + "&groupid=" + groupid, "Detail", "location: yes, status=no, menubar=yes , resizable=yes,scrollbars=yes, copyhistory=yes, width=800, height=500");
+    }
+	
+	
+	function docomment() {
+            var form = document.frm_comment;
+            var comment_content = form.comment.value;
+            if (comment_content == "") {
+                return false;
+            }else{
+				var url = "user/history.php?login=haivtpswd00231&comment=" + comment_content;
+				sendRequest(url, "");
+			}
+            //return true;
+        }
+
+    var academicGroupsByTerm = {"24":[{"id":690,"name":"COS10009"}],"23":[{"id":989,"name":"BUS10014"},{"id":995,"name":"INF20016"}],"21":[{"id":850,"name":"ACC10007"},{"id":838,"name":"BUS10015"},{"id":849,"name":"STA10003"}],"20":[{"id":734,"name":"MGT10009"},{"id":741,"name":"MKT10009"}],"19":[{"id":669,"name":"GCDN6.2"},{"id":657,"name":"VOV3.1"}],"18":[{"id":595,"name":"GCDN4.1"},{"id":609,"name":"GCDN5.2"},{"id":594,"name":"GCED-EG-GCDN4.1"},{"id":618,"name":"GCED-EG-GCDN5.2"},{"id":606,"name":"VOV2.1"}],"17":[{"id":534,"name":"GCDN2.1"},{"id":557,"name":"GCDN3.1"}]};
+    function loadAcademicGroups() {
+        var termId = $('#academic_term_id').val();
+        var groups = academicGroupsByTerm[termId] || [];
+        var groupSelect = $('#academic_group_id');
+        groupSelect.empty().append($('<option></option>').val('').text('-- Chọn lớp --'));
+        $.each(groups, function (index, group) {
+            groupSelect.append($('<option></option>').val(group.id).text(group.name));
+        });
+    }
+
+    function openAcademicNoteModal() {
+        loadAcademicGroups();
+        $('#academic_note_modal').show();
+        return false;
+    }
+
+    function closeAcademicNoteModal() {
+        $('#academic_note_modal').hide();
+        return false;
+    }
+
+    function submitAcademicNote() {
+        if (!$('#academic_term_id').val() || !$('#academic_group_id').val()
+            || $.trim($('#academic_note').val()) === '') {
+            alert('Vui lòng chọn kỳ, lớp và nhập nội dung ghi chú.');
+            return false;
+        }
+        document.getElementById('academic_note_form').submit();
+        return false;
+    }
+
+    $(document).keyup(function (event) {
+        if (event.keyCode === 27) {
+            closeAcademicNoteModal();
+        }
+    });
+</script>
+
+
+<center>
+    <div class="ttsv">
+                    <div class="action">
+                                    <ul>
+                        <li style="display: inline;padding-right: 20px;"><a
+                                    href="user/add.php?login=haivtpswd00231">Update infomation of student</a>
+                        </li>
+                        <li style="display:inline; padding-right: 20px;"><a
+                                    href="attendance/view.php?login=haivtpswd00231">Attendance report</a>
+                        </li>
+                    </ul>
+                    <script type="text/javascript" src="core/jquery_autocomplete/jquery-ui-1.8.16.autocomplete.min.js"></script>
+<link rel='StyleSheet' href="core/jquery_autocomplete/jquery-ui-1.8.16.autocomplete.css" type='text/css'>
+<style>
+    .ui-autocomplete-loading {
+        background: white url('core/wait.gif') right center no-repeat;
+    }
+
+    .ui-autocomplete {
+        max-height: 300px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 10px;
+        font-family: "tahoma";
+        z-index: 10000 !important;
+    }
+
+    .portal-search {
+        width: 100%;
+        max-width: 980px;
+        margin: 0 auto;
+        color: #24364b;
+        font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+        text-align: left;
+    }
+
+    .portal-search__header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 15px;
+    }
+
+    .portal-search__icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        border-radius: 10px;
+        color: #fff;
+        background: #1769aa;
+        font-size: 20px;
+    }
+
+    .portal-search__header h2 {
+        margin: 0 0 2px;
+        color: #24364b;
+        font-size: 18px;
+        font-weight: 650;
+    }
+
+    .portal-search__header p {
+        margin: 0;
+        color: #6d7e90;
+        font-size: 13px;
+    }
+
+    .portal-search #tabs {
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+    }
+
+    .portal-search #tabs > ul {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin: 0;
+        padding: 0 0 12px;
+        border: 0;
+        border-bottom: 1px solid #dfe7ef;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .portal-search #tabs > ul > li {
+        position: static;
+        top: auto;
+        float: none;
+        margin: 0;
+        padding: 0;
+        border: 1px solid #d8e2ec;
+        border-radius: 7px;
+        background: #f5f8fb;
+        list-style: none;
+    }
+
+    .portal-search #tabs > ul > li.portal-search__term {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-right: auto;
+        padding: 5px 9px;
+        border-color: transparent;
+        color: #53687d;
+        background: transparent;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .portal-search__term select {
+        min-width: 135px;
+        height: 32px;
+        padding: 4px 28px 4px 9px;
+        border: 1px solid #ccd8e4;
+        border-radius: 6px;
+        color: #294661;
+        background: #fff;
+        font-family: inherit;
+    }
+
+    .portal-search #tabs > ul > li > a {
+        float: none;
+        display: block;
+        padding: 8px 13px;
+        color: #526b82;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .portal-search #tabs > ul > li.ui-tabs-selected,
+    .portal-search #tabs > ul > li.ui-state-active {
+        border-color: #1769aa;
+        background: #1769aa;
+    }
+
+    .portal-search #tabs > ul > li.ui-tabs-selected > a,
+    .portal-search #tabs > ul > li.ui-state-active > a {
+        color: #fff;
+    }
+
+    .portal-search #tabs-1 {
+        padding: 15px 0 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .portal-search__field label {
+        display: block;
+        margin-bottom: 7px;
+        color: #40566d;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .portal-search__input-wrap {
+        position: relative;
+    }
+
+    .portal-search__input-wrap:before {
+        content: "\1F50D";
+        position: absolute;
+        top: 50%;
+        left: 13px;
+        z-index: 1;
+        transform: translateY(-50%);
+        color: #718397;
+        font-size: 15px;
+        pointer-events: none;
+    }
+
+    .portal-search #txt_search {
+        display: block;
+        width: 100% !important;
+        height: 42px;
+        padding: 8px 38px 8px 40px;
+        border: 1px solid #c9d6e2;
+        border-radius: 8px;
+        box-sizing: border-box;
+        color: #24364b;
+        background-color: #fff;
+        font-family: inherit;
+        font-size: 14px;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    .portal-search #txt_search:focus {
+        border-color: #1769aa;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(23, 105, 170, .13);
+    }
+
+    @media (max-width: 640px) {
+        .portal-search #tabs > ul {
+            align-items: stretch;
+        }
+
+        .portal-search #tabs > ul > li.portal-search__term {
+            width: 100%;
+            margin-right: 0;
+            padding: 0 0 5px;
+        }
+
+        .portal-search__term select {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .portal-search #tabs > ul > li:not(.portal-search__term) {
+            flex: 1 1 auto;
+            text-align: center;
+        }
+
+        .portal-search #tabs > ul > li > a {
+            padding-right: 9px;
+            padding-left: 9px;
+        }
+    }
+</style>
+<script type="text/javascript">
+    var subject = "student";
+    var term_id = "";
+    $(function () {
+        $("#tabs").tabs({
+            select: function (event, ui) {
+                setCondition(ui.index);
+            }
+        });
+
+        $("#term_id").change(function () {
+            setCondition();
+        });
+    });
+
+    function configSearch() {
+        $("#txt_search").autocomplete({
+            source: "search.php?type=" + subject + "&term_id=" + term_id,
+            minLength: 1,
+            autoFocus: true,
+            delay: 0,
+            select: function (event, ui) {
+                document.getElementById("searchedId").value = ui.item.id;
+                redirect_to_target();
+            }
+        });
+    }
+
+    function redirect_to_target() {
+        var id = document.getElementById("searchedId").value;
+        if (id != "") {
+            switch (subject) {
+                case "student":
+                    window.location = "index_student.php?login=" + id;
+                    break;
+                case "course":
+                    window.location = "course/course_add.php?id=" + id;
+                    break;
+                case "group":
+                    window.location = "group/group_add.php?id=" + id;
+                    break;
+                case "subject":
+                    window.location = "subject/subject.showlist.php?subject_id=" + id;
+                    break;
+            }
+        }
+    }
+
+    function resetSelectedSearch() {
+        document.getElementById("searchedId").value = "";
+    }
+
+    function setCondition(selectedTab) {
+        var selected = typeof selectedTab === "number"
+            ? selectedTab
+            : $("#tabs").tabs("option", "selected");
+        switch (selected) {
+            case 0:
+                subject = "student";
+                break;
+            case 1:
+                subject = "course";
+                break;
+            case 2:
+                subject = "group";
+                break;
+            case 3:
+                subject = "subject";
+                break;
+        }
+        term_id = document.getElementById("term_id").value;
+        configSearch();
+    }
+</script>
+<div class="portal-search" role="search" aria-label="Quick search">
+    <div class="portal-search__header">
+        <span class="portal-search__icon" aria-hidden="true">⌕</span>
+        <div>
+            <h2>Quick search</h2>
+            <p>Find students and academic information quickly.</p>
+        </div>
+    </div>
+    <div class="search">
+        <div id="tabs">
+            <ul>
+                <li class="portal-search__term">
+                    Term: <select name=term_id id=term_id  ><option value=''>Select</option><option value="1" selected>Fall2019</option><option value="2" >Spring2020</option><option value="3" >Summer2020</option><option value="4" >Fall2020</option><option value="5" >Spring2021</option><option value="6" >Summer2021</option><option value="11" >Fall2021</option><option value="12" >Spring2022</option><option value="13" >Summer2022</option><option value="14" >Fall2022</option><option value="15" >Spring2023</option><option value="16" >Summer2023</option><option value="17" >Fall2023</option><option value="18" >Spring2024</option><option value="19" >Summer2024</option><option value="20" >Fall2024</option><option value="21" >Spring2025</option><option value="22" >Summer2025</option><option value="23" >Fall2025</option><option value="24" >Spring2026</option><option value="25" >Summer2026</option><option value="26" >Fall2026</option><option value="42" >Spring2027</option><option value="43" >Summer2027</option></select>                </li>
+                <li><a href="#tabs-1">Student</a></li>
+                                    <li><a href="#tabs-1">Course</a></li>
+                    <li><a href="#tabs-1">Group</a></li>
+                    <li><a href="#tabs-1">Subject</a></li>
+                                </ul>
+            <div id="tabs-1">
+                <div class="portal-search__field">
+                    <label for="txt_search">Key word</label>
+                    <div class="portal-search__input-wrap">
+                        <input id="txt_search" type="search" autocomplete="off"
+                               placeholder="Enter a name or code to search"
+                               oninput="resetSelectedSearch();" onfocus="setCondition();"/>
+                    </div>
+                </div>
+            </div>
+            <input type="hidden" name="isearchedIdd" id="searchedId"/>
+        </div>
+
+    </div>
+</div>
+<br>
+                <center><span id="action_status"></span></center>
+            </div>
+            
+                    <div class="student-warning-box" role="alert">
+                <h3>Cảnh báo sinh viên (1)</h3>
+                <ul>
+                                            <li>Có 1 khoản phí chưa hoàn thành (Summer2026): còn thiếu 43.150.000 VNĐ, số dư 0 VNĐ, cần đóng bổ sung 43.150.000 VNĐ.</li>
+                                    </ul>
+            </div>
+        
+        <div id="personal_info">
+            <div id="thumbnail">
+			                <p><img src="https://drive.google.com/thumbnail?id=1ZtIQFtSsmH3vy-2xV3iLzDE63eydyYi1" width="150px"></p>
+				<p><img src="https://quickchart.io/qr?text=SWD00231" alt="SWD00231" width="200" height="200"></p>
+
+                                    <!--<p><a href="#"
+                          onclick="javascript:window.open('user/webcam/index.php?login=SWD00231','add_new','toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=yes, resizable=no, copyhistory=no')">Chụp
+                            ảnh</a></p>-->
+                    				<div id="recent_note">
+                    <form method="post" name="frm_comment" action="index_student.php?login=haivtpswd00231" onsubmit="return docomment();">
+                        <div id="note_content"><i>02/10/2024</i> <font color=red>giangdh18</font>:  xin miễn VOVINAM kì Sep 2024 do có bệnh về phổi, không đủ khả năng theo học<br></div>
+                        <input type="text" name="comment" id="txt_note"/>
+                        <input type="submit" value="Ok" class="buttonOk"/>
+                        <input type="hidden" name="action" value="docomment"/>
+                    </form>
+                </div>
+                <div id="academic_note_box">
+                    <div class="academic-note-header">
+                        Academic Note
+                                                    <button type="button" class="academic-note-add" onclick="return openAcademicNoteModal();">Add</button>
+                                            </div>
+                                        <div class="academic-note-table-wrap">
+                                                    <div class="academic-note-empty">Chưa có Academic Note.</div>
+                                            </div>
+                </div>
+                                    <div id="academic_note_modal" onclick="if (event.target === this) closeAcademicNoteModal();">
+                        <div class="academic-note-modal-content" role="dialog" aria-modal="true" aria-labelledby="academic_note_modal_title">
+                            <button type="button" class="academic-note-modal-close" onclick="return closeAcademicNoteModal();" aria-label="Đóng">&times;</button>
+                            <h3 id="academic_note_modal_title" class="academic-note-modal-title">Add Academic Note</h3>
+                            <form id="academic_note_form" method="post" action="index_student.php?login=haivtpswd00231" onsubmit="return submitAcademicNote();">
+                                <input type="hidden" name="action" value="add_academic_note">
+                                <input type="hidden" name="academic_note_token" value="01eb4158ef971476f11506d4a3123f2473057215ba40c96f5663af5feecaaede">
+                                <label for="academic_term_id">Kỳ</label>
+                                <select name="academic_term_id" id="academic_term_id" onchange="loadAcademicGroups();" required>
+                                    <option value="">-- Chọn kỳ --</option>
+                                                                            <option value="24">Spring2026</option>
+                                                                            <option value="23">Fall2025</option>
+                                                                            <option value="21">Spring2025</option>
+                                                                            <option value="20">Fall2024</option>
+                                                                            <option value="19">Summer2024</option>
+                                                                            <option value="18">Spring2024</option>
+                                                                            <option value="17">Fall2023</option>
+                                                                    </select>
+                                <label for="academic_group_id">Lớp</label>
+                                <select name="academic_group_id" id="academic_group_id" required>
+                                    <option value="">-- Chọn lớp --</option>
+                                </select>
+                                <label for="academic_note">Note</label>
+                                <textarea name="academic_note" id="academic_note" required></textarea>
+                                <div class="academic-note-modal-actions">
+                                    <button type="button" onclick="return closeAcademicNoteModal();">Cancel</button>
+                                    <button type="submit" class="buttonOk">Submit</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                            </div>
+			
+            <div id="user_details">
+                <table border="0">
+				
+                    <tr>
+                        <td width="200px">User login</td>
+                        <td>haivtpswd00231</td>
+                    </tr>
+                    <tr>
+                        <td width="200px">User surname</td>
+                        <td>Võ</td>
+                    </tr>
+                    <tr>
+                        <td width="200px">User middlename</td>
+                        <td>Trường Phi</td>
+                    </tr>
+                    <tr>
+                        <td width="200px">User givenname</td>
+                        <td>Hải</td>
+                    </tr>
+                    <tr>
+                        <td width="200px">User code</td>
+                        <td>SWD00231</td>
+                    </tr>
+					 <tr>
+                        <td width="200px">User code AU</td>
+						<td><input id="user_code_au" type="text" value="105028573" style="width: 100%"/></td>
+                        
+                    </tr>
+					
+                    <tr>
+                        <td width="200px">Gender</td>
+                        <td>
+                            <select name=gender id=gender  ><option value="0" >Nữ</option><option value="1" selected>Nam</option></select>                        </td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Date of birth</td>
+                        <td><input id="user_DOB" type="text" value="19/04/2005" /> </td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Email</td>
+                        <td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="9cf4fdf5eae8ecefebf8acacaeafaddcfaece8b2f9f8e9b2eaf2">[email&#160;protected]</a></td>
+                    </tr>
+					<tr>
+                        <td width="200px">Personal email </td>
+                        <td><input id="personal_email" type="text" value="Haivo181029@gmail.com" style="width: 100%"/></td>
+                    </tr>
+					<tr>
+                        <td width="200px">Parent email 1</td>
+                        <td><input id="parent_email1" type="text" value="haivo029181@gmail.com" style="width: 100%"/></td>
+                    </tr>
+					<tr>
+                        <td width="200px">Parent email 2</td>
+                        <td><input id="parent_email2" type="text" value="" style="width: 100%"/></td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Address</td>
+                        <td><input id="user_address" type="text" size="100" value="482 Mai Chí Thọ" style="width: 100%"/></td>
+                    </tr>
+					<tr>
+                        <td width="200px">User Telephone</td>
+						<td><input id="user_telephone" type="text" size="100" value="0898181029" style="width: 100%"/></td>
+                        
+                    </tr>
+					<tr>
+                        <td width="200px">Parent Telephone</td>
+						<td><input id="ph_telephone" type="text" size="100" value="0979719909" style="width: 100%"/></td>
+                       
+                    </tr>
+                    <!--<tr>
+                        <td width="200px">Khóa nhập học</td>
+                        <td></td>
+                    </tr>-->
+                    <tr>
+                        <td width="200px">Intake Year</td>
+                        <td><input id="intake" type="text" value="2023" /> </td>
+                        
+                    </tr>
+					<tr>
+                        <td width="200px">Intake Major</td>
+                        <td><input id="intake_major" type="text" value="Fall2024" /> </td>
+                        
+                    </tr>
+                    <tr>
+                        <td width="200px">Course Plan</td>
+                        <td>Bachelor of Business (BA-BUS10)</td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Major Plan</td>
+                        <td>Business Administration</td>
+                    </tr>
+                   
+                    <tr>
+						<td width="200px">Identity card/Passport:</td>
+                        <td><input name="cmt" id="cmt" type=text value="048205017938"/>
+						                            <!--<input name="ngaycap" id="ngaycap" type="text"
+                                   value=""/>
+						-->
+                            <!--<input name="noicap" id="noicap" type=text
+                                   value=""/>-->
+								   </td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Admission Date</td>
+                        <td><input id="user_created_date" type="text"
+                                   value="24/08/2023"/></td>
+                    </tr>
+                    
+                    <tr>
+                        <td width="200px">Status</td>
+                        <td><span style='color: red'> DO - Transfer </span> - Term: Summer2026 - <a href="javascript:openpage('user/change_status.php?login=haivtpswd00231')">Submit for approval</a></td>
+						
+                    </tr>
+					<!--<tr>
+                        <td width="200px">Status Major</td>
+                        <td><span style='color: red'>Không xác định</span> - <a href="javascript:openpage('user/change_status_major.php?login=haivtpswd00231')">Change Status</a></td>
+						
+                    </tr>
+						<tr>
+                        <td width="200px">Status Global Citizen</td>
+                        <td><span style='color: red'>Không xác định</span> - <a href="javascript:openpage('user/change_status_gc.php?login=haivtpswd00231')">Change Status</a></td>
+						
+                    </tr>
+						<tr>
+                        <td width="200px">Status Vovinam</td>
+                        <td><span style='color: red'>Không xác định</span> - <a href="javascript:openpage('user/change_status_vov.php?login=haivtpswd00231')">Change Status</a></td>
+						
+                    </tr>-->
+										<tr>
+                        <td width="200px">Transfer Process</td>
+                        <td><font color='red'>No</font></td>
+                    </tr>
+										 <tr>
+                        <td width="200px">Major</td>
+                        <td>Business Administration</td>
+                    </tr>
+                   <tr>
+                        <td width="200px">Semester</td>
+                        
+                        <td><select name=kithu id=kithu  ><option value="0" >0</option><option value="1" selected>1</option><option value="2" >2</option><option value="3" >3</option><option value="4" >4</option><option value="5" >5</option><option value="6" >6</option><option value="7" >7</option><option value="8" >8</option><option value="9" >9</option></select></td>
+                    </tr>
+					 <tr>
+                        <td width="200px">Semester Global Citizen</td>
+                        <td><select name=level_english id=level_english  ><option value="0" >0</option><option value="1" >1</option><option value="2" >2</option><option value="3" >3</option><option value="4" >4</option><option value="5" >5</option><option value="6" selected>6</option></select></td>
+                    </tr>
+                    <tr>
+                        <td width="200px">English qualify</td>
+                        <td><select name=english_qualify id=english_qualify  ><option value="0" >Unqualified</option><option value="1" selected>Qualified</option></select></td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Term Graduation</td>
+                        <td>
+                            <select id="term_graduation">
+                                <option value=""></option>
+                                                                    <option value="Fall2019">Fall2019</option>
+                                                                    <option value="Spring2020">Spring2020</option>
+                                                                    <option value="Summer2020">Summer2020</option>
+                                                                    <option value="Fall2020">Fall2020</option>
+                                                                    <option value="Spring2021">Spring2021</option>
+                                                                    <option value="Summer2021">Summer2021</option>
+                                                                    <option value="Fall2021">Fall2021</option>
+                                                                    <option value="Spring2022">Spring2022</option>
+                                                                    <option value="Summer2022">Summer2022</option>
+                                                                    <option value="Fall2022">Fall2022</option>
+                                                                    <option value="Spring2023">Spring2023</option>
+                                                                    <option value="Summer2023">Summer2023</option>
+                                                                    <option value="Fall2023">Fall2023</option>
+                                                                    <option value="Spring2024">Spring2024</option>
+                                                                    <option value="Summer2024">Summer2024</option>
+                                                                    <option value="Fall2024">Fall2024</option>
+                                                                    <option value="Spring2025">Spring2025</option>
+                                                                    <option value="Summer2025">Summer2025</option>
+                                                                    <option value="Fall2025">Fall2025</option>
+                                                                    <option value="Spring2026">Spring2026</option>
+                                                                    <option value="Summer2026">Summer2026</option>
+                                                                    <option value="Fall2026">Fall2026</option>
+                                                                    <option value="Spring2027">Spring2027</option>
+                                                                    <option value="Summer2027">Summer2027</option>
+                                                            </select>
+                        </td>
+                    </tr>
+					 <tr>
+                        <td width="200px">Scholarship</td>
+                        <td>125,000,000</td>
+                    </tr>
+					<tr>
+                        <td width="200px">Gold</td>
+                        <td>70</td>
+                    </tr>
+					<tr>
+                        <td width="200px">Parent Active</td>
+                        <td>Calendar : X - Graduation: X - Event: X - Admission: X</td>
+                    </tr>
+					<tr>
+                        <td width="200px">Training system</td>
+                        <td>Chưa xác định</td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Quyết Định NE</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Quyết Định DO</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td width="200px">Quyết Định GRADUATED</td>
+                        <td></td>
+                    </tr>
+                                            <tr>
+                            <td><input type="button" name="btnUpdate" value="Save"
+                                       onclick="savePersonalInfo();"/></td>
+                            <td><span id="update_result"></span></td>
+                        </tr>
+                                        </table>
+            </div>
+                                    <td width="20%" valign="top">
+                                <div class="action">
+                    <ul>
+                                                    <li style="display: inline;padding-right: 20px;"><a
+                                        href="javascript:openpage('ctsinhvien/mass-print-template.php?student_list=SWD00231')">Print Student Card</a>
+                            </li>
+							<li style="display: inline;padding-right: 20px;"><a
+                                        href="javascript:openpage('grade_view/academictranscript.php?student_list=haivtpswd00231')">Transcript</a>
+                            </li>
+                                                                                								<li style="display: inline;padding-right: 20px;"><a
+                                            href="javascript:openpage('export/export_xnsv_student.php?login=haivtpswd00231')">Student certification</a>
+                                </li>
+                                <!--<li style="display: inline;padding-right: 20px;"><a
+                                            href="javascript:openpage('ctsinhvien/template/pd/xacnhansv.php?login=haivtpswd00231')">Student certification</a>
+                                </li>-->
+                                <li style="display: inline;padding-right: 20px;"><a
+                                            href="javascript:openpage('ctsinhvien/template/pd/vayvon.php?login=haivtpswd00231')">Borrow capital</a>
+                                </li>
+                                <li style="display: inline;padding-right: 20px;"><a
+                                            href="javascript:openpage('ctsinhvien/ve_xe_buyt.php?login=haivtpswd00231')">Bus card</a>
+                                </li>
+                                
+                                    <li style="display: inline;padding-right: 20px;"><a
+                                                href="javascript:openpage('tranfer_campus/tranfer_campus.php?login=haivtpswd00231')">Transfer location</a>
+                                    </li>
+
+                                    <li style="display: inline;padding-right: 20px;"><a
+                                                href="javascript:openpage('user/chuyen_nganh.php?login=haivtpswd00231')">Transfers  major</a>
+                                    </li>
+                                    <li style="display: inline;padding-right: 20px;"><a
+                                                href="javascript:openpage('user/capnhat_lichtrinh.php?login=haivtpswd00231')">Update curriculum</a>
+                                    </li>
+									<li style="display: inline;padding-right: 20px;">
+                                                                                        <a  href="javascript:openpage('fee_new/cat_hoc_bong_money.php?login=haivtpswd00231')">Exchange scholarship</a>
+                                                                                   
+                                    </li>
+                                                                           <!-- <li style="display: inline;padding-right: 20px;"><a
+                                                    href="javascript:openpage('user/chuyen_lichsuhoc.php?login=haivtpswd00231')">Chuyển lịch sử học</a>
+                                        </li>-->
+
+                                                                                            </ul>
+                </div>
+            </td>
+            </tr>
+            </table>
+        </div>
+
+                <div id="ttsv_tabs">
+            <ul>
+                <li><a href="#tabs-news">Notification and news</a></li>
+                <li><a href="#tabs-time_table">Schedule</a></li>
+                <li><a href="#tabs-time_table1">Schedule New</a></li>
+                
+                    <li><a href="#tabs-incompleted_course_new">Studying subject</a></li>
+                    <li><a href="#tabs-completed_course">Learned history</a></li>
+                    <li><a href="#tabs-completed_course_new">Subject finish</a></li>
+                                    <li><a href="#tabs-grade_report">Mark report</a></li>
+                <li><a href="#tabs-grade_report_new">Academic transcript</a></li>
+                <li><a href="#tabs-attendance_report">Attendance report</a></li>
+                                    <li><a href="#tabs-feedback_other">Feedback, Other</a></li>
+
+                    <li><a href="#tabs-history">History of student</a></li>
+
+                    <li><a href="#tabs-discipline">Rewards/Discripline</a></li>
+                    <li><a href="#tabs-sms_account">SMS</a></li>
+                    <li><a href="#tabs-fee_account">Tuition Fee</a></li>
+                    <li><a href="#tabs-upload">Upload document</a></li>
+                    <li><a href="#tabs-feeplan">Tuition Fee</a></li>
+                    <li><a href="#tabs-club">Club</a></li>
+                    <li><a href="#tabs-notification">Notification</a></li>
+					<li><a href="#tabs-danhgia">Student ABC</a></li>
+					<li><a href="#tabs-miengiam">Miễn giảm</a></li>
+					<li><a href="#tabs-ticket">Ticket</a></li>
+					<li><a href="#tabs-statushistory">Status history</a></li>
+                    <li><a href="#tabs-studentjob">Job</a></li>
+                    
+                    
+                    
+                    
+                            </ul>
+
+           <div id="tabs-news" align="left">
+                <iframe src="news/news_tab.php" frameborder="0" id="tabpanel_news" name="tabpanel_news" src=""
+                        width="100%" scrolling="auto">
+                </iframe>
+            </div>
+
+            <div id="tabs-time_table" align="left">
+                <iframe frameborder="0" id="tabpanel_timetable" name="tabpanel_timetable" src="" width="100%"
+                        scrolling="auto" >
+                </iframe>
+            </div>
+            <div id="tabs-time_table1" align="left">
+                <iframe frameborder="0" id="tabpanel_timetable1" name="tabpanel_timetable1" src="" 
+                        scrolling="auto " width="100%" height="100%" allowfullscreen>
+                </iframe>
+            </div>
+            
+                <!-- Begin Các môn đang học binhvv-->
+                <div id="tabs-incompleted_course_new" align="left">
+                    <span style="color: blue;font-weight: bold; text-align: left">Unfinished subjects in the period</span>
+                    <table class="sortable" id="tbl_incompleted_course">
+                        <thead>
+                        <tr>
+                            <th>Subject name</th>
+                            <th>Subject code</th>
+                            <th>number of credit</th>
+                            <th>Group</th>
+                            <th>Average</th>
+                            <th>Absent/Total</th>
+                            <th>Slot finish</th>
+                            <th>% Absent</th>
+                            <th>Maximum absences allowed</th>
+                            <th>Note</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                                            </table>
+                </div>
+                <!-- End Các môn đang học binhvv-->
+                <div id="tabs-completed_course" align="left">
+                    <span style="color: blue;font-weight: bold; text-align: left">Các môn đã hoàn thành</span>
+                    <br>
+                    <ul>
+                        <li>Đạt 16 môn (Introduction to Programming - COS10009, Business for Sustainability, Social Change and Impact - BUS10014, Big Data Management - INF20016, Foundations of Statistics - STA10003, Creative Mindset and Entrepreneurship - BUS10015, Financial Information for Decision Making - ACC10007, Marketing and the Consumer Experience - MKT10009, MGT10009 Contemporary Management Principles - MGT10009, Vovinam 3 - VOV301, GCED - Level 6 - GCED-6, GCED - Level 5 - GCED-5, English Gym - GCED-EG, Vovinam 2 - VOV201, GCED - Level 4 - GCED-4, GCED - Level 3 - GCED-3, GCED - Level 2 - GCED-2)</li>
+
+                        <li>Không đạt 0 môn </li>
+                        <!--  <li>Đang trả nợ 0 môn </li>
+					-->
+                    </ul>
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Subject name</th>
+                            <th>Subject code</th>
+                            <th>Group</th>
+                            <th>Semester</th>
+                            <th>Grade</th>
+                            <th>Status</th>
+                            <TH>Total session</TH>
+                            <TH>% absent</TH>
+                            <TH>Action</TH>
+                        </tr>
+                        </thead>
+                        <tbody>
+                                                <tr>
+                            <td> 1</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',690);">Introduction to Programming</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',690);">COS10009</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=690' target='_top'>COS10009</a></td>
+
+                            <td>Spring2026</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',690);">6.70</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">48</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',690)">6/48 (13%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=690')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 2</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',989);">Business for Sustainability, Social Change and Impact</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',989);">BUS10014</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=989' target='_top'>BUS10014</a></td>
+
+                            <td>Fall2025</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',989);">7.40</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',989)">3/36 (8%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=989')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 3</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',995);">Big Data Management</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',995);">INF20016</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=995' target='_top'>INF20016</a></td>
+
+                            <td>Fall2025</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',995);">5.20</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',995)">3/36 (8%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=995')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 4</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',849);">Foundations of Statistics</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',849);">STA10003</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=849' target='_top'>STA10003</a></td>
+
+                            <td>Spring2025</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',849);">6.00</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',849)">9/36 (25%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=849')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 5</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',838);">Creative Mindset and Entrepreneurship</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',838);">BUS10015</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=838' target='_top'>BUS10015</a></td>
+
+                            <td>Spring2025</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',838);">7.50</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',838)">6/36 (17%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=838')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 6</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',850);">Financial Information for Decision Making</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',850);">ACC10007</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=850' target='_top'>ACC10007</a></td>
+
+                            <td>Spring2025</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',850);">6.40</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',850)">3/36 (8%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=850')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 7</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',741);">Marketing and the Consumer Experience</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',741);">MKT10009</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=741' target='_top'>MKT10009</a></td>
+
+                            <td>Fall2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',741);">7.80</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',741)">6/36 (17%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=741')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 8</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',734);">MGT10009 Contemporary Management Principles</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',734);">MGT10009</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=734' target='_top'>MGT10009</a></td>
+
+                            <td>Fall2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',734);">7.70</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">36</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',734)">6/36 (17%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=734')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 9</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',657);">Vovinam 3</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',657);">VOV301</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=657' target='_top'>VOV3.1</a></td>
+
+                            <td>Summer2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',657);">5.90</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">33</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',657)">6/33 (18%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=657')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 10</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',669);">GCED - Level 6</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',669);">GCED-6</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=669' target='_top'>GCDN6.2</a></td>
+
+                            <td>Summer2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',669);">7.07</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">105</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',669)">15/105 (14%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=669')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 11</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',609);">GCED - Level 5</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',609);">GCED-5</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=609' target='_top'>GCDN5.2</a></td>
+
+                            <td>Spring2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',609);">8.50</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">70</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',609)">13/70 (19%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=609')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 12</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',618);">English Gym</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',618);">GCED-EG</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=618' target='_top'>GCED-EG-GCDN5.2</a></td>
+
+                            <td>Spring2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',618);">0.00</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">44</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',618)">6/44 (14%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=618')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 13</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',606);">Vovinam 2</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',606);">VOV201</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=606' target='_top'>VOV2.1</a></td>
+
+                            <td>Spring2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',606);">5.90</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">33</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',606)">6/33 (18%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=606')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 14</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',594);">English Gym</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',594);">GCED-EG</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=594' target='_top'>GCED-EG-GCDN4.1</a></td>
+
+                            <td>Spring2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',594);">10.00</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">28</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',594)">4/28 (14%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=594')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 15</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',595);">GCED - Level 4</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',595);">GCED-4</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=595' target='_top'>GCDN4.1</a></td>
+
+                            <td>Spring2024</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',595);">7.70</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">70</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',595)">13/70 (19%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=595')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 16</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',557);">GCED - Level 3</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',557);">GCED-3</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=557' target='_top'>GCDN3.1</a></td>
+
+                            <td>Fall2023</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',557);">7.00</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">70</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',557)">3/70 (4%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=557')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                                <tr>
+                            <td> 17</td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',534);">GCED - Level 2</a>
+                            </td>
+                            <td>
+                                <a href="javascript:view_grade_detail('haivtpswd00231',534);">GCED-2</a>
+                            </td>
+
+                            <td><a href='group/group_add.php?id=534' target='_top'>GCDN2.1</a></td>
+
+                            <td>Fall2023</td>
+                            <td style="text-align: center">
+                                <a href="javascript:view_grade_detail('haivtpswd00231',534);">7.45</a>
+                            </td>
+                            <td style="text-align: center">
+                                <font color='green'><b>Passed</b></font>                            </td>
+                            <td style="text-align: center">70</td>
+                            <td>                                    <a href="javascript:view_attendance_detail('haivtpswd00231',534)">2/70 (3%)</a>
+                                                            </td>
+							<td style="text-align: center">
+							
+							<a  href="javascript:openpage('../grade_view/view_grade_gc.php?login=haivtpswd00231&id=534')">View</a>||
+							</td>
+                        </tr>
+                        </tbody>
+                                            </table>
+                </div>
+                <!-- Begin Các môn đã học binhvv-->
+                
+
+
+                <!-- End Các môn đã học binhvv-->
+                            <div id="tabs-grade_report" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">Bảng điểm</span>
+                <iframe src="" frameborder="0" id="tabpanel_grade" name="tabpanel_grade" src="" width="100%"
+                        scrolling="auto">
+                </iframe>
+            </div>
+
+            <div id="tabs-grade_report_new" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">Academic transcript</span>
+                <iframe src="" frameborder="0" id="tabpanel_grade_new" name="tabpanel_grade_new" src="" width="100%"
+                        scrolling="auto">
+                </iframe>
+            </div>
+
+            <div id="tabs-attendance_report" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">Điểm danh</span>
+                <iframe src="" frameborder="0" id="tabpanel_attendance" name="tabpanel_attendance" src="" width="100%"
+                        scrolling="auto">
+                </iframe>
+            </div>
+                        <div id="tabs-feedback_other" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">Phản hồi, khác</span>
+                <table>
+                    <tr>
+                        <td><a href='https://swin360.swin.edu.vn/feedback'>Lấy phản hồi</a></td>
+                        <td><a href='https://swin360.swin.edu.vn/activity'>Xem lịch</a></td>
+                        <td>
+                            <a href='https://swin360.swin.edu.vn/activity/index.php?group_name=none'>Xem lịch của lớp học</a>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+
+            <div id="tabs-history" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">Lịch sử</span>
+                <iframe src="" frameborder="0" id="tabpanel_history" name="tabpanel_history" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+            </div>
+
+
+            <div id="tabs-discipline" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">Kỷ luật/Khen thưởng</span>
+                <iframe src="" frameborder="0" id="tabpanel_discipline" name="tabpanel_discipline" width="100%"
+                        scrolling="auto">
+                </iframe>
+            </div>
+            <div id="tabs-sms_account" align="left">
+                <span style="color: blue;font-weight: bold; text-align: left">SMS</span>
+                <iframe src="" frameborder="0" id="tabpanel_sms_account" name="tabpanel_sms_account" width="100%"
+                        scrolling="auto">
+                </iframe>
+            </div>
+            <div id="tabs-fee_account" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_fee_account" name="tabpanel_fee_account" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+            <div id="tabs-upload" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_uploaddoc" name="tabpanel_uploaddoc" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+			<div id="tabs-feeplan" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_fee_plan_new" name="tabpanel_fee_plan_new" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+            <div id="tabs-club" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_club" name="tabpanel_club" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+            <div id="tabs-notification" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_notification" name="tabpanel_notification" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+			 <div id="tabs-danhgia" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_danhgia" name="tabpanel_notification" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+			 <div id="tabs-miengiam" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_miengiam" name="tabpanel_notification" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+            <div id="tabs-ticket" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_ticket" name="tabpanel_notification" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+			<div id="tabs-statushistory" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_statushistory" name="tabpanel_notification" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+            <div id="tabs-studentjob" align="left">
+
+                <iframe src="" frameborder="0" id="tabpanel_studentjob" name="tabpanel_notification" width="100%"
+                        scrolling="auto" style='height: 100%' ;>
+                </iframe>
+
+            </div>
+        </div>
+                </div>
+</center>
+
+    <hr>
+    <center>
+        <a href="https://www.google.com/accounts/b/0/EditPasswd">Change password email FPT</a>
+        | <a href="http://mail.fpt.edu.vn">Email</a>
+        
+        <br/>Version 0.1, Spring 2019.<!-- <a href="/bug/add.php">Report bug</a>-->
+    </center>
+
+        <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8f6a8e5e00214bd08801cf160ca69bf7","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body></html>
+    

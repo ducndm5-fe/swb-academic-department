@@ -78,7 +78,7 @@ export const LecturerInformationView: React.FC = () => {
 
   // Filters & sorting
   const [query, setQuery] = useState<string>('');
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('lecturer');
   const [selectedMajor, setSelectedMajor] = useState<string>('');
   const [selectedContract, setSelectedContract] = useState<string>('');
   const [selectedTitle, setSelectedTitle] = useState<string>('');
@@ -272,7 +272,7 @@ export const LecturerInformationView: React.FC = () => {
 
   const hasAnyFilter =
     query.trim().length > 0 ||
-    roleFilter !== 'all' ||
+    roleFilter !== 'lecturer' ||
     Boolean(selectedMajor) ||
     Boolean(selectedContract) ||
     Boolean(selectedTitle) ||
@@ -313,7 +313,7 @@ export const LecturerInformationView: React.FC = () => {
 
   const handleClearFilters = () => {
     setQuery('');
-    setRoleFilter('all');
+    setRoleFilter('lecturer');
     setSelectedMajor('');
     setSelectedContract('');
     setSelectedTitle('');
@@ -525,10 +525,10 @@ export const LecturerInformationView: React.FC = () => {
             >
               {(
                 [
-                  { id: 'all', label: `Tất cả (${roleCounts.all})` },
                   { id: 'lecturer', label: `Giảng viên (${roleCounts.lecturer})` },
                   { id: 'staff', label: `Nhân sự (${roleCounts.staff})` },
                   { id: 'both', label: `GV & NS (${roleCounts.both})` },
+                  { id: 'all', label: `Tất cả (${roleCounts.all})` },
                 ] as const
               ).map((tab) => {
                 const active = roleFilter === tab.id;

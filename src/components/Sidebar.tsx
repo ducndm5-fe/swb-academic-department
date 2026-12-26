@@ -44,6 +44,7 @@ import {
   RefreshCw,
   Contact,
   Briefcase,
+  ScrollText,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -84,6 +85,7 @@ const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   placement_check: <ListChecks className="w-[18px] h-[18px] shrink-0" />,
   exam_evidence: <FolderCheck className="w-[18px] h-[18px] shrink-0" />,
   roll_call_attendance: <UserCheck className="w-[18px] h-[18px] shrink-0" />,
+  student_decision: <ScrollText className="w-[18px] h-[18px] shrink-0" />,
   transcript_pool: <FileStack className="w-[18px] h-[18px] shrink-0" />,
   qr_pool: <QrCode className="w-[18px] h-[18px] shrink-0" />,
   student_information: <Contact className="w-[18px] h-[18px] shrink-0" />,

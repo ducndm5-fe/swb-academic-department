@@ -29,6 +29,7 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   placement_check: '/placement-check',
   exam_evidence: '/exam-evidence',
   roll_call_attendance: '/roll-call-attendance',
+  student_decision: '/student-decision',
   transcript_pool: '/transcript-pool',
   qr_pool: '/qr-pool',
   student_information: '/student-information',
@@ -71,7 +72,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'lecturer_qa',
     label: 'Lecturer & QA',
-    itemIds: ['lecturer_report', 'exam_evidence', 'roll_call_attendance'],
+    itemIds: ['lecturer_report', 'exam_evidence', 'roll_call_attendance', 'student_decision'],
   },
   {
     id: 'material_support',
@@ -109,6 +110,11 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
     id: 'roll_call_attendance',
     path: TAB_TO_PATH.roll_call_attendance,
     label: 'Roll call attendance',
+  },
+  {
+    id: 'student_decision',
+    path: TAB_TO_PATH.student_decision,
+    label: 'Student decision',
   },
   { id: 'transcript_pool', path: TAB_TO_PATH.transcript_pool, label: 'Transcript pool' },
   { id: 'qr_pool', path: TAB_TO_PATH.qr_pool, label: 'QR pool' },

@@ -584,6 +584,173 @@ export async function loadCoreStudents(): Promise<{
   }
 }
 
+export interface CoreStudentDecisionRow {
+  student_code: string;
+  student_login: string;
+  student_code_au: string;
+  full_name: string;
+  major_intake: string;
+  intake: string;
+  intake_course: string;
+  status: string;
+  decision_ne: string;
+  decision_major: string;
+  decision_do: string;
+  decision_reback: string;
+  decision_graduated: string;
+  decisions_updated_at: string;
+}
+
+/**
+ * Loads students along with decision numbers (NE / MAJOR / DO / REBACK / GRAD) from `core_students`.
+ * Gracefully detects whether decision columns (including MAJOR / REBACK) have been migrated yet.
+ */
+export async function loadCoreStudentDecisions(): Promise<{
+  rows: CoreStudentDecisionRow[];
+  hasDecisionColumns: boolean;
+  hasRebackColumn: boolean;
+  hasMajorColumn: boolean;
+}> {
+  if (!isSupabaseConfigured()) {
+    return { rows: [], hasDecisionColumns: true, hasRebackColumn: true, hasMajorColumn: true };
+  }
+
+  const baseCols =
+    'student_code, student_login, student_code_au, full_name, major_intake, intake, intake_course, status';
+  const full5DecisionCols =
+    'decision_ne, decision_major, decision_do, decision_reback, decision_graduated, decisions_updated_at';
+  const noMajor4DecisionCols =
+    'decision_ne, decision_do, decision_reback, decision_graduated, decisions_updated_at';
+  const legacy3DecisionCols =
+    'decision_ne, decision_do, decision_graduated, decisions_synced_at';
+
+  const mapRow = (
+    r: any,
+    includeDecisions: boolean,
+    includeReback: boolean,
+    includeMajor: boolean
+  ): CoreStudentDecisionRow => ({
+    student_code: String(r.student_code || '').trim().toUpperCase(),
+    student_login: String(r.student_login || '').trim().toLowerCase(),
+    student_code_au: r.student_code_au ? String(r.student_code_au).trim() : '',
+    full_name: String(r.full_name || '').trim(),
+    major_intake: String(r.major_intake || '').trim(),
+    intake: String(r.intake || '').trim(),
+    intake_course: String(r.intake_course || '').trim(),
+    status: String(r.status || '').trim(),
+    decision_ne: includeDecisions && r.decision_ne ? String(r.decision_ne).trim() : '',
+    decision_major:
+      includeDecisions && includeMajor && r.decision_major
+        ? String(r.decision_major).trim()
+        : '',
+    decision_do: includeDecisions && r.decision_do ? String(r.decision_do).trim() : '',
+    decision_reback:
+      includeDecisions && includeReback && r.decision_reback
+        ? String(r.decision_reback).trim()
+        : '',
+    decision_graduated:
+      includeDecisions && r.decision_graduated ? String(r.decision_graduated).trim() : '',
+    decisions_updated_at: includeDecisions
+      ? String(r.decisions_updated_at || r.decisions_synced_at || '').trim()
+      : '',
+  });
+
+  const isMissingColError = (err: any) => {
+    const msg = String(err?.message || err?.details || '').toLowerCase();
+    return (
+      err?.code === '42703' ||
+      msg.includes('decision_ne') ||
+      msg.includes('decision_major') ||
+      msg.includes('decision_do') ||
+      msg.includes('decision_reback') ||
+      msg.includes('decision_graduated') ||
+      msg.includes('decisions_updated_at') ||
+      msg.includes('decisions_synced_at') ||
+      msg.includes('does not exist')
+    );
+  };
+
+  // Tier 1: All 5 decision columns (NE, MAJOR, DO, REBACK, GRAD)
+  try {
+    const data = await fetchAllRows<any>((from, to) =>
+      supabase
+        .from('core_students')
+        .select(`${baseCols}, ${full5DecisionCols}`)
+        .order('student_code', { ascending: true })
+        .range(from, to)
+    );
+    return {
+      rows: data
+        .filter((r) => r.student_code && String(r.student_code).trim() !== '')
+        .map((r) => mapRow(r, true, true, true)),
+      hasDecisionColumns: true,
+      hasRebackColumn: true,
+      hasMajorColumn: true,
+    };
+  } catch (err: any) {
+    if (!isMissingColError(err)) throw err;
+
+    // Tier 2: 4 decision columns (without decision_major)
+    try {
+      const data4 = await fetchAllRows<any>((from, to) =>
+        supabase
+          .from('core_students')
+          .select(`${baseCols}, ${noMajor4DecisionCols}`)
+          .order('student_code', { ascending: true })
+          .range(from, to)
+      );
+      return {
+        rows: data4
+          .filter((r) => r.student_code && String(r.student_code).trim() !== '')
+          .map((r) => mapRow(r, true, true, false)),
+        hasDecisionColumns: true,
+        hasRebackColumn: true,
+        hasMajorColumn: false,
+      };
+    } catch (err4: any) {
+      if (!isMissingColError(err4)) throw err4;
+
+      // Tier 3: Legacy 3-column migration (without decision_major / decision_reback / decisions_updated_at)
+      try {
+        const legacyData = await fetchAllRows<any>((from, to) =>
+          supabase
+            .from('core_students')
+            .select(`${baseCols}, ${legacy3DecisionCols}`)
+            .order('student_code', { ascending: true })
+            .range(from, to)
+        );
+        return {
+          rows: legacyData
+            .filter((r) => r.student_code && String(r.student_code).trim() !== '')
+            .map((r) => mapRow(r, true, false, false)),
+          hasDecisionColumns: true,
+          hasRebackColumn: false,
+          hasMajorColumn: false,
+        };
+      } catch (legacyErr: any) {
+        if (!isMissingColError(legacyErr)) throw legacyErr;
+
+        // Tier 4: Base columns only
+        const fallbackData = await fetchAllRows<any>((from, to) =>
+          supabase
+            .from('core_students')
+            .select(baseCols)
+            .order('student_code', { ascending: true })
+            .range(from, to)
+        );
+        return {
+          rows: fallbackData
+            .filter((r) => r.student_code && String(r.student_code).trim() !== '')
+            .map((r) => mapRow(r, false, false, false)),
+          hasDecisionColumns: false,
+          hasRebackColumn: false,
+          hasMajorColumn: false,
+        };
+      }
+    }
+  }
+}
+
 /**
  * Loads distinct uppercase subject codes currently present in `core_class_offerings`.
  */

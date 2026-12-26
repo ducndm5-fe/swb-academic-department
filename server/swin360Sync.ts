@@ -17,13 +17,6 @@ const SEASON_TO_MONTH: Record<SeasonName, number> = {
 };
 const DEFAULT_HALF = 'Không chia Half';
 const PLACEHOLDER_DATES = new Set(['', '00/00/0000', '0000-00-00', '-', '--', 'none', 'nat', 'nan']);
-const TARGET_STUDENT_STATUSES = [
-  'SUT Completed and Waiting for graduation',
-  'INTAKE COURSE',
-  'DEFER',
-  'Waiting for B2',
-  'Intake Pre.Uni (GC)',
-];
 const MAX_TERMS_PER_RUN = 12;
 const BATCH_SIZE = 300;
 const REQUEST_TIMEOUT_MS = 20000;
@@ -1559,90 +1552,252 @@ export async function runSwin360Sync(
     // PHASE 3: Students master -> core_students
     const stdInfRows: Array<Record<string, unknown>> = [];
     const stdSttRows: Array<Record<string, unknown>> = [];
+    let infHeaders: string[] = [];
+    let sttHeaders: string[] = [];
     if (options.modules.students) {
       if (options.signal.aborted) throw new Error('ABORTED');
       emit({ type: 'phase', phaseId: 'students', label: 'Cào hồ sơ & trạng thái sinh viên', status: 'running' });
 
-      // Student profile details
+      // Helper: pick best table and build header-based column lookup
+      const extractTableHeaders = ($: cheerio.CheerioAPI, tbl: cheerio.Cheerio<any>): string[] => {
+        const labels: string[] = [];
+        const theadCells = tbl.find('thead tr').last().find('th, td');
+        if (theadCells.length >= 5) {
+          theadCells.each((_, c) => {
+            labels.push(cleanText($(c).text()).toLowerCase());
+          });
+          return labels;
+        }
+        tbl.find('tr').first().find('th, td').each((_, c) => {
+          labels.push(cleanText($(c).text()).toLowerCase());
+        });
+        return labels;
+      };
+
+      const makeColFinder = (headers: string[]) => (matchers: Array<(h: string) => boolean>, fallback: number): number => {
+        for (const m of matchers) {
+          const idx = headers.findIndex(m);
+          if (idx >= 0) return idx;
+        }
+        return fallback;
+      };
+
+      const pickCellText = ($: cheerio.CheerioAPI, tds: cheerio.Cheerio<any>, idx: number): string =>
+        idx >= 0 && idx < tds.length ? cleanText($(tds[idx]).text()) : '';
+
+      const pickCellEmail = ($: cheerio.CheerioAPI, tds: cheerio.Cheerio<any>, idx: number): string =>
+        idx >= 0 && idx < tds.length ? extractEmail($, $(tds[idx])) : '';
+
+      // 3a. Student profile details (/curriculum/student_list.php)
       const infHtml = await fetchHtml('/curriculum/student_list.php', options.cookieHeader, undefined, options.signal, 25000);
       const $inf = cheerio.load(infHtml);
       const seenInf = new Set<string>();
-      const infTbl = $inf('table').first();
+      let infTbl = $inf('table').first();
+      $inf('table').each((_, el) => {
+        const headers = extractTableHeaders($inf, $inf(el));
+        const joined = headers.join(' | ');
+        if (joined.includes('code') || joined.includes('roll') || joined.includes('major') || joined.includes('curriculum')) {
+          infTbl = $inf(el);
+          return false;
+        }
+      });
+      infHeaders = extractTableHeaders($inf, infTbl);
+      const findInf = makeColFinder(infHeaders);
+      const hasInfHeaders = infHeaders.length >= 10;
+      const infCol = hasInfHeaders
+        ? {
+            stt: findInf([(h) => h === '#' || h === 'stt' || h === 'no' || h === 'no.'], 0),
+            student_code: findInf([(h) => (h.includes('student') && h.includes('code') && !h.includes('au') && !h.includes('swin')) || h.includes('roll') || h.includes('mã sv') || h.includes('mssv'), (h) => h === 'code'], 2),
+            student_code_au: findInf([(h) => h.includes('code au') || h.includes('swin') || h.includes('id au') || h.includes('aus'), (h) => h.includes('au id')], 3),
+            full_name: findInf([(h) => h.includes('full name') || h.includes('họ tên') || h === 'name'], 4),
+            dob: findInf([(h) => h.includes('dob') || h.includes('birth') || h.includes('ngày sinh')], 5),
+            gender: findInf([(h) => h.includes('gender') || h.includes('sex') || h.includes('giới tính')], 6),
+            scholarship: findInf([(h) => h.includes('scholar') || h.includes('học bổng')], 7),
+            email: findInf([(h) => h === 'email' || h.includes('email fpt') || h.includes('fpt email') || h.includes('school email')], 8),
+            curriculum: findInf([(h) => h.includes('curriculum') || h.includes('chương trình')], 9),
+            course: findInf([(h) => h === 'course' || (h.includes('course') && !h.includes('intake'))], 10),
+            major: findInf([(h) => h === 'major' || h.includes('major') || h.includes('chuyên ngành')], 11),
+            address: findInf([(h) => h.includes('address') || h.includes('địa chỉ')], 12),
+            status: findInf([(h) => h === 'status' || h.includes('status') || h.includes('trạng thái')], 13),
+            phone_student: findInf([(h) => (h.includes('phone') && !h.includes('parent')) || h.includes('student phone') || h.includes('sđt sv') || h === 'phone'], 14),
+            phone_parent: findInf([(h) => h.includes('parent') && (h.includes('phone') || h.includes('tel') || h.includes('sđt'))], 15),
+            personal_email: findInf([(h) => h.includes('personal') && h.includes('email')], 16),
+            parent_email1: findInf([(h) => h.includes('parent') && h.includes('email')], 17),
+            ccid: findInf([(h) => h.includes('cccd') || h.includes('ccid') || h.includes('cmnd') || h.includes('id card')], 18),
+          }
+        : {
+            stt: 0,
+            student_code: 2,
+            student_code_au: 3,
+            full_name: 4,
+            dob: 5,
+            gender: 6,
+            scholarship: 7,
+            email: 8,
+            curriculum: 9,
+            course: 10,
+            major: 11,
+            address: 12,
+            status: 13,
+            phone_student: 14,
+            phone_parent: 15,
+            personal_email: 16,
+            parent_email1: 17,
+            ccid: 18,
+          };
+
       const infRows = infTbl.find('tbody tr').length ? infTbl.find('tbody tr') : infTbl.find('tr').slice(1);
       infRows.each((_, tr) => {
         const tds = $inf(tr).find('td');
-        if (tds.length < 15) return;
-        const code = cleanText($inf(tds[2]).text()).toUpperCase();
-        if (!code || seenInf.has(code)) return;
+        if (tds.length < 10) return;
+        const code = pickCellText($inf, tds, infCol.student_code).toUpperCase();
+        if (!code || !/^[A-Z0-9_-]{4,20}$/.test(code) || seenInf.has(code)) return;
         seenInf.add(code);
         stdInfRows.push({
-          stt: parseIntVal($inf(tds[0]).text()),
+          stt: parseIntVal(pickCellText($inf, tds, infCol.stt)),
           student_code: code,
-          student_code_au: nullIfEmpty($inf(tds[3]).text()),
-          full_name: nullIfEmpty($inf(tds[4]).text()),
-          dob: parseDateIso($inf(tds[5]).text(), badDates),
-          gender: nullIfEmpty($inf(tds[6]).text()),
-          scholarship: nullIfEmpty($inf(tds[7]).text()),
-          email: nullIfEmpty(extractEmail($inf, $inf(tds[8]))),
-          curriculum: nullIfEmpty($inf(tds[9]).text()),
-          course: nullIfEmpty($inf(tds[10]).text()),
-          major: nullIfEmpty($inf(tds[11]).text()),
-          address: nullIfEmpty($inf(tds[12]).text()),
-          status: nullIfEmpty($inf(tds[13]).text()),
-          phone_student: nullIfEmpty($inf(tds[14]).text()),
-          phone_parent: tds.length > 15 ? nullIfEmpty($inf(tds[15]).text()) : null,
-          personal_email: tds.length > 16 ? nullIfEmpty(extractEmail($inf, $inf(tds[16]))) : null,
-          parent_email1: tds.length > 17 ? nullIfEmpty(extractEmail($inf, $inf(tds[17]))) : null,
-          ccid: tds.length > 18 ? nullIfEmpty($inf(tds[18]).text()) : null,
+          student_code_au: nullIfEmpty(pickCellText($inf, tds, infCol.student_code_au)),
+          full_name: nullIfEmpty(pickCellText($inf, tds, infCol.full_name)),
+          dob: parseDateIso(pickCellText($inf, tds, infCol.dob), badDates),
+          gender: nullIfEmpty(pickCellText($inf, tds, infCol.gender)),
+          scholarship: nullIfEmpty(pickCellText($inf, tds, infCol.scholarship)),
+          email: nullIfEmpty(pickCellEmail($inf, tds, infCol.email)),
+          curriculum: nullIfEmpty(pickCellText($inf, tds, infCol.curriculum)),
+          course: nullIfEmpty(pickCellText($inf, tds, infCol.course)),
+          major: nullIfEmpty(pickCellText($inf, tds, infCol.major)),
+          address: nullIfEmpty(pickCellText($inf, tds, infCol.address)),
+          status: nullIfEmpty(pickCellText($inf, tds, infCol.status)),
+          phone_student: nullIfEmpty(pickCellText($inf, tds, infCol.phone_student)),
+          phone_parent: nullIfEmpty(pickCellText($inf, tds, infCol.phone_parent)),
+          personal_email: nullIfEmpty(pickCellEmail($inf, tds, infCol.personal_email)),
+          parent_email1: nullIfEmpty(pickCellEmail($inf, tds, infCol.parent_email1)),
+          ccid: nullIfEmpty(pickCellText($inf, tds, infCol.ccid)),
         });
       });
 
-      // Student status report
+      // 3b. Student status report (/dropout/report_full_student.php)
       const sttHtml = await fetchHtml('/dropout/report_full_student.php', options.cookieHeader, undefined, options.signal, 25000);
       const $stt = cheerio.load(sttHtml);
       const seenStt = new Set<string>();
-      const sttTbl = $stt('table#TBL, table.sortable').first();
+      let sttTbl = $stt('table#TBL, table.sortable').first();
+      if (sttTbl.length === 0) {
+        $stt('table').each((_, el) => {
+          const headers = extractTableHeaders($stt, $stt(el));
+          const joined = headers.join(' | ');
+          if (joined.includes('login') && (joined.includes('status') || joined.includes('major') || joined.includes('intake'))) {
+            sttTbl = $stt(el);
+            return false;
+          }
+        });
+      }
+      sttHeaders = extractTableHeaders($stt, sttTbl);
+      const findStt = makeColFinder(sttHeaders);
+      const hasSttHeaders = sttHeaders.length >= 10;
+      const sttCol = hasSttHeaders
+        ? {
+            stt: findStt([(h) => h === '#' || h === 'stt' || h === 'no' || h === 'no.'], 0),
+            student_login: findStt([(h) => h.includes('login') || h === 'user' || h.includes('account')], 1),
+            full_name: findStt([(h) => h.includes('full name') || h.includes('họ tên') || h === 'name'], 2),
+            student_code: findStt([(h) => (h.includes('student') && h.includes('code') && !h.includes('au') && !h.includes('swin')) || h.includes('roll') || h.includes('mã sv') || h.includes('mssv'), (h) => h.includes('id vn')], 3),
+            student_code_au: findStt([(h) => h.includes('code au') || h.includes('swin') || h.includes('id au') || h.includes('aus')], 4),
+            gender: findStt([(h) => h.includes('gender') || h.includes('sex') || h.includes('giới tính')], 5),
+            cccd: findStt([(h) => h.includes('cccd') || h.includes('ccid') || h.includes('cmnd') || h.includes('id card')], 6),
+            dob: findStt([(h) => h.includes('dob') || h.includes('birth') || h.includes('ngày sinh')], 7),
+            personal_email: findStt([(h) => h.includes('personal') && h.includes('email'), (h) => h === 'email'], 8),
+            course_intake: findStt([(h) => h.includes('course') && h.includes('intake'), (h) => h === 'course'], 9),
+            major_intake: findStt([(h) => h.includes('major') && h.includes('intake'), (h) => h.includes('major')], 10),
+            intake_gc: findStt([(h) => h.includes('intake') && h.includes('gc')], 11),
+            intake: findStt([(h) => h === 'intake'], 12),
+            intake_course: findStt([(h) => h.includes('intake') && h.includes('course')], 13),
+            change_status_term: findStt([(h) => h.includes('change') && h.includes('term'), (h) => h.includes('change status')], 14),
+            semester_return: findStt([(h) => h.includes('return')], 15),
+            scholarship: findStt([(h) => h.includes('scholar') || h.includes('học bổng')], 16),
+            total_credit: findStt([(h) => h.includes('total') && h.includes('credit') && !h.includes('complete')], 17),
+            total_credit_complete: findStt([(h) => h.includes('credit') && h.includes('complete')], 18),
+            semester_credit: findStt([(h) => h.includes('semester') && h.includes('credit')], 19),
+            total_group: findStt([(h) => h.includes('total') && h.includes('group')], 20),
+            semester_group: findStt([(h) => h.includes('semester') && h.includes('group')], 21),
+            status: findStt([(h) => h === 'status' || h.includes('trạng thái'), (h) => h.includes('status') && !h.includes('change')], 22),
+            date_change: findStt([(h) => h.includes('date') && h.includes('change')], 23),
+            description: findStt([(h) => h.includes('description') || h.includes('note') || h.includes('ghi chú')], 24),
+          }
+        : {
+            stt: 0,
+            student_login: 1,
+            full_name: 2,
+            student_code: 3,
+            student_code_au: 4,
+            gender: 5,
+            cccd: 6,
+            dob: 7,
+            personal_email: 8,
+            course_intake: 9,
+            major_intake: 10,
+            intake_gc: 11,
+            intake: 12,
+            intake_course: 13,
+            change_status_term: 14,
+            semester_return: 15,
+            scholarship: 16,
+            total_credit: 17,
+            total_credit_complete: 18,
+            semester_credit: 19,
+            total_group: 20,
+            semester_group: 21,
+            status: 22,
+            date_change: 23,
+            description: 24,
+          };
+
       const sttRows = sttTbl.find('tbody tr').length ? sttTbl.find('tbody tr') : sttTbl.find('tr').slice(1);
       sttRows.each((_, tr) => {
         const tds = $stt(tr).find('td');
         if (tds.length < 5) return;
-        const loginTd = $stt(tds[1]);
-        const login = cleanText(loginTd.find('a').length ? loginTd.find('a').first().text() : loginTd.text()).toLowerCase();
-        const g = (i: number) => (i < tds.length ? cleanText($stt(tds[i]).text()) : '');
-        const code = g(3).toUpperCase();
+        const loginTd = sttCol.student_login >= 0 && sttCol.student_login < tds.length ? $stt(tds[sttCol.student_login]) : null;
+        const login = loginTd
+          ? cleanText(loginTd.find('a').length ? loginTd.find('a').first().text() : loginTd.text()).toLowerCase()
+          : '';
+        const g = (idx: number) => pickCellText($stt, tds, idx);
+        const code = g(sttCol.student_code).toUpperCase();
         const dedupKey = code || login;
         if (!dedupKey || seenStt.has(dedupKey)) return;
         seenStt.add(dedupKey);
         stdSttRows.push({
-          stt: parseIntVal(g(0)),
+          stt: parseIntVal(g(sttCol.stt)),
           student_login: nullIfEmpty(login),
-          full_name: nullIfEmpty(g(2)),
+          full_name: nullIfEmpty(g(sttCol.full_name)),
           student_code: nullIfEmpty(code),
-          student_code_au: nullIfEmpty(g(4)),
-          gender: nullIfEmpty(g(5)),
-          cccd: nullIfEmpty(g(6)),
-          dob: parseDateIso(g(7), badDates),
-          personal_email: tds.length > 8 ? nullIfEmpty(extractEmail($stt, $stt(tds[8]))) : null,
-          course_intake: nullIfEmpty(g(9)),
-          major_intake: nullIfEmpty(g(10)),
-          intake_gc: nullIfEmpty(g(11)),
-          intake: nullIfEmpty(g(12)),
-          intake_course: nullIfEmpty(g(13)),
-          change_status_term: nullIfEmpty(g(14)),
-          semester_return: nullIfEmpty(g(15)),
-          scholarship: nullIfEmpty(g(16)),
-          total_credit: parseFloatVal(g(17)),
-          total_credit_complete: parseFloatVal(g(18)),
-          semester_credit: parseFloatVal(g(19)),
-          total_group: parseIntVal(g(20)),
-          semester_group: parseIntVal(g(21)),
-          status: nullIfEmpty(g(22)),
-          date_change: nullIfEmpty(g(23)),
-          description: nullIfEmpty(g(24)),
+          student_code_au: nullIfEmpty(g(sttCol.student_code_au)),
+          gender: nullIfEmpty(g(sttCol.gender)),
+          cccd: nullIfEmpty(g(sttCol.cccd)),
+          dob: parseDateIso(g(sttCol.dob), badDates),
+          personal_email: nullIfEmpty(pickCellEmail($stt, tds, sttCol.personal_email)),
+          course_intake: nullIfEmpty(g(sttCol.course_intake)),
+          major_intake: nullIfEmpty(g(sttCol.major_intake)),
+          intake_gc: nullIfEmpty(g(sttCol.intake_gc)),
+          intake: nullIfEmpty(g(sttCol.intake)),
+          intake_course: nullIfEmpty(g(sttCol.intake_course)),
+          change_status_term: nullIfEmpty(g(sttCol.change_status_term)),
+          semester_return: nullIfEmpty(g(sttCol.semester_return)),
+          scholarship: nullIfEmpty(g(sttCol.scholarship)),
+          total_credit: parseFloatVal(g(sttCol.total_credit)),
+          total_credit_complete: parseFloatVal(g(sttCol.total_credit_complete)),
+          semester_credit: parseFloatVal(g(sttCol.semester_credit)),
+          total_group: parseIntVal(g(sttCol.total_group)),
+          semester_group: parseIntVal(g(sttCol.semester_group)),
+          status: nullIfEmpty(g(sttCol.status)),
+          date_change: nullIfEmpty(g(sttCol.date_change)),
+          description: nullIfEmpty(g(sttCol.description)),
         });
       });
 
-      // Student records merge directly into `core_students`
+      emit({
+        type: 'log',
+        level: 'info',
+        message: `Header phát hiện — std_inf (${infHeaders.length} cột, ${stdInfRows.length} SV) · std_stt (${sttHeaders.length} cột, ${stdSttRows.length} SV).`,
+      });
+
+      // Student records merge directly into `core_students` (validated in Phase 5)
       emit({
         type: 'phase',
         phaseId: 'students',
@@ -1666,45 +1821,56 @@ export async function runSwin360Sync(
         status: 'running',
       });
 
-      // Use newly scraped student statuses if available; otherwise pull target students from core_students
+      // Use newly scraped student rows if available; otherwise pull all students from core_students
       let targets: Array<{ student_login: string; student_code: string; full_name: string }> = [];
       if (stdSttRows.length > 0) {
         targets = stdSttRows
-          .filter(
-            (s) =>
-              Boolean(s.student_login) &&
-              Boolean(s.student_code) &&
-              TARGET_STUDENT_STATUSES.some((st) => String(s.status || '').includes(st))
-          )
+          .filter((s) => Boolean(s.student_login) && Boolean(s.student_code))
           .map((s) => ({
             student_login: String(s.student_login).trim().toLowerCase(),
             student_code: String(s.student_code).trim().toUpperCase(),
             full_name: String(s.full_name || '').trim(),
           }));
       } else {
-        const { data: coreSt } = await supabase
-          .from('core_students')
-          .select('student_login, student_code, full_name, status')
-          .limit(5000);
-        const sourceRows = coreSt || [];
-        targets = sourceRows
-          .filter(
-            (s: any) =>
-              Boolean(s.student_login) &&
-              Boolean(s.student_code) &&
-              TARGET_STUDENT_STATUSES.some((st) => String(s.status || '').includes(st))
-          )
-          .map((s: any) => ({
-            student_login: String(s.student_login).trim().toLowerCase(),
-            student_code: String(s.student_code).trim().toUpperCase(),
-            full_name: String(s.full_name || '').trim(),
-          }));
+        const PAGE = 1000;
+        for (let from = 0; from < 20000; from += PAGE) {
+          if (options.signal.aborted) throw new Error('ABORTED');
+          const { data: coreSt, error: stErr } = await supabase
+            .from('core_students')
+            .select('student_login, student_code, full_name')
+            .order('student_code', { ascending: true })
+            .range(from, from + PAGE - 1);
+          if (stErr) {
+            throw new Error(`Không thể tải danh sách SV từ core_students: ${stErr.message}`);
+          }
+          const batch = coreSt || [];
+          for (const s of batch) {
+            const lg = String((s as any).student_login || '').trim().toLowerCase();
+            const code = String((s as any).student_code || '').trim().toUpperCase();
+            if (lg && code) {
+              targets.push({
+                student_login: lg,
+                student_code: code,
+                full_name: String((s as any).full_name || '').trim(),
+              });
+            }
+          }
+          if (batch.length < PAGE) break;
+        }
       }
+
+      // Deduplicate by student_code
+      const seenTranscriptCodes = new Set<string>();
+      targets = targets.filter((t) => {
+        if (seenTranscriptCodes.has(t.student_code)) return false;
+        seenTranscriptCodes.add(t.student_code);
+        return true;
+      });
 
       emit({
         type: 'log',
         level: 'info',
-        message: `Đang cào bảng điểm & miễn môn cho ${targets.length} sinh viên target...`,
+        message: `Đang cào bảng điểm & miễn môn cho ${targets.length} sinh viên (tất cả status)...`,
       });
 
       const exmRows: Array<Record<string, unknown>> = [];
@@ -1915,61 +2081,110 @@ export async function runSwin360Sync(
         await safeCoreUpsert('terms', termRecords, 'term_code');
       }
 
-      // 2. core_students
+      // 2. core_students (with strict sanity validation to prevent column-shift corruption)
       if (stdInfRows.length > 0 || stdSttRows.length > 0) {
-        const infByCode = new Map<string, Record<string, unknown>>();
-        for (const r of stdInfRows) {
-          if (r.student_code) infByCode.set(String(r.student_code), r);
-        }
-        const sttByCode = new Map<string, Record<string, unknown>>();
-        for (const r of stdSttRows) {
-          if (r.student_code) sttByCode.set(String(r.student_code), r);
-        }
-        const allCodes = Array.from(new Set([...infByCode.keys(), ...sttByCode.keys()])).sort();
-        const loginCounts = new Map<string, number>();
-        for (const code of allCodes) {
-          const lg = sttByCode.get(code)?.student_login;
-          if (lg) loginCounts.set(String(lg), (loginCounts.get(String(lg)) || 0) + 1);
+        const ADDRESS_HINT_RE =
+          /\b(phường|phuong|quận|quan|huyện|huyen|thành phố|thanh pho|tỉnh|tinh|đường|duong|thôn|xã|ngõ|hẻm|số nhà|tp\.)\b/i;
+        const STATUS_HINT_RE =
+          /(intake|defer|waiting|graduat|drop|withdraw|transfer|suspend|cancel|study|active|reserve|reback|complet|pre\.?uni|orientation|english|b2|\bdo\b|\bne\b)/i;
+
+        let abortReason = '';
+        if (stdSttRows.length === 0) {
+          abortReason =
+            'Trang report_full_student.php trả về 0 dòng — tạm dừng ghi core_students để tránh ghi đè intake/status thành rỗng.';
+        } else {
+          const infByCode = new Map<string, Record<string, unknown>>();
+          for (const r of stdInfRows) {
+            if (r.student_code) infByCode.set(String(r.student_code), r);
+          }
+          const sttByCode = new Map<string, Record<string, unknown>>();
+          for (const r of stdSttRows) {
+            if (r.student_code) sttByCode.set(String(r.student_code), r);
+          }
+          const allCodes = Array.from(new Set([...infByCode.keys(), ...sttByCode.keys()])).sort();
+          const loginCounts = new Map<string, number>();
+          for (const code of allCodes) {
+            const lg = sttByCode.get(code)?.student_login;
+            if (lg) loginCounts.set(String(lg), (loginCounts.get(String(lg)) || 0) + 1);
+          }
+
+          const coreStudents = allCodes.map((code) => {
+            const s = sttByCode.get(code) || {};
+            const inf = infByCode.get(code) || {};
+            const lg = s.student_login ? String(s.student_login) : null;
+            return {
+              student_code: code,
+              student_login: lg && loginCounts.get(lg) === 1 ? lg : null,
+              student_code_au: s.student_code_au || inf.student_code_au || null,
+              full_name: s.full_name || inf.full_name || null,
+              dob: s.dob || inf.dob || null,
+              gender: s.gender || inf.gender || null,
+              cccd: s.cccd || inf.ccid || null,
+              email_fpt: inf.email || null,
+              personal_email: s.personal_email || inf.personal_email || null,
+              phone_student: inf.phone_student || null,
+              phone_parent: inf.phone_parent || null,
+              parent_email: inf.parent_email1 || null,
+              address: inf.address || null,
+              curriculum: inf.curriculum || null,
+              course_intake: s.course_intake || inf.course || null,
+              major_intake: s.major_intake || inf.major || null,
+              intake: s.intake || null,
+              intake_course: s.intake_course || null,
+              intake_gc: s.intake_gc || null,
+              scholarship: s.scholarship || inf.scholarship || null,
+              status: s.status || inf.status || null,
+              change_status_term: s.change_status_term || null,
+              semester_return: s.semester_return || null,
+              date_change: s.date_change || null,
+              total_credit: s.total_credit ?? null,
+              total_credit_complete: s.total_credit_complete ?? null,
+              semester_credit: s.semester_credit ?? null,
+              total_group: s.total_group ?? null,
+              semester_group: s.semester_group ?? null,
+              description: s.description || null,
+            };
+          });
+
+          const sample = coreStudents.slice(0, 100);
+          const nonEmptyCourse = sample.filter((r) => typeof r.course_intake === 'string' && r.course_intake.trim() !== '');
+          const badCourseCount = nonEmptyCourse.filter((r) => ADDRESS_HINT_RE.test(String(r.course_intake))).length;
+          const nonEmptyMajor = sample.filter((r) => typeof r.major_intake === 'string' && r.major_intake.trim() !== '');
+          const badMajorCount = nonEmptyMajor.filter((r) => ADDRESS_HINT_RE.test(String(r.major_intake))).length;
+          const nonEmptyStatus = sample.filter((r) => typeof r.status === 'string' && r.status.trim() !== '');
+          const validStatusCount = nonEmptyStatus.filter((r) => STATUS_HINT_RE.test(String(r.status))).length;
+
+          if (nonEmptyCourse.length >= 5 && badCourseCount / nonEmptyCourse.length >= 0.15) {
+            abortReason = `Phát hiện lệch cột course_intake (có địa chỉ ở ${badCourseCount}/${nonEmptyCourse.length} dòng mẫu, vd: "${sample.find((r) => ADDRESS_HINT_RE.test(String(r.course_intake || '')))?.course_intake}") → HỦY ghi core_students để bảo vệ dữ liệu.`;
+          } else if (nonEmptyMajor.length >= 5 && badMajorCount / nonEmptyMajor.length >= 0.15) {
+            abortReason = `Phát hiện lệch cột major_intake (có địa chỉ ở ${badMajorCount}/${nonEmptyMajor.length} dòng mẫu, vd: "${sample.find((r) => ADDRESS_HINT_RE.test(String(r.major_intake || '')))?.major_intake}") → HỦY ghi core_students để bảo vệ dữ liệu.`;
+          } else if (nonEmptyStatus.length >= 5 && validStatusCount / nonEmptyStatus.length < 0.4) {
+            abortReason = `Phát hiện lệch cột status (chỉ ${validStatusCount}/${nonEmptyStatus.length} dòng mẫu hợp lệ) → HỦY ghi core_students để bảo vệ dữ liệu.`;
+          } else {
+            await safeCoreUpsert('core_students', coreStudents, 'student_code');
+          }
         }
 
-        const coreStudents = allCodes.map((code) => {
-          const s = sttByCode.get(code) || {};
-          const inf = infByCode.get(code) || {};
-          const lg = s.student_login ? String(s.student_login) : null;
-          return {
-            student_code: code,
-            student_login: lg && loginCounts.get(lg) === 1 ? lg : null,
-            student_code_au: s.student_code_au || inf.student_code_au || null,
-            full_name: s.full_name || inf.full_name || null,
-            dob: s.dob || inf.dob || null,
-            gender: s.gender || inf.gender || null,
-            cccd: s.cccd || inf.ccid || null,
-            email_fpt: inf.email || null,
-            personal_email: s.personal_email || inf.personal_email || null,
-            phone_student: inf.phone_student || null,
-            phone_parent: inf.phone_parent || null,
-            parent_email: inf.parent_email1 || null,
-            address: inf.address || null,
-            curriculum: inf.curriculum || null,
-            course_intake: s.course_intake || inf.course || null,
-            major_intake: s.major_intake || inf.major || null,
-            intake: s.intake || null,
-            intake_course: s.intake_course || null,
-            intake_gc: s.intake_gc || null,
-            scholarship: s.scholarship || inf.scholarship || null,
-            status: s.status || inf.status || null,
-            change_status_term: s.change_status_term || null,
-            semester_return: s.semester_return || null,
-            date_change: s.date_change || null,
-            total_credit: s.total_credit ?? null,
-            total_credit_complete: s.total_credit_complete ?? null,
-            semester_credit: s.semester_credit ?? null,
-            total_group: s.total_group ?? null,
-            semester_group: s.semester_group ?? null,
-            description: s.description || null,
-          };
-        });
-        await safeCoreUpsert('core_students', coreStudents, 'student_code');
+        if (abortReason) {
+          tablesError += 1;
+          emit({
+            type: 'log',
+            level: 'error',
+            message: `${abortReason} | std_inf headers: [${infHeaders.join(', ')}] | std_stt headers: [${sttHeaders.join(', ')}]`,
+          });
+          emit({
+            type: 'table',
+            table: 'core_students',
+            layer: 'core',
+            scraped: stdSttRows.length + stdInfRows.length,
+            written: 0,
+            status: 'error',
+            message: abortReason.slice(0, 180),
+          });
+          if (!options.dryRun) {
+            await writeSyncLog(supabase, 'core_students', 0, 'error', abortReason.slice(0, 240));
+          }
+        }
       }
 
       // 2b. core_transcripts (safe per-student replace right after core_students FK exists)

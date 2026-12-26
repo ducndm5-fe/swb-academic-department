@@ -156,6 +156,8 @@ export const SCHEMA_TABLES: SchemaTableNode[] = [
       { name: 'curriculum / major_intake', type: 'text' },
       { name: 'intake / intake_course', type: 'text' },
       { name: 'status / scholarship', type: 'text' },
+      { name: 'decision_ne / major / do / reback / grad', type: 'text' },
+      { name: 'decisions_updated_at', type: 'timestamptz' },
       { name: 'total_credit / complete', type: 'numeric' },
       { name: 'cccd (bảo mật - không query UI)', type: 'text' },
     ],
