@@ -31,6 +31,7 @@ import {
   StudentDecisionRecord,
   bulkImportStudentDecisions,
   loadStudentDecisionRecords,
+  splitDecisionNumbers,
 } from '../../services/studentDecisionService';
 import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { formatTermMmmYy } from '../../utils/classArrangement/slotRules';
@@ -155,6 +156,9 @@ export const StudentDecisionView: React.FC = () => {
     updated: number;
     skipped: number;
     failedCount: number;
+    createdDecisions: number;
+    mergedDecisions: number;
+    linkedNewPairs: number;
   } | null>(null);
 
   const fetchAll = useCallback(async () => {
@@ -774,11 +778,16 @@ export const StudentDecisionView: React.FC = () => {
     setIsImporting(true);
     setImportError(null);
     try {
-      const res = await bulkImportStudentDecisions(importPreview.validRows);
+      const res = await bulkImportStudentDecisions(importPreview.validRows, {
+        syncRepository: hasDecisionTables,
+      });
       setImportResult({
         updated: res.updated,
         skipped: res.skipped,
         failedCount: res.failed.length,
+        createdDecisions: res.createdDecisions,
+        mergedDecisions: res.mergedDecisions,
+        linkedNewPairs: res.linkedNewPairs,
       });
       await fetchAll();
     } catch (err: any) {
@@ -794,7 +803,8 @@ export const StudentDecisionView: React.FC = () => {
     isMissing: boolean,
     type: DecisionType
   ) => {
-    if (!value) {
+    const items = splitDecisionNumbers(value);
+    if (items.length === 0) {
       return isMissing ? (
         <span className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-medium">
           Chưa có
@@ -803,34 +813,45 @@ export const StudentDecisionView: React.FC = () => {
         <span className="text-ink-muted text-xs">—</span>
       );
     }
-    const isCopied = copiedCellKey === cellKey;
-    const fileMeta = fileUrlByKey.get(`${type}::${value.trim().toLowerCase()}`);
     return (
-      <div className="inline-flex items-center gap-1 max-w-[180px]">
-        <button
-          type="button"
-          onClick={() => void handleCopy(value, cellKey)}
-          title={`Nhấn để copy QĐ ${type}: ${value}`}
-          className="group inline-flex items-center gap-1 min-w-0 text-left font-mono text-xs text-ink-primary hover:text-indigo-700 cursor-pointer"
-        >
-          <span className="truncate">{value}</span>
-          {isCopied ? (
-            <Check className="w-3 h-3 shrink-0 text-emerald-600" />
-          ) : (
-            <Copy className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-70 transition-opacity" />
-          )}
-        </button>
-        {fileMeta && (
-          <a
-            href={fileMeta.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`Mở file QĐ: ${fileMeta.name}`}
-            className="text-indigo-600 hover:text-indigo-800 shrink-0"
-          >
-            <ExternalLink className="w-3 h-3" />
-          </a>
-        )}
+      <div className="flex flex-col gap-1">
+        {items.map((item, idx) => {
+          const itemKey = `${cellKey}-${idx}`;
+          const isCopied = copiedCellKey === itemKey;
+          const fileMeta = fileUrlByKey.get(`${type}::${item.trim().toLowerCase()}`);
+          return (
+            <div key={itemKey} className="inline-flex items-center gap-1 max-w-[185px]">
+              <button
+                type="button"
+                onClick={() => void handleCopy(item, itemKey)}
+                title={`Nhấn để copy QĐ ${type}: ${item}`}
+                className={`group inline-flex items-center gap-1 min-w-0 text-left font-mono text-xs hover:text-indigo-700 cursor-pointer ${
+                  items.length > 1
+                    ? 'px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-surface-subtle border border-border-hairline text-ink-primary'
+                    : 'text-ink-primary'
+                }`}
+              >
+                <span className="truncate">{item}</span>
+                {isCopied ? (
+                  <Check className="w-3 h-3 shrink-0 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-70 transition-opacity" />
+                )}
+              </button>
+              {fileMeta && (
+                <a
+                  href={fileMeta.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Mở file QĐ: ${fileMeta.name}`}
+                  className="text-indigo-600 hover:text-indigo-800 shrink-0"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   };
@@ -1817,9 +1838,20 @@ export const StudentDecisionView: React.FC = () => {
             <div className="flex items-start gap-2 rounded-[var(--radius-md)] border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-800">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Đã cập nhật <strong>{importResult.updated}</strong> sinh viên
+                Đã cập nhật <strong>{importResult.updated}</strong> sinh viên (gộp thêm nếu đã có QĐ cũ)
                 {importResult.skipped > 0 ? ` · bỏ qua ${importResult.skipped}` : ''}
                 {importResult.failedCount > 0 ? ` · lỗi ${importResult.failedCount}` : ''}.
+                {(importResult.createdDecisions > 0 || importResult.mergedDecisions > 0) && (
+                  <>
+                    {' '}
+                    Kho QĐ: tạo mới <strong>{importResult.createdDecisions}</strong>, gộp không trùng{' '}
+                    <strong>{importResult.mergedDecisions}</strong>
+                    {importResult.linkedNewPairs > 0
+                      ? ` (+${importResult.linkedNewPairs} lượt gán SV mới)`
+                      : ''}
+                    .
+                  </>
+                )}
               </span>
             </div>
           )}

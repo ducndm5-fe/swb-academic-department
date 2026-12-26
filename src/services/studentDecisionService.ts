@@ -245,14 +245,172 @@ export async function loadStudentDecisionRecords(): Promise<{
 }
 
 /**
- * Uploads an optional decision file, inserts metadata into student_decisions,
- * links selected students in student_decision_students, and updates core_students.
+ * Splits a cell/column that may contain multiple decision numbers (separated by `,`, `;`, `|`, or newline)
+ * while preserving order and deduplicating case-insensitively.
+ */
+export function splitDecisionNumbers(raw?: string | null): string[] {
+  const clean = String(raw || '').trim();
+  if (!clean) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const part of clean.split(/[;,\r\n|]+/)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+/**
+ * Merges incoming decision number(s) into an existing column value without duplicating or losing old ones.
+ */
+export function mergeDecisionNumbers(
+  existingRaw?: string | null,
+  incomingRaw?: string | null
+): string {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of [...splitDecisionNumbers(existingRaw), ...splitDecisionNumbers(incomingRaw)]) {
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result.join(', ');
+}
+
+/**
+ * Removes a single decision number from a multi-value decision column while preserving other decisions.
+ */
+export function removeDecisionNumber(
+  existingRaw: string | null | undefined,
+  targetToRemove: string
+): string | null {
+  const targetKey = targetToRemove.trim().toLowerCase();
+  const remaining = splitDecisionNumbers(existingRaw).filter(
+    (item) => item.toLowerCase() !== targetKey
+  );
+  return remaining.length > 0 ? remaining.join(', ') : null;
+}
+
+async function uploadDecisionStorageFile(
+  decisionType: DecisionType,
+  file: File
+): Promise<{ fileName: string; filePath: string; fileSize: number; mimeType: string }> {
+  const validationErr = validateDecisionFile(file);
+  if (validationErr) throw new Error(validationErr);
+
+  const safeName = sanitizeFileName(file.name);
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const targetPath = `${decisionType}/${stamp}_${safeName}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from(STUDENT_DECISIONS_BUCKET)
+    .upload(targetPath, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type || undefined,
+    });
+
+  if (uploadErr) {
+    throw new Error(
+      `Không thể upload file lên Storage bucket "${STUDENT_DECISIONS_BUCKET}": ${uploadErr.message}. Hãy kiểm tra bạn đã chạy file SQL supabase/core_students_decisions.sql chưa.`
+    );
+  }
+
+  return {
+    fileName: file.name,
+    filePath: targetPath,
+    fileSize: file.size,
+    mimeType: file.type || '',
+  };
+}
+
+/**
+ * Uploads and attaches a supplementary file directly to an existing saved decision record.
+ */
+export async function attachFileToDecision(
+  record: Pick<StudentDecisionRecord, 'id' | 'decision_type' | 'file_path'>,
+  file: File
+): Promise<{
+  file_name: string;
+  file_path: string;
+  file_size: number;
+  mime_type: string;
+  file_url: string;
+}> {
+  const uploaded = await uploadDecisionStorageFile(record.decision_type, file);
+
+  const { error: updErr } = await supabase
+    .from('student_decisions')
+    .update({
+      file_name: uploaded.fileName,
+      file_path: uploaded.filePath,
+      file_size: uploaded.fileSize,
+      mime_type: uploaded.mimeType || null,
+    })
+    .eq('id', record.id);
+
+  if (updErr) {
+    await supabase.storage
+      .from(STUDENT_DECISIONS_BUCKET)
+      .remove([uploaded.filePath])
+      .catch(() => {});
+    throw new Error(`Không thể gắn file vào quyết định: ${updErr.message}`);
+  }
+
+  // Clean up previous file only after DB update succeeds
+  if (record.file_path && record.file_path !== uploaded.filePath) {
+    await supabase.storage
+      .from(STUDENT_DECISIONS_BUCKET)
+      .remove([record.file_path])
+      .catch(() => {});
+  }
+
+  return {
+    file_name: uploaded.fileName,
+    file_path: uploaded.filePath,
+    file_size: uploaded.fileSize,
+    mime_type: uploaded.mimeType,
+    file_url: getDecisionFilePublicUrl(uploaded.filePath),
+  };
+}
+
+async function fetchExistingDecisionStudentCodes(decisionId: string): Promise<Set<string>> {
+  const existing = new Set<string>();
+  const PAGE = 1000;
+  for (let from = 0; from < 50000; from += PAGE) {
+    const { data, error } = await supabase
+      .from('student_decision_students')
+      .select('student_code')
+      .eq('decision_id', decisionId)
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    const batch = data || [];
+    for (const row of batch) {
+      const code = String(row.student_code || '').trim().toUpperCase();
+      if (code) existing.add(code);
+    }
+    if (batch.length < PAGE) break;
+  }
+  return existing;
+}
+
+/**
+ * Uploads an optional decision file, upserts metadata into student_decisions
+ * (reusing an existing record if same decision_type + decision_number to prevent duplicates),
+ * links selected students in student_decision_students, and merges onto core_students.
  */
 export async function createAndAssignDecision(
   payload: CreateDecisionPayload
 ): Promise<{
   record: StudentDecisionRecord;
   updatedStudents: number;
+  mergedIntoExisting: boolean;
+  newStudentsLinked: number;
   storageWarning?: string;
 }> {
   const decisionNumber = payload.decision_number.trim();
@@ -264,73 +422,112 @@ export async function createAndAssignDecision(
     new Set(payload.student_codes.map((c) => c.trim().toUpperCase()).filter(Boolean))
   );
 
-  let fileName = '';
-  let filePath = '';
-  let fileSize: number | null = null;
-  let mimeType = '';
-  let storageWarning: string | undefined;
-
-  if (payload.file) {
-    const validationErr = validateDecisionFile(payload.file);
-    if (validationErr) throw new Error(validationErr);
-
-    const safeName = sanitizeFileName(payload.file.name);
-    const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const targetPath = `${payload.decision_type}/${stamp}_${safeName}`;
-
-    const { error: uploadErr } = await supabase.storage
-      .from(STUDENT_DECISIONS_BUCKET)
-      .upload(targetPath, payload.file, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: payload.file.type || undefined,
-      });
-
-    if (uploadErr) {
-      throw new Error(
-        `Không thể upload file lên Storage bucket "${STUDENT_DECISIONS_BUCKET}": ${uploadErr.message}. Hãy kiểm tra bạn đã chạy file SQL supabase/core_students_decisions.sql chưa.`
-      );
-    }
-
-    fileName = payload.file.name;
-    filePath = targetPath;
-    fileSize = payload.file.size;
-    mimeType = payload.file.type || '';
-  }
-
-  // Insert metadata record
-  const { data: inserted, error: insErr } = await supabase
+  // Check if a decision with same (type, number) already exists so we never create duplicates
+  const { data: sameTypeRows, error: findErr } = await supabase
     .from('student_decisions')
-    .insert({
-      decision_number: decisionNumber,
-      decision_type: payload.decision_type,
-      title: payload.title?.trim() || null,
-      issued_date: payload.issued_date?.trim() || null,
-      notes: payload.notes?.trim() || null,
-      file_name: fileName || null,
-      file_path: filePath || null,
-      file_size: fileSize,
-      mime_type: mimeType || null,
-      created_by_email: payload.created_by_email?.trim() || null,
-    })
     .select('*')
-    .single();
+    .eq('decision_type', payload.decision_type)
+    .limit(1000);
 
-  if (insErr) {
-    // Cleanup uploaded file on DB failure
-    if (filePath) {
-      await supabase.storage.from(STUDENT_DECISIONS_BUCKET).remove([filePath]).catch(() => {});
-    }
-    throw new Error(`Không thể lưu quyết định vào database: ${insErr.message}`);
+  if (findErr) {
+    throw new Error(`Không thể kiểm tra quyết định trùng: ${findErr.message}`);
   }
 
-  const decisionId = String(inserted.id);
+  const normNumber = decisionNumber.toLowerCase();
+  const existingRow = (sameTypeRows || []).find(
+    (row: any) => String(row.decision_number || '').trim().toLowerCase() === normNumber
+  );
 
-  // Link students in join table
-  if (studentCodes.length > 0) {
+  let uploadedMeta: { fileName: string; filePath: string; fileSize: number; mimeType: string } | null =
+    null;
+  if (payload.file) {
+    uploadedMeta = await uploadDecisionStorageFile(payload.decision_type, payload.file);
+  }
+
+  let savedRow: any;
+  let mergedIntoExisting = false;
+
+  if (existingRow) {
+    mergedIntoExisting = true;
+    const patch: Record<string, any> = {};
+    if (payload.title?.trim() && !existingRow.title) patch.title = payload.title.trim();
+    if (payload.issued_date?.trim() && !existingRow.issued_date) {
+      patch.issued_date = payload.issued_date.trim();
+    }
+    if (payload.notes?.trim() && !existingRow.notes) patch.notes = payload.notes.trim();
+    if (uploadedMeta) {
+      patch.file_name = uploadedMeta.fileName;
+      patch.file_path = uploadedMeta.filePath;
+      patch.file_size = uploadedMeta.fileSize;
+      patch.mime_type = uploadedMeta.mimeType || null;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      const { data: updated, error: updErr } = await supabase
+        .from('student_decisions')
+        .update(patch)
+        .eq('id', existingRow.id)
+        .select('*')
+        .single();
+      if (updErr) {
+        if (uploadedMeta) {
+          await supabase.storage
+            .from(STUDENT_DECISIONS_BUCKET)
+            .remove([uploadedMeta.filePath])
+            .catch(() => {});
+        }
+        throw new Error(`Không thể cập nhật quyết định có sẵn: ${updErr.message}`);
+      }
+      savedRow = updated;
+      if (uploadedMeta && existingRow.file_path && existingRow.file_path !== uploadedMeta.filePath) {
+        await supabase.storage
+          .from(STUDENT_DECISIONS_BUCKET)
+          .remove([String(existingRow.file_path)])
+          .catch(() => {});
+      }
+    } else {
+      savedRow = existingRow;
+    }
+  } else {
+    const { data: inserted, error: insErr } = await supabase
+      .from('student_decisions')
+      .insert({
+        decision_number: decisionNumber,
+        decision_type: payload.decision_type,
+        title: payload.title?.trim() || null,
+        issued_date: payload.issued_date?.trim() || null,
+        notes: payload.notes?.trim() || null,
+        file_name: uploadedMeta?.fileName || null,
+        file_path: uploadedMeta?.filePath || null,
+        file_size: uploadedMeta?.fileSize ?? null,
+        mime_type: uploadedMeta?.mimeType || null,
+        created_by_email: payload.created_by_email?.trim() || null,
+      })
+      .select('*')
+      .single();
+
+    if (insErr) {
+      if (uploadedMeta) {
+        await supabase.storage
+          .from(STUDENT_DECISIONS_BUCKET)
+          .remove([uploadedMeta.filePath])
+          .catch(() => {});
+      }
+      throw new Error(`Không thể lưu quyết định vào database: ${insErr.message}`);
+    }
+    savedRow = inserted;
+  }
+
+  const decisionId = String(savedRow.id);
+  const existingCodes = mergedIntoExisting
+    ? await fetchExistingDecisionStudentCodes(decisionId)
+    : new Set<string>();
+  const newCodesToLink = studentCodes.filter((c) => !existingCodes.has(c));
+
+  if (newCodesToLink.length > 0) {
     const CHUNK = 200;
-    for (let i = 0; i < studentCodes.length; i += CHUNK) {
-      const slice = studentCodes.slice(i, i + CHUNK).map((code) => ({
+    for (let i = 0; i < newCodesToLink.length; i += CHUNK) {
+      const slice = newCodesToLink.slice(i, i + CHUNK).map((code) => ({
         decision_id: decisionId,
         student_code: code,
         assigned_by_email: payload.created_by_email?.trim() || null,
@@ -339,53 +536,57 @@ export async function createAndAssignDecision(
         .from('student_decision_students')
         .upsert(slice, { onConflict: 'decision_id,student_code' });
       if (linkErr) {
-        throw new Error(`Đã tạo QĐ nhưng lỗi khi gắn danh sách SV: ${linkErr.message}`);
+        throw new Error(`Đã lưu QĐ nhưng lỗi khi gắn danh sách SV: ${linkErr.message}`);
       }
     }
   }
 
-  // Sync decision number column onto core_students
+  const allCodes = Array.from(new Set([...existingCodes, ...studentCodes])).sort();
   const updatedStudents =
     studentCodes.length > 0
       ? await updateCoreStudentsDecisionColumn(
           payload.decision_type,
-          decisionNumber,
+          String(savedRow.decision_number || decisionNumber).trim(),
           studentCodes,
           payload.overwriteExisting ?? true
         )
       : 0;
 
+  const finalPath = String(savedRow.file_path || '').trim();
   return {
     record: {
       id: decisionId,
-      decision_number: decisionNumber,
+      decision_number: String(savedRow.decision_number || decisionNumber).trim(),
       decision_type: payload.decision_type,
-      title: String(inserted.title || '').trim(),
-      issued_date: String(inserted.issued_date || '').trim(),
-      notes: String(inserted.notes || '').trim(),
-      file_name: fileName,
-      file_path: filePath,
-      file_size: fileSize,
-      mime_type: mimeType,
-      file_url: filePath ? getDecisionFilePublicUrl(filePath) : '',
-      created_by_email: String(inserted.created_by_email || '').trim(),
-      created_at: String(inserted.created_at || ''),
-      updated_at: String(inserted.updated_at || ''),
-      student_codes: studentCodes,
+      title: String(savedRow.title || '').trim(),
+      issued_date: String(savedRow.issued_date || '').trim(),
+      notes: String(savedRow.notes || '').trim(),
+      file_name: String(savedRow.file_name || '').trim(),
+      file_path: finalPath,
+      file_size: typeof savedRow.file_size === 'number' ? savedRow.file_size : null,
+      mime_type: String(savedRow.mime_type || '').trim(),
+      file_url: finalPath ? getDecisionFilePublicUrl(finalPath) : '',
+      created_by_email: String(savedRow.created_by_email || '').trim(),
+      created_at: String(savedRow.created_at || ''),
+      updated_at: String(savedRow.updated_at || ''),
+      student_codes: allCodes,
     },
     updatedStudents,
-    storageWarning,
+    mergedIntoExisting,
+    newStudentsLinked: newCodesToLink.length,
   };
 }
 
 /**
  * Updates the target decision column on core_students for given student codes.
+ * When `mergeExisting` is true (default), appends the new decision number alongside existing ones
+ * so one student can hold multiple NE / MAJOR / DO / REBACK / GRAD decisions without overwriting.
  */
 export async function updateCoreStudentsDecisionColumn(
   decisionType: DecisionType,
   decisionNumber: string | null,
   studentCodes: string[],
-  overwriteExisting = true
+  mergeExisting = true
 ): Promise<number> {
   const uniqueCodes = Array.from(
     new Set(studentCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
@@ -394,37 +595,83 @@ export async function updateCoreStudentsDecisionColumn(
 
   const col = DECISION_TYPE_META[decisionType].column;
   const nowIso = new Date().toISOString();
+  const cleanIncoming = decisionNumber ? decisionNumber.trim() : '';
   const CHUNK = 150;
   let updated = 0;
 
   for (let i = 0; i < uniqueCodes.length; i += CHUNK) {
     const slice = uniqueCodes.slice(i, i + CHUNK);
-    let q = supabase
+
+    if (!cleanIncoming) {
+      const { error } = await supabase
+        .from('core_students')
+        .update({ [col]: null, decisions_updated_at: nowIso })
+        .in('student_code', slice);
+      if (error) {
+        throw new Error(
+          `Không thể cập nhật cột ${col} trên core_students: ${error.message}. Hãy kiểm tra bạn đã chạy SQL migration supabase/core_students_decisions.sql.`
+        );
+      }
+      updated += slice.length;
+      continue;
+    }
+
+    const { data: currentRows, error: readErr } = await supabase
       .from('core_students')
-      .update({
-        [col]: decisionNumber ? decisionNumber.trim() : null,
-        decisions_updated_at: nowIso,
-      })
+      .select(`student_code, ${col}`)
       .in('student_code', slice);
 
-    if (!overwriteExisting && decisionNumber) {
-      q = q.is(col, null);
-    }
-
-    const { error } = await q;
-    if (error) {
+    if (readErr) {
       throw new Error(
-        `Không thể cập nhật cột ${col} trên core_students: ${error.message}. Hãy kiểm tra bạn đã chạy SQL migration supabase/core_students_decisions.sql.`
+        `Không thể đọc cột ${col} trên core_students: ${readErr.message}. Hãy kiểm tra bạn đã chạy SQL migration supabase/core_students_decisions.sql.`
       );
     }
-    updated += slice.length;
+
+    const updates: Array<{ code: string; value: string }> = [];
+    for (const row of currentRows || []) {
+      const code = String((row as any).student_code || '').trim().toUpperCase();
+      if (!code) continue;
+      const existingVal = String((row as any)[col] || '').trim();
+      if (!mergeExisting && existingVal) continue;
+      const nextVal = mergeExisting
+        ? mergeDecisionNumbers(existingVal, cleanIncoming)
+        : cleanIncoming;
+      if (nextVal !== existingVal) {
+        updates.push({ code, value: nextVal });
+      }
+    }
+
+    const CONCURRENCY = 8;
+    let cursor = 0;
+    const worker = async () => {
+      while (true) {
+        const idx = cursor++;
+        if (idx >= updates.length) return;
+        const item = updates[idx];
+        const { error } = await supabase
+          .from('core_students')
+          .update({ [col]: item.value, decisions_updated_at: nowIso })
+          .eq('student_code', item.code);
+        if (error) {
+          throw new Error(
+            `Không thể cập nhật cột ${col} trên core_students: ${error.message}.`
+          );
+        }
+        updated += 1;
+      }
+    };
+    if (updates.length > 0) {
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, updates.length) }, () => worker())
+      );
+    }
   }
 
   return updated;
 }
 
 /**
- * Assigns additional students to an existing decision record.
+ * Assigns additional students to an existing decision record (merging onto core_students).
  */
 export async function addStudentsToDecision(
   record: StudentDecisionRecord,
@@ -451,11 +698,17 @@ export async function addStudentsToDecision(
     }
   }
 
-  return updateCoreStudentsDecisionColumn(record.decision_type, record.decision_number, uniqueCodes, true);
+  return updateCoreStudentsDecisionColumn(
+    record.decision_type,
+    record.decision_number,
+    uniqueCodes,
+    true
+  );
 }
 
 /**
- * Removes one student from a decision record (optionally clearing core_students column if it matches).
+ * Removes one student from a decision record and removes only that decision number
+ * from core_students (preserving any other decision numbers of the same type).
  */
 export async function removeStudentFromDecision(
   record: StudentDecisionRecord,
@@ -475,16 +728,27 @@ export async function removeStudentFromDecision(
 
   if (clearColumnIfMatched) {
     const col = DECISION_TYPE_META[record.decision_type].column;
-    await supabase
+    const { data: row } = await supabase
       .from('core_students')
-      .update({ [col]: null, decisions_updated_at: new Date().toISOString() })
+      .select(col)
       .eq('student_code', code)
-      .eq(col, record.decision_number);
+      .maybeSingle();
+    if (row) {
+      const currentVal = String((row as any)[col] || '').trim();
+      const nextVal = removeDecisionNumber(currentVal, record.decision_number);
+      if (nextVal !== (currentVal || null)) {
+        await supabase
+          .from('core_students')
+          .update({ [col]: nextVal, decisions_updated_at: new Date().toISOString() })
+          .eq('student_code', code);
+      }
+    }
   }
 }
 
 /**
- * Deletes a decision record, its Storage file, and optionally clears matching core_students values.
+ * Deletes a decision record, its Storage file, and optionally removes only that decision number
+ * from core_students (preserving any other decision numbers of the same type).
  */
 export async function deleteDecisionRecord(
   record: StudentDecisionRecord,
@@ -492,14 +756,25 @@ export async function deleteDecisionRecord(
 ): Promise<void> {
   if (clearCoreStudentsValues && record.student_codes.length > 0) {
     const col = DECISION_TYPE_META[record.decision_type].column;
+    const nowIso = new Date().toISOString();
     const CHUNK = 150;
     for (let i = 0; i < record.student_codes.length; i += CHUNK) {
       const slice = record.student_codes.slice(i, i + CHUNK);
-      await supabase
+      const { data: rows } = await supabase
         .from('core_students')
-        .update({ [col]: null, decisions_updated_at: new Date().toISOString() })
-        .in('student_code', slice)
-        .eq(col, record.decision_number);
+        .select(`student_code, ${col}`)
+        .in('student_code', slice);
+      for (const row of rows || []) {
+        const code = String((row as any).student_code || '').trim().toUpperCase();
+        const currentVal = String((row as any)[col] || '').trim();
+        const nextVal = removeDecisionNumber(currentVal, record.decision_number);
+        if (nextVal !== (currentVal || null)) {
+          await supabase
+            .from('core_students')
+            .update({ [col]: nextVal, decisions_updated_at: nowIso })
+            .eq('student_code', code);
+        }
+      }
     }
   }
 
@@ -554,7 +829,8 @@ export async function renameDecisionFile(
 
 /**
  * Changes the decision_type of a saved decision record in student_decisions,
- * and safely moves its decision_number from the old column to the new column on core_students.
+ * and safely moves only that decision_number from the old column to the new column
+ * (preserving any other decisions the student holds).
  */
 export async function updateDecisionType(
   record: StudentDecisionRecord,
@@ -586,36 +862,58 @@ export async function updateDecisionType(
     try {
       for (let i = 0; i < record.student_codes.length; i += CHUNK) {
         const slice = record.student_codes.slice(i, i + CHUNK);
-
-        // Set the new column before clearing the old one to prevent data loss on missing column errors
-        const { error: setErr } = await supabase
+        const { data: rows, error: readErr } = await supabase
           .from('core_students')
-          .update({
-            [newCol]: record.decision_number.trim(),
-            decisions_updated_at: nowIso,
-          })
+          .select(`student_code, ${oldCol}, ${newCol}`)
           .in('student_code', slice);
 
-        if (setErr) {
+        if (readErr) {
           throw new Error(
-            `Không thể cập nhật cột ${newCol} trên core_students: ${setErr.message}`
+            `Không thể đọc cột ${oldCol}/${newCol} trên core_students: ${readErr.message}`
           );
         }
 
-        const { error: clearErr } = await supabase
-          .from('core_students')
-          .update({
-            [oldCol]: null,
-            decisions_updated_at: nowIso,
-          })
-          .in('student_code', slice)
-          .eq(oldCol, record.decision_number);
-
-        if (clearErr) {
-          throw new Error(`Không thể xóa giá trị cũ ở cột ${oldCol}: ${clearErr.message}`);
+        const updates: Array<{ code: string; oldNext: string | null; newNext: string }> = [];
+        for (const row of rows || []) {
+          const code = String((row as any).student_code || '').trim().toUpperCase();
+          if (!code) continue;
+          const oldVal = String((row as any)[oldCol] || '').trim();
+          const newVal = String((row as any)[newCol] || '').trim();
+          updates.push({
+            code,
+            oldNext: removeDecisionNumber(oldVal, record.decision_number),
+            newNext: mergeDecisionNumbers(newVal, record.decision_number),
+          });
         }
 
-        updatedStudents += slice.length;
+        const CONCURRENCY = 8;
+        let cursor = 0;
+        const worker = async () => {
+          while (true) {
+            const idx = cursor++;
+            if (idx >= updates.length) return;
+            const item = updates[idx];
+            const { error: updErr } = await supabase
+              .from('core_students')
+              .update({
+                [newCol]: item.newNext,
+                [oldCol]: item.oldNext,
+                decisions_updated_at: nowIso,
+              })
+              .eq('student_code', item.code);
+            if (updErr) {
+              throw new Error(
+                `Không thể chuyển cột ${oldCol} -> ${newCol} trên core_students: ${updErr.message}`
+              );
+            }
+            updatedStudents += 1;
+          }
+        };
+        if (updates.length > 0) {
+          await Promise.all(
+            Array.from({ length: Math.min(CONCURRENCY, updates.length) }, () => worker())
+          );
+        }
       }
     } catch (syncErr: any) {
       await supabase
@@ -630,36 +928,138 @@ export async function updateDecisionType(
 }
 
 /**
- * Bulk updates core_students decision columns from an imported Excel/CSV dataset.
- * Only non-empty fields are written so blank cells never erase existing decisions.
+ * Bulk imports decision numbers from Excel/CSV:
+ * 1. Merges incoming numbers with existing core_students values (never overwrites old decisions of the same type).
+ * 2. Syncs unique (decision_type, decision_number) records into student_decisions WITHOUT duplicates,
+ *    and automatically attaches any newly appearing students into student_decision_students.
  */
 export async function bulkImportStudentDecisions(
-  rows: BulkImportDecisionRow[]
-): Promise<{ updated: number; skipped: number; failed: Array<{ student_code: string; error: string }> }> {
+  rows: BulkImportDecisionRow[],
+  options?: { syncRepository?: boolean; importedByEmail?: string }
+): Promise<{
+  updated: number;
+  skipped: number;
+  failed: Array<{ student_code: string; error: string }>;
+  createdDecisions: number;
+  mergedDecisions: number;
+  linkedNewPairs: number;
+}> {
   let updated = 0;
   let skipped = 0;
+  let createdDecisions = 0;
+  let mergedDecisions = 0;
+  let linkedNewPairs = 0;
   const failed: Array<{ student_code: string; error: string }> = [];
   const nowIso = new Date().toISOString();
+  const shouldSyncRepo = options?.syncRepository !== false;
 
+  // Normalize rows, merge repeated student_code rows, and collect unique (type, decision_number) -> Set<student_code>
+  type DecisionCol =
+    | 'decision_ne'
+    | 'decision_major'
+    | 'decision_do'
+    | 'decision_reback'
+    | 'decision_graduated';
+
+  const mergedByStudent = new Map<string, Partial<Record<DecisionCol, string>>>();
+
+  const decisionGroups = new Map<
+    string,
+    { type: DecisionType; number: string; codes: Set<string> }
+  >();
+
+  const fieldDefs: Array<{
+    field: DecisionCol;
+    type: DecisionType;
+  }> = [
+    { field: 'decision_ne', type: 'NE' },
+    { field: 'decision_major', type: 'MAJOR' },
+    { field: 'decision_do', type: 'DO' },
+    { field: 'decision_reback', type: 'REBACK' },
+    { field: 'decision_graduated', type: 'GRAD' },
+  ];
+
+  for (const r of rows) {
+    const code = r.student_code.trim().toUpperCase();
+    if (!code) {
+      skipped += 1;
+      continue;
+    }
+    const existingEntry = mergedByStudent.get(code) || {};
+    let hasAny = false;
+    for (const { field, type } of fieldDefs) {
+      const nums = splitDecisionNumbers(r[field]);
+      if (nums.length === 0) continue;
+      hasAny = true;
+      existingEntry[field] = mergeDecisionNumbers(existingEntry[field], nums.join(', '));
+      for (const num of nums) {
+        const key = `${type}::${num.toLowerCase()}`;
+        const group = decisionGroups.get(key);
+        if (group) group.codes.add(code);
+        else decisionGroups.set(key, { type, number: num, codes: new Set([code]) });
+      }
+    }
+    if (!hasAny) {
+      skipped += 1;
+      continue;
+    }
+    mergedByStudent.set(code, existingEntry);
+  }
+
+  const normalizedRows = Array.from(mergedByStudent.entries()).map(([code, fields]) => ({
+    code,
+    fields,
+  }));
+
+  // 1. Fetch existing core_students values in chunks so we MERGE instead of overwriting
+  const allCodes = normalizedRows.map((r) => r.code);
+  const existingColsByCode = new Map<string, Record<string, string>>();
+  const neededCols = new Set<string>();
+  for (const r of normalizedRows) {
+    for (const k of Object.keys(r.fields)) neededCols.add(k);
+  }
+  const selectCols = ['student_code', ...Array.from(neededCols)].join(', ');
+
+  const READ_CHUNK = 150;
+  for (let i = 0; i < allCodes.length; i += READ_CHUNK) {
+    const slice = allCodes.slice(i, i + READ_CHUNK);
+    const { data, error } = await supabase
+      .from('core_students')
+      .select(selectCols)
+      .in('student_code', slice);
+    if (error) {
+      throw new Error(`Không thể đọc dữ liệu hiện có từ core_students: ${error.message}`);
+    }
+    for (const row of data || []) {
+      const code = String((row as any).student_code || '').trim().toUpperCase();
+      if (!code) continue;
+      const map: Record<string, string> = {};
+      for (const col of neededCols) {
+        map[col] = String((row as any)[col] || '').trim();
+      }
+      existingColsByCode.set(code, map);
+    }
+  }
+
+  // 2. Write merged values onto core_students (one atomic update per student)
   const CONCURRENCY = 8;
   let idx = 0;
-
   const worker = async () => {
     while (true) {
       const current = idx++;
-      if (current >= rows.length) return;
-      const r = rows[current];
-      const code = r.student_code.trim().toUpperCase();
-      if (!code) {
-        skipped += 1;
-        continue;
-      }
+      if (current >= normalizedRows.length) return;
+      const r = normalizedRows[current];
+      const existing = existingColsByCode.get(r.code) || {};
       const patch: Record<string, string> = {};
-      if (r.decision_ne?.trim()) patch.decision_ne = r.decision_ne.trim();
-      if (r.decision_major?.trim()) patch.decision_major = r.decision_major.trim();
-      if (r.decision_do?.trim()) patch.decision_do = r.decision_do.trim();
-      if (r.decision_reback?.trim()) patch.decision_reback = r.decision_reback.trim();
-      if (r.decision_graduated?.trim()) patch.decision_graduated = r.decision_graduated.trim();
+
+      for (const [col, incoming] of Object.entries(r.fields)) {
+        if (!incoming) continue;
+        const merged = mergeDecisionNumbers(existing[col], incoming);
+        if (merged && merged !== existing[col]) {
+          patch[col] = merged;
+        }
+      }
+
       if (Object.keys(patch).length === 0) {
         skipped += 1;
         continue;
@@ -669,10 +1069,10 @@ export async function bulkImportStudentDecisions(
       const { error } = await supabase
         .from('core_students')
         .update(patch)
-        .eq('student_code', code);
+        .eq('student_code', r.code);
 
       if (error) {
-        failed.push({ student_code: code, error: error.message });
+        failed.push({ student_code: r.code, error: error.message });
       } else {
         updated += 1;
       }
@@ -680,8 +1080,70 @@ export async function bulkImportStudentDecisions(
   };
 
   await Promise.all(
-    Array.from({ length: Math.min(CONCURRENCY, Math.max(1, rows.length)) }, () => worker())
+    Array.from({ length: Math.min(CONCURRENCY, Math.max(1, normalizedRows.length)) }, () => worker())
   );
 
-  return { updated, skipped, failed };
+  // 3. Deduplicated sync into student_decisions & student_decision_students
+  if (shouldSyncRepo && decisionGroups.size > 0) {
+    const existingRes = await loadStudentDecisionRecords();
+    if (existingRes.hasDecisionTables) {
+      const existingByKey = new Map<string, StudentDecisionRecord>();
+      for (const rec of existingRes.records) {
+        const key = `${rec.decision_type}::${rec.decision_number.trim().toLowerCase()}`;
+        if (!existingByKey.has(key)) existingByKey.set(key, rec);
+      }
+
+      for (const [key, group] of decisionGroups.entries()) {
+        const existingRec = existingByKey.get(key);
+        let decisionId = '';
+        let alreadyLinked = new Set<string>();
+
+        if (existingRec) {
+          decisionId = existingRec.id;
+          alreadyLinked = new Set(existingRec.student_codes);
+          mergedDecisions += 1;
+        } else {
+          const { data: inserted, error: insErr } = await supabase
+            .from('student_decisions')
+            .insert({
+              decision_number: group.number,
+              decision_type: group.type,
+              created_by_email: options?.importedByEmail?.trim() || null,
+            })
+            .select('id')
+            .single();
+          if (insErr) {
+            throw new Error(
+              `Đã cập nhật SV nhưng lỗi tạo QĐ "${group.number}" (${group.type}) trong Kho: ${insErr.message}`
+            );
+          }
+          decisionId = String(inserted.id);
+          createdDecisions += 1;
+        }
+
+        const newCodes = Array.from(group.codes).filter((c) => !alreadyLinked.has(c));
+        if (newCodes.length > 0) {
+          const CHUNK = 200;
+          for (let i = 0; i < newCodes.length; i += CHUNK) {
+            const slice = newCodes.slice(i, i + CHUNK).map((code) => ({
+              decision_id: decisionId,
+              student_code: code,
+              assigned_by_email: options?.importedByEmail?.trim() || null,
+            }));
+            const { error: linkErr } = await supabase
+              .from('student_decision_students')
+              .upsert(slice, { onConflict: 'decision_id,student_code' });
+            if (linkErr) {
+              throw new Error(
+                `Lỗi khi gắn SV vào QĐ "${group.number}" trong Kho: ${linkErr.message}`
+              );
+            }
+          }
+          linkedNewPairs += newCodes.length;
+        }
+      }
+    }
+  }
+
+  return { updated, skipped, failed, createdDecisions, mergedDecisions, linkedNewPairs };
 }

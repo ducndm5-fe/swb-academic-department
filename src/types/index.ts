@@ -290,6 +290,8 @@ export interface DatasetState {
 
 export type ActiveTab =
   | 'landing'
+  | 'statistics_dashboard'
+  | 'high_school'
   | 'canvas_access'
   | 'pathway'
   | 'student_list'

@@ -27,6 +27,7 @@ import {
   DECISION_TYPE_META,
   StudentDecisionRecord,
   addStudentsToDecision,
+  attachFileToDecision,
   createAndAssignDecision,
   deleteDecisionRecord,
   removeStudentFromDecision,
@@ -133,6 +134,13 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
   const [editingTypeValue, setEditingTypeValue] = useState<DecisionType>('NE');
   const [isSavingType, setIsSavingType] = useState<boolean>(false);
   const [editTypeError, setEditTypeError] = useState<string | null>(null);
+  const repoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingUploadRecord, setPendingUploadRecord] = useState<StudentDecisionRecord | null>(null);
+  const [uploadingFileRecordId, setUploadingFileRecordId] = useState<string | null>(null);
+  const [repoFileUploadError, setRepoFileUploadError] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
 
   const studentByCode = useMemo(() => {
     const map = new Map<string, CoreStudentDecisionRow>();
@@ -327,9 +335,13 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
 
       setSubmitBanner({
         kind: 'success',
-        message: `Đã lưu quyết định ${res.record.decision_type} "${res.record.decision_number}"${
-          res.record.file_name ? ` (file: ${res.record.file_name})` : ''
-        } và gán cho ${res.updatedStudents} sinh viên.`,
+        message: res.mergedIntoExisting
+          ? `Đã gộp vào QĐ ${res.record.decision_type} "${res.record.decision_number}" đã có sẵn (không tạo trùng)${
+              res.record.file_name ? ` (file: ${res.record.file_name})` : ''
+            }${res.newStudentsLinked > 0 ? `, thêm ${res.newStudentsLinked} SV mới` : ''}.`
+          : `Đã lưu quyết định ${res.record.decision_type} "${res.record.decision_number}"${
+              res.record.file_name ? ` (file: ${res.record.file_name})` : ''
+            } và gán cho ${res.record.student_codes.length} sinh viên.`,
       });
 
       // Reset form fields while keeping selected type
@@ -511,6 +523,46 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
     }
   };
 
+  const handleTriggerUploadForRecord = (rec: StudentDecisionRecord) => {
+    setRepoFileUploadError(null);
+    setPendingUploadRecord(rec);
+    if (repoFileInputRef.current) {
+      repoFileInputRef.current.value = '';
+      repoFileInputRef.current.click();
+    }
+  };
+
+  const handleRepoFileSelected = async (file: File | null) => {
+    const rec = pendingUploadRecord;
+    setPendingUploadRecord(null);
+    if (!rec || !file) return;
+
+    const validationErr = validateDecisionFile(file);
+    if (validationErr) {
+      setRepoFileUploadError({ id: rec.id, message: validationErr });
+      return;
+    }
+
+    setUploadingFileRecordId(rec.id);
+    setRepoFileUploadError(null);
+    try {
+      const uploaded = await attachFileToDecision(rec, file);
+      setSubmitBanner({
+        kind: 'success',
+        message: `Đã upload bổ sung file "${uploaded.file_name}" cho QĐ ${rec.decision_type} "${rec.decision_number}".`,
+      });
+      await onRefreshAll();
+    } catch (err: any) {
+      setRepoFileUploadError({
+        id: rec.id,
+        message: err?.message || 'Không thể upload file bổ sung.',
+      });
+    } finally {
+      setUploadingFileRecordId(null);
+      if (repoFileInputRef.current) repoFileInputRef.current.value = '';
+    }
+  };
+
   const activeMeta = DECISION_TYPE_META[decisionType];
 
   return (
@@ -656,7 +708,9 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
                 onChange={(e) => setOverwriteExisting(e.target.checked)}
                 className="rounded border-border-hairline text-indigo-600 focus:ring-indigo-500/30"
               />
-              <span>Ghi đè nếu sinh viên đã có số quyết định {decisionType} trước đó</span>
+              <span>
+                Gộp thêm nếu sinh viên đã có QĐ {decisionType} trước đó (giữ lại QĐ cũ)
+              </span>
             </label>
           </div>
 
@@ -1404,7 +1458,28 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
                             </div>
                           )
                         ) : (
-                          <span className="text-ink-muted">Không có file</span>
+                          <div className="space-y-1">
+                            <button
+                              type="button"
+                              disabled={uploadingFileRecordId === rec.id}
+                              onClick={() => handleTriggerUploadForRecord(rec)}
+                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[var(--radius-sm)] border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                              {uploadingFileRecordId === rec.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Upload className="w-3 h-3" />
+                              )}
+                              {uploadingFileRecordId === rec.id
+                                ? 'Đang upload...'
+                                : 'Upload file'}
+                            </button>
+                            {repoFileUploadError?.id === rec.id && (
+                              <div className="text-[10px] text-rose-600 max-w-[200px] leading-snug">
+                                {repoFileUploadError.message}
+                              </div>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-center font-mono font-semibold text-ink-primary">
@@ -1445,6 +1520,15 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
           </div>
         )}
       </SectionCard>
+
+      {/* Hidden file input for supplementary upload onto existing saved decisions */}
+      <input
+        ref={repoFileInputRef}
+        type="file"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
+        className="hidden"
+        onChange={(e) => void handleRepoFileSelected(e.target.files?.[0] || null)}
+      />
 
       {/* Detail & Add-more-students modal */}
       <ModalShell
@@ -1540,6 +1624,27 @@ export const DecisionAssignPanel: React.FC<DecisionAssignPanelProps> = ({
                   </button>
                 </div>
               )
+            ) : viewingRecord ? (
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  disabled={uploadingFileRecordId === viewingRecord.id}
+                  onClick={() => handleTriggerUploadForRecord(viewingRecord)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-sm)] border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {uploadingFileRecordId === viewingRecord.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  {uploadingFileRecordId === viewingRecord.id
+                    ? 'Đang upload file...'
+                    : 'Upload file bổ sung'}
+                </button>
+                {repoFileUploadError?.id === viewingRecord.id && (
+                  <span className="text-[11px] text-rose-600">{repoFileUploadError.message}</span>
+                )}
+              </div>
             ) : (
               <span />
             )}

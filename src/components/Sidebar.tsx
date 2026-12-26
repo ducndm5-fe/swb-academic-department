@@ -45,6 +45,8 @@ import {
   Contact,
   Briefcase,
   ScrollText,
+  BarChart3,
+  School,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -65,6 +67,8 @@ const GROUPS_STORAGE_KEY = 'swn_sidebar_groups_v1';
 
 const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   landing: <Home className="w-[18px] h-[18px] shrink-0" />,
+  statistics_dashboard: <BarChart3 className="w-[18px] h-[18px] shrink-0" />,
+  high_school: <School className="w-[18px] h-[18px] shrink-0" />,
   canvas_access: <Globe className="w-[18px] h-[18px] shrink-0" />,
   pathway: <GraduationCap className="w-[18px] h-[18px] shrink-0" />,
   transcript: <FileText className="w-[18px] h-[18px] shrink-0" />,

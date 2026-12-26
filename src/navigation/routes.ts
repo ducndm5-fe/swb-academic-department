@@ -9,6 +9,8 @@ export interface NavRouteItem {
 
 export const TAB_TO_PATH: Record<ActiveTab, string> = {
   landing: '/',
+  statistics_dashboard: '/statistics-dashboard',
+  high_school: '/high-school',
   canvas_access: '/canvas-access',
   pathway: '/pathway',
   transcript: '/transcript',
@@ -47,7 +49,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'all_of_overall',
     label: 'All of overall',
-    itemIds: ['landing', 'canvas_access'],
+    itemIds: ['landing', 'statistics_dashboard', 'high_school', 'canvas_access'],
   },
   {
     id: 'portal',
@@ -83,6 +85,12 @@ export const NAV_SECTIONS: NavSection[] = [
 
 export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   { id: 'landing', path: TAB_TO_PATH.landing, label: 'Academic portal' },
+  {
+    id: 'statistics_dashboard',
+    path: TAB_TO_PATH.statistics_dashboard,
+    label: 'Statistics dashboard',
+  },
+  { id: 'high_school', path: TAB_TO_PATH.high_school, label: 'High school' },
   { id: 'canvas_access', path: TAB_TO_PATH.canvas_access, label: 'Canvas access' },
   { id: 'pathway', path: TAB_TO_PATH.pathway, label: 'Pathway matrix' },
   { id: 'transcript', path: TAB_TO_PATH.transcript, label: 'Transcript' },

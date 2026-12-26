@@ -27,6 +27,8 @@ import { VovManagementView } from './components/VovManagementView';
 import { GcedSurveyView } from './components/gcedSurvey/GcedSurveyView';
 import { GcedLecturersAdminView } from './components/gcedLecturers/GcedLecturersAdminView';
 import { CanvasAccessView } from './components/canvasAccess/CanvasAccessView';
+import { StatisticsDashboardView } from './components/statistics/StatisticsDashboardView';
+import { HighSchoolView } from './components/highSchool/HighSchoolView';
 import { QrPoolView } from './components/materialSupport/QrPoolView';
 import { TranscriptPoolView } from './components/materialSupport/TranscriptPoolView';
 import { StudentInformationView } from './components/materialSupport/StudentInformationView';
@@ -128,6 +130,8 @@ function AcademicAppContent() {
   const [hasVisitedVovManagement, setHasVisitedVovManagement] = useState<boolean>(false);
   const [hasVisitedGcedSurvey, setHasVisitedGcedSurvey] = useState<boolean>(false);
   const [hasVisitedGcedLecturers, setHasVisitedGcedLecturers] = useState<boolean>(false);
+  const [hasVisitedStatisticsDashboard, setHasVisitedStatisticsDashboard] = useState<boolean>(false);
+  const [hasVisitedHighSchool, setHasVisitedHighSchool] = useState<boolean>(false);
   const [hasVisitedCanvasAccess, setHasVisitedCanvasAccess] = useState<boolean>(false);
   const [hasVisitedTranscriptPool, setHasVisitedTranscriptPool] = useState<boolean>(false);
   const [hasVisitedQrPool, setHasVisitedQrPool] = useState<boolean>(false);
@@ -161,6 +165,10 @@ function AcademicAppContent() {
       setHasVisitedGcedSurvey(true);
     } else if (activeView === 'gced_lecturers') {
       setHasVisitedGcedLecturers(true);
+    } else if (activeView === 'statistics_dashboard') {
+      setHasVisitedStatisticsDashboard(true);
+    } else if (activeView === 'high_school') {
+      setHasVisitedHighSchool(true);
     } else if (activeView === 'canvas_access') {
       setHasVisitedCanvasAccess(true);
     } else if (activeView === 'transcript_pool') {
@@ -328,6 +336,8 @@ function AcademicAppContent() {
 
   const isStandaloneView =
     activeView === 'landing' ||
+    activeView === 'statistics_dashboard' ||
+    activeView === 'high_school' ||
     activeView === 'canvas_access' ||
     activeView === 'exam_schedule' ||
     activeView === 'lecturer_report' ||
@@ -360,6 +370,28 @@ function AcademicAppContent() {
         {/* Main Content Area */}
         <main className="flex-1 max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
         {activeView === 'landing' && <LandingView />}
+        {(hasVisitedStatisticsDashboard || activeView === 'statistics_dashboard') && (
+          <div
+            className={activeView === 'statistics_dashboard' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'statistics_dashboard'}
+          >
+            <StatisticsDashboardView
+              datasetStudents={dataset.students}
+              isDatasetLoading={dataset.isLoading}
+            />
+          </div>
+        )}
+        {(hasVisitedHighSchool || activeView === 'high_school') && (
+          <div
+            className={activeView === 'high_school' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'high_school'}
+          >
+            <HighSchoolView
+              datasetStudents={dataset.students}
+              isDatasetLoading={dataset.isLoading}
+            />
+          </div>
+        )}
         {(hasVisitedCanvasAccess || activeView === 'canvas_access') && (
           <div
             className={activeView === 'canvas_access' ? 'block' : 'hidden'}
