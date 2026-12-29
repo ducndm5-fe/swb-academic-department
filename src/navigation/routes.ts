@@ -21,6 +21,7 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   failed: '/failed-students',
   planning: '/course-planning',
   student_list: '/student-list',
+  performance_report: '/performance-report',
   ne_plan: '/ne-plan',
   reschedule: '/reschedule',
   class_arrangement: '/class-arrangement',
@@ -58,7 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'portal',
     label: 'Portal & Students',
-    itemIds: ['pathway', 'transcript', 'student_list', 'ne_plan'],
+    itemIds: ['pathway', 'transcript', 'student_list', 'performance_report', 'ne_plan'],
   },
   {
     id: 'planning',
@@ -109,6 +110,7 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   { id: 'failed', path: TAB_TO_PATH.failed, label: 'Failed students' },
   { id: 'planning', path: TAB_TO_PATH.planning, label: 'Course planning' },
   { id: 'student_list', path: TAB_TO_PATH.student_list, label: 'Student list' },
+  { id: 'performance_report', path: TAB_TO_PATH.performance_report, label: 'Performance report' },
   { id: 'ne_plan', path: TAB_TO_PATH.ne_plan, label: 'NE plan' },
   { id: 'reschedule', path: TAB_TO_PATH.reschedule, label: 'Smart reschedule' },
   { id: 'class_arrangement', path: TAB_TO_PATH.class_arrangement, label: 'Class arrangement' },

@@ -1704,11 +1704,25 @@ export async function runSwin360Sync(
             cccd: findStt([(h) => h.includes('cccd') || h.includes('ccid') || h.includes('cmnd') || h.includes('id card')], 6),
             dob: findStt([(h) => h.includes('dob') || h.includes('birth') || h.includes('ngày sinh')], 7),
             personal_email: findStt([(h) => h.includes('personal') && h.includes('email'), (h) => h === 'email'], 8),
-            course_intake: findStt([(h) => h.includes('course') && h.includes('intake'), (h) => h === 'course'], 9),
+            course_intake: findStt(
+              [
+                (h) => h.includes('course') && h.includes('intake') && h.indexOf('course') < h.indexOf('intake'),
+                (h) => h === 'course',
+                (h) => h === 'course intake',
+              ],
+              9
+            ),
             major_intake: findStt([(h) => h.includes('major') && h.includes('intake'), (h) => h.includes('major')], 10),
             intake_gc: findStt([(h) => h.includes('intake') && h.includes('gc')], 11),
             intake: findStt([(h) => h === 'intake'], 12),
-            intake_course: findStt([(h) => h.includes('intake') && h.includes('course')], 13),
+            intake_course: findStt(
+              [
+                (h) => h.includes('intake') && h.includes('course') && h.indexOf('intake') < h.indexOf('course'),
+                (h) => h === 'intake course',
+                (h) => h.startsWith('intake') && h.includes('course'),
+              ],
+              13
+            ),
             change_status_term: findStt([(h) => h.includes('change') && h.includes('term'), (h) => h.includes('change status')], 14),
             semester_return: findStt([(h) => h.includes('return')], 15),
             scholarship: findStt([(h) => h.includes('scholar') || h.includes('học bổng')], 16),

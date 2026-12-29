@@ -373,8 +373,20 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
   // Current intake block being viewed
   const currentBlock: IntakeBlock | null = useMemo(() => {
     if (!sheetMapping || availableIntakes.length === 0) return null;
-    if (selectedIntakeCode && sheetMapping.intakes[selectedIntakeCode]) {
-      return sheetMapping.intakes[selectedIntakeCode];
+    if (selectedIntakeCode) {
+      if (sheetMapping.intakes[selectedIntakeCode]) {
+        return sheetMapping.intakes[selectedIntakeCode];
+      }
+      const normSelected = normalizeTermToIntakeCode(selectedIntakeCode);
+      if (normSelected && sheetMapping.intakes[normSelected]) {
+        return sheetMapping.intakes[normSelected];
+      }
+      const matchedKey = availableIntakes.find(
+        (k) =>
+          k.trim().toLowerCase() === selectedIntakeCode.trim().toLowerCase() ||
+          (normSelected && (normalizeTermToIntakeCode(k) || '').toLowerCase() === normSelected.toLowerCase())
+      );
+      if (matchedKey) return sheetMapping.intakes[matchedKey];
     }
     // Fallback: resolve matching default intake from student's intake_course according to rule
     const resolvedDefault = resolveDefaultIntakeCode(profile.student, sheetMapping);

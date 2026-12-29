@@ -155,43 +155,74 @@ export function mapMajorToSheet(
  * - Sep-24 -> Sep-24
  * - 2024-09 -> Sep-24
  */
+function isPlaceholderIntake(raw?: string | null): boolean {
+  if (!raw) return true;
+  const s = raw.trim().toLowerCase();
+  return !s || ['--', '—', '-', 'n/a', 'na', 'null', 'none', 'tbd', 'tba', 'unassigned', 'unknown'].includes(s);
+}
+
+function monthNumToIntakePrefix(monthNum: number): 'Jan' | 'May' | 'Sep' | null {
+  if (monthNum >= 1 && monthNum <= 4) return 'Jan';
+  if (monthNum >= 5 && monthNum <= 8) return 'May';
+  if (monthNum >= 9 && monthNum <= 12) return 'Sep';
+  return null;
+}
+
 export function normalizeTermToIntakeCode(termStr?: string | null): string | null {
-  if (!termStr) return null;
-  const raw = termStr.trim();
+  if (!termStr || isPlaceholderIntake(termStr)) return null;
+  let raw = termStr.trim();
 
-  // Format with "Intake Sep-24" or "Intake Fall2025"
-  const intakePrefixMatch = raw.match(/^Intake\s+(.+)$/i);
-  if (intakePrefixMatch) {
-    return normalizeTermToIntakeCode(intakePrefixMatch[1]);
+  // Strip leading "Intake" label (e.g. "Intake Sep-24", "Intake_Fall2024", "Intake: May 25")
+  raw = raw.replace(/^intake[\s:_-]+/i, '').trim();
+
+  // Strip trailing annotations like "(Half 1)", "(Batch 1)", "- GC", etc.
+  raw = raw.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+  raw = raw.replace(/\s+-\s+[a-z][a-z\s]*$/i, '').trim();
+
+  if (isPlaceholderIntake(raw)) return null;
+
+  // Token helper mapping month/season aliases -> Jan | May | Sep
+  const tokenToPrefix = (tok: string): 'Jan' | 'May' | 'Sep' | null => {
+    const t = tok.toLowerCase();
+    if (['jan', 'january', 'feb', 'february', 'mar', 'march', 'apr', 'april', 'spring', 'sp'].includes(t)) return 'Jan';
+    if (['may', 'jun', 'june', 'jul', 'july', 'summer', 'su'].includes(t)) return 'May';
+    if (['sep', 'sept', 'september', 'aug', 'august', 'oct', 'october', 'nov', 'november', 'dec', 'december', 'fall', 'fa', 'autumn'].includes(t)) return 'Sep';
+    return null;
+  };
+
+  const monthRegex =
+    '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|spring|summer|fall|autumn|sp|su|fa)';
+
+  // 1. Term-first: "Sep-24", "Sept 2024", "Fall2024", "FA24", "Fall_2025", "Jan/25"
+  const termFirstMatch = raw.match(new RegExp(`^${monthRegex}[\\s\\-_./]*(\\d{4}|\\d{2})$`, 'i'));
+  if (termFirstMatch) {
+    const prefix = tokenToPrefix(termFirstMatch[1]);
+    const yr = termFirstMatch[2].length === 4 ? termFirstMatch[2].slice(2) : termFirstMatch[2].padStart(2, '0');
+    if (prefix) return `${prefix}-${yr}`;
   }
 
-  // Already standard format: e.g. Sep-24, Jan-25, May-25, Sep-2024
-  const directMatch = raw.match(/^(Jan|May|Sep)[\s-]*(\d{4}|\d{2})$/i);
-  if (directMatch) {
-    const month = directMatch[1].charAt(0).toUpperCase() + directMatch[1].slice(1).toLowerCase();
-    const yr = directMatch[2].length === 4 ? directMatch[2].slice(2) : directMatch[2];
-    return `${month}-${yr}`;
+  // 2. Year-first: "2024 Fall", "2024-Sep", "24_Fall", "2025 Spring"
+  const yearFirstMatch = raw.match(new RegExp(`^(\\d{4}|\\d{2})[\\s\\-_./]*${monthRegex}$`, 'i'));
+  if (yearFirstMatch) {
+    const prefix = tokenToPrefix(yearFirstMatch[2]);
+    const yr = yearFirstMatch[1].length === 4 ? yearFirstMatch[1].slice(2) : yearFirstMatch[1].padStart(2, '0');
+    if (prefix) return `${prefix}-${yr}`;
   }
 
-  // Formats like Fall2024, Spring2025, Summer2026, Fall 2024, Fall-2025
-  const seasonMatch = raw.match(/^(Fall|Spring|Summer)[\s-]*(\d{4}|\d{2})$/i);
-  if (seasonMatch) {
-    const season = seasonMatch[1].toLowerCase();
-    const yearFull = seasonMatch[2].length === 4 ? seasonMatch[2].slice(2) : seasonMatch[2];
-    let month = 'Sep';
-    if (season === 'spring') month = 'Jan';
-    if (season === 'summer') month = 'May';
-    if (season === 'fall') month = 'Sep';
-    return `${month}-${yearFull}`;
+  // 3. Date formats: YYYY-MM(-DD) or YYYY/MM(/DD)
+  const isoDateMatch = raw.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?(?:[T ].*)?$/);
+  if (isoDateMatch) {
+    const yr = isoDateMatch[1].slice(2);
+    const prefix = monthNumToIntakePrefix(parseInt(isoDateMatch[2], 10));
+    if (prefix) return `${prefix}-${yr}`;
   }
 
-  // Formats like 2024-09-01, 2025-01-01, 2026-05-01
-  const dateMatch = raw.match(/^(\d{4})[-/](01|05|09)/);
-  if (dateMatch) {
-    const yearShort = dateMatch[1].slice(2);
-    const mNum = dateMatch[2];
-    const month = mNum === '01' ? 'Jan' : mNum === '05' ? 'May' : 'Sep';
-    return `${month}-${yearShort}`;
+  // 4. Date formats: DD/MM/YYYY or MM/YYYY
+  const dmyMatch = raw.match(/^(?:\d{1,2}[-/])?(\d{1,2})[-/](\d{4})$/);
+  if (dmyMatch) {
+    const prefix = monthNumToIntakePrefix(parseInt(dmyMatch[1], 10));
+    const yr = dmyMatch[2].slice(2);
+    if (prefix) return `${prefix}-${yr}`;
   }
 
   return null;
@@ -223,11 +254,11 @@ export function getIntakeChronologicalOrder(code?: string | null): number {
 
 /**
  * Resolves the appropriate default Intake Code for a student:
- * 1. Takes student.intake_course (e.g. Fall2025, Spring2026, Sep-25...)
+ * 1. Tries student.intake_course first, then falls back to student.intake if empty/placeholder/unparseable
  * 2. Normalizes into canonical intake code via normalizeTermToIntakeCode
- * 3. If that code exists in sheetMapping.intakes of student's major -> returns it
- * 4. If not found in mapping (e.g. student enrolled Fall2023 / Sep-23) ->
- *    fallbacks to the oldest available intake in the sheet (e.g. Sep-24).
+ * 3. Matches sheetMapping.intakes keys directly, case-insensitively, or via normalized key
+ * 4. If still not found in mapping (e.g. older/newer cohort outside mapping range),
+ *    picks the closest chronological intake available (preferring the closest <= target).
  */
 export function resolveDefaultIntakeCode(
   student: { intake_course?: string | null; intake?: string | null } | null | undefined,
@@ -237,19 +268,54 @@ export function resolveDefaultIntakeCode(
   const availableCodes = Object.keys(sheetMapping.intakes);
   if (availableCodes.length === 0) return null;
 
-  // 1 & 2: Get raw student intake and normalize
-  const rawIntake = student?.intake_course || student?.intake || '';
-  const normalized = normalizeTermToIntakeCode(rawIntake);
-
-  // 3: If normalized code exists in sheetMapping.intakes -> use it
-  if (normalized && sheetMapping.intakes[normalized]) {
-    return normalized;
+  // Build normalized lookup map for case/format-insensitive matching
+  const normalizedKeyMap = new Map<string, string>();
+  for (const key of availableCodes) {
+    normalizedKeyMap.set(key.trim().toLowerCase(), key);
+    const normKey = normalizeTermToIntakeCode(key);
+    if (normKey) {
+      normalizedKeyMap.set(normKey.toLowerCase(), key);
+    }
   }
 
-  // 4: Fallback to the oldest available intake in the sheet
+  // 1 & 2: Try intake_course first, then intake
+  const candidates = [student?.intake_course, student?.intake].filter(
+    (v): v is string => Boolean(v && !isPlaceholderIntake(v))
+  );
+
+  let normalized: string | null = null;
+  for (const raw of candidates) {
+    // Check direct / case-insensitive match first
+    const directKey = normalizedKeyMap.get(raw.trim().toLowerCase());
+    if (directKey) return directKey;
+
+    const norm = normalizeTermToIntakeCode(raw);
+    if (norm) {
+      if (!normalized) normalized = norm;
+      if (sheetMapping.intakes[norm]) return norm;
+      const mappedKey = normalizedKeyMap.get(norm.toLowerCase());
+      if (mappedKey) return mappedKey;
+    }
+  }
+
   const sorted = [...availableCodes].sort((a, b) => {
     return getIntakeChronologicalOrder(a) - getIntakeChronologicalOrder(b);
   });
+
+  // 4: If we parsed a valid intake order, choose the closest chronological block available
+  if (normalized) {
+    const targetOrder = getIntakeChronologicalOrder(normalized);
+    if (targetOrder > 0) {
+      const earlierOrEqual = sorted.filter((c) => {
+        const o = getIntakeChronologicalOrder(c);
+        return o > 0 && o <= targetOrder;
+      });
+      if (earlierOrEqual.length > 0) {
+        return earlierOrEqual[earlierOrEqual.length - 1];
+      }
+      return sorted[0] || availableCodes[0];
+    }
+  }
 
   return sorted[0] || availableCodes[0];
 }

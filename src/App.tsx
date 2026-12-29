@@ -14,6 +14,7 @@ import { CourseCatalogView } from './components/CourseCatalogView';
 import { FailedStudentsView } from './components/FailedStudentsView';
 import { CoursePlanningView } from './components/CoursePlanningView';
 import { NEPlanView } from './components/NEPlanView';
+import { PerformanceReportView } from './components/performanceReport/PerformanceReportView';
 import { RescheduleView } from './components/reschedule/RescheduleView';
 import { ClassArrangementView } from './components/classArrangement/ClassArrangementView';
 import { ExamDocumentsView } from './components/examDocuments/ExamDocumentsView';
@@ -308,10 +309,10 @@ function AcademicAppContent() {
     return dataset.sequenceSheets.get(sheetResult.sheetCode) || null;
   }, [sheetResult.sheetCode, dataset.sequenceSheets]);
 
-  // Track previous student code to auto-select matching intake when student changes
+  // Track previous student/sheet/intake signature to auto-select matching intake when context changes
   const prevStudentCodeRef = useRef<string | null>(null);
 
-  // Auto-sync selectedIntakeCode when a student is selected or activeSheetMapping resolves
+  // Auto-sync selectedIntakeCode when a student is selected, their intake updates, or activeSheetMapping resolves
   useEffect(() => {
     if (!selectedStudent) {
       prevStudentCodeRef.current = null;
@@ -325,18 +326,26 @@ function AcademicAppContent() {
       return;
     }
 
-    const isStudentChanged = prevStudentCodeRef.current !== selectedStudent.student_code;
-    if (isStudentChanged || selectedIntakeCode === null) {
-      prevStudentCodeRef.current = selectedStudent.student_code;
+    const contextKey = `${selectedStudent.student_code}::${activeSheetMapping?.sheetCode || ''}::${selectedStudent.intake_course || ''}::${selectedStudent.intake || ''}`;
+    const isContextChanged = prevStudentCodeRef.current !== contextKey;
+    const isSelectedInvalidForSheet = Boolean(
+      activeSheetMapping?.intakes &&
+      selectedIntakeCode &&
+      !activeSheetMapping.intakes[selectedIntakeCode]
+    );
+
+    if (isContextChanged || selectedIntakeCode === null || isSelectedInvalidForSheet) {
+      prevStudentCodeRef.current = contextKey;
       const defaultIntake = resolveDefaultIntakeCode(selectedStudent, activeSheetMapping);
       setSelectedIntakeCode(defaultIntake);
     }
-  }, [selectedStudent, activeSheetMapping]);
+  }, [selectedStudent, activeSheetMapping, selectedIntakeCode]);
 
   // Handler when selecting/changing student: resolves intake code immediately
   const handleSelectStudent = (student: Student | null) => {
     setSelectedStudent(student);
     if (!student) {
+      prevStudentCodeRef.current = null;
       setSelectedIntakeCode(null);
       return;
     }
@@ -349,7 +358,7 @@ function AcademicAppContent() {
     const sheet = sheetRes.sheetCode ? dataset.sequenceSheets.get(sheetRes.sheetCode) || null : null;
     const defaultIntake = resolveDefaultIntakeCode(student, sheet);
     setSelectedIntakeCode(defaultIntake);
-    prevStudentCodeRef.current = student.student_code;
+    prevStudentCodeRef.current = `${student.student_code}::${sheet?.sheetCode || ''}::${student.intake_course || ''}::${student.intake || ''}`;
   };
 
   // Handler for course selection
@@ -753,6 +762,18 @@ function AcademicAppContent() {
                 onSelectCourse={handleSelectCourse}
                 onSelectStudent={handleSelectStudent}
                 initialSelectedStudent={selectedStudent}
+              />
+            )}
+
+            {/* TAB: Performance report (Narrative Report excl. GC/VOV) */}
+            {activeView === 'performance_report' && (
+              <PerformanceReportView
+                dataset={dataset}
+                selectedStudent={selectedStudent}
+                studentProfile={studentProfile}
+                selectedIntakeCode={selectedIntakeCode}
+                onSelectStudent={handleSelectStudent}
+                onSelectCourse={handleSelectCourse}
               />
             )}
 

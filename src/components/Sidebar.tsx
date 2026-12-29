@@ -49,6 +49,7 @@ import {
   ClipboardList,
   School,
   CalendarCheck2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -82,6 +83,7 @@ const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   failed: <AlertTriangle className="w-[18px] h-[18px] shrink-0" />,
   planning: <Calendar className="w-[18px] h-[18px] shrink-0" />,
   student_list: <Users className="w-[18px] h-[18px] shrink-0" />,
+  performance_report: <FileSpreadsheet className="w-[18px] h-[18px] shrink-0" />,
   ne_plan: <Sparkles className="w-[18px] h-[18px] shrink-0" />,
   reschedule: <CalendarClock className="w-[18px] h-[18px] shrink-0" />,
   class_arrangement: <LayoutGrid className="w-[18px] h-[18px] shrink-0" />,

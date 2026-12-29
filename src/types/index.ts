@@ -298,6 +298,7 @@ export type ActiveTab =
   | 'canvas_access'
   | 'pathway'
   | 'student_list'
+  | 'performance_report'
   | 'ne_plan'
   | 'transcript'
   | 'catalog'
