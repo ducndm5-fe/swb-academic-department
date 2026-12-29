@@ -1,5 +1,6 @@
 import React from 'react';
-import { EmptyState, SectionCard } from './ui';
+import { EmptyState } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 
 interface PlaceholderTabViewProps {
   sectionLabel: string;
@@ -16,12 +17,13 @@ export const PlaceholderTabView: React.FC<PlaceholderTabViewProps> = ({
 }) => {
   return (
     <div className="space-y-5">
-      <SectionCard padding="sm" className="px-4 py-3.5">
-        <div className="text-xs font-medium text-ink-muted">{sectionLabel}</div>
-        <h1 className="text-lg font-extrabold text-ink-primary tracking-tight mt-0.5">
-          {title}
-        </h1>
-      </SectionCard>
+      <PageHeaderBanner
+        section={sectionLabel}
+        tab={title}
+        tone="amber"
+        title={title}
+        description={description}
+      />
 
       <EmptyState
         icon={icon}

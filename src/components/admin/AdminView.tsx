@@ -14,6 +14,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { ActiveTab } from '../../types';
 import { NAV_ROUTE_ITEMS, NAV_SECTIONS } from '../../navigation/routes';
 import { useAuth } from '../AuthGate';
@@ -462,57 +463,55 @@ export const AdminView: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <div className="text-xs font-medium text-ink-muted flex items-center gap-1.5">
-            <span>Tools &amp; Data</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-ink-primary">Admin</span>
-          </div>
-          <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-ink-primary leading-tight">
-            Quản lý tài khoản &amp; phân quyền truy cập
-          </h1>
-          <p className="text-xs sm:text-[13px] text-ink-secondary">
-            Đồng bộ danh sách từ Supabase Authentication — kiểm soát chi tiết từng danh mục và tab con cho mỗi tài khoản. Super Admin cố định: <span className="font-semibold text-ink-primary">{SUPER_ADMIN_EMAIL}</span>.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {(!hasTable || !hasRpc) && (
+      <PageHeaderBanner
+        section="Tools & Data"
+        tab="Admin"
+        tone="blue"
+        title="Quản lý tài khoản & phân quyền truy cập"
+        description={
+          <>
+            Đồng bộ danh sách từ Supabase Authentication — kiểm soát chi tiết từng danh mục và tab con cho mỗi tài khoản. Super Admin cố định:{' '}
+            <span className="font-semibold text-ink-primary">{SUPER_ADMIN_EMAIL}</span>.
+          </>
+        }
+        actions={
+          <>
+            {(!hasTable || !hasRpc) && (
+              <button
+                type="button"
+                onClick={() => setSqlModalOpen(true)}
+                className="h-9 px-3 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>SQL migration</span>
+              </button>
+            )}
+            {hasTable && (
+              <label className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs text-ink-secondary inline-flex items-center gap-2 whitespace-nowrap">
+                <span>Tài khoản mới:</span>
+                <select
+                  value={defaultAccessMode}
+                  disabled={isUpdatingDefault}
+                  onChange={(e) => void handleDefaultModeChange(e.target.value as DefaultAccessMode)}
+                  className="font-semibold text-ink-primary bg-transparent focus:outline-none cursor-pointer"
+                >
+                  <option value="all">Cho phép tất cả</option>
+                  <option value="none">Chặn mặc định</option>
+                </select>
+              </label>
+            )}
             <button
               type="button"
-              onClick={() => setSqlModalOpen(true)}
-              className="h-9 px-3 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+              onClick={() => void fetchDirectory()}
+              disabled={isLoading}
+              className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-xs font-medium text-ink-secondary hover:text-ink-primary inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
             >
-              <Database className="w-3.5 h-3.5" />
-              <span>SQL migration</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Làm mới</span>
             </button>
-          )}
-          {hasTable && (
-            <label className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs text-ink-secondary inline-flex items-center gap-2 whitespace-nowrap">
-              <span>Tài khoản mới:</span>
-              <select
-                value={defaultAccessMode}
-                disabled={isUpdatingDefault}
-                onChange={(e) => void handleDefaultModeChange(e.target.value as DefaultAccessMode)}
-                className="font-semibold text-ink-primary bg-transparent focus:outline-none cursor-pointer"
-              >
-                <option value="all">Cho phép tất cả</option>
-                <option value="none">Chặn mặc định</option>
-              </select>
-            </label>
-          )}
-          <button
-            type="button"
-            onClick={() => void fetchDirectory()}
-            disabled={isLoading}
-            className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-xs font-medium text-ink-secondary hover:text-ink-primary inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Missing SQL / RPC notice */}
       {(!hasTable || !hasRpc) && !isLoading && (

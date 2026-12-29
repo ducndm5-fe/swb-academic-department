@@ -21,6 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import {
   AssignmentPerson,
   AssignmentPriority,
@@ -810,78 +811,71 @@ export const AssignmentsView: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <div className="text-xs font-medium text-ink-muted flex items-center gap-1.5">
-            <span>All of overall</span>
-            <span aria-hidden="true">/</span>
-            <span className="text-ink-primary">Assignments</span>
-          </div>
-          <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-ink-primary leading-tight">
-            Giao nhận &amp; báo cáo công việc theo tuần
-          </h1>
-          <p className="text-xs sm:text-[13px] text-ink-secondary">
-            Theo dõi đầu việc hằng tuần, người thực hiện, người nhận báo cáo và tự động tổng hợp báo cáo gửi quản lý.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {!hasTable && (
+      <PageHeaderBanner
+        section="All of overall"
+        tab="Assignments"
+        tone="blue"
+        title="Giao nhận & báo cáo công việc theo tuần"
+        description="Theo dõi đầu việc hằng tuần, người thực hiện, người nhận báo cáo và tự động tổng hợp báo cáo gửi quản lý."
+        actions={
+          <>
+            {!hasTable && (
+              <button
+                type="button"
+                onClick={() => setSqlModalOpen(true)}
+                className="h-9 px-3 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>SQL migration</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setSqlModalOpen(true)}
-              className="h-9 px-3 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+              onClick={() => setPeopleModalOpen(true)}
+              className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Database className="w-3.5 h-3.5" />
-              <span>SQL migration</span>
+              <Users className="w-3.5 h-3.5" />
+              <span>Nhân sự</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setPeopleModalOpen(true)}
-            className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Nhân sự</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setReportModalOpen(true)}
-            className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Báo cáo tuần</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => exportAssignmentsToExcel(filteredTasks, selectedWeekStart)}
-            className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Xuất Excel</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void fetchAll()}
-            disabled={isLoading}
-            className="h-9 w-9 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary inline-flex items-center justify-center disabled:opacity-50"
-            title="Làm mới dữ liệu"
-            aria-label="Làm mới dữ liệu"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setEditorState({ open: true, task: null, defaultDueDate: selectedDayFilter })
-            }
-            className="h-9 px-3.5 rounded-[var(--radius-md)] bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Giao việc mới</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Báo cáo tuần</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => exportAssignmentsToExcel(filteredTasks, selectedWeekStart)}
+              className="h-9 px-3 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Xuất Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchAll()}
+              disabled={isLoading}
+              className="h-9 w-9 rounded-[var(--radius-md)] border border-border-hairline bg-white hover:bg-slate-50 text-ink-secondary hover:text-ink-primary inline-flex items-center justify-center disabled:opacity-50"
+              title="Làm mới dữ liệu"
+              aria-label="Làm mới dữ liệu"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setEditorState({ open: true, task: null, defaultDueDate: selectedDayFilter })
+              }
+              className="h-9 px-3.5 rounded-[var(--radius-md)] bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Giao việc mới</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Missing SQL table notice */}
       {!hasTable && !isLoading && (

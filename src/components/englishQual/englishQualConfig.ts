@@ -1,6 +1,47 @@
 import { EnglishCertType, EnglishQualificationRecord } from '../../services/englishQualService';
 
-export type QualEvalStatus = 'MET' | 'CONDITIONAL' | 'NOT_MET' | 'MISSING';
+export type QualEvalStatus = 'MET' | 'CONDITIONAL' | 'NOT_MET' | 'MISSING' | 'EXEMPT';
+
+export type StudentEnglishPolicy =
+  | 'EXEMPT'
+  | 'INTAKE_COURSE'
+  | 'PRE_UNI_OR_B2'
+  | 'OTHER';
+
+/**
+ * Classify a student's English requirement policy from their current Status SV.
+ * - SUT Completed and Waiting for graduation / Graduation => EXEMPT (no binding condition)
+ * - Intake course => must meet standard; below threshold => "Cần update mức đạt"
+ * - Intake Pre.Uni (GC) / Waiting for B2 => missing or below threshold => "Cần bổ sung"
+ */
+export function classifyStudentEnglishPolicy(status?: string | null): StudentEnglishPolicy {
+  const s = String(status || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  if (!s) return 'OTHER';
+  if (
+    s.includes('sut completed and waiting for graduation') ||
+    s.includes('waiting for graduation') ||
+    s === 'graduation' ||
+    s === 'graduated' ||
+    s.startsWith('graduation ')
+  ) {
+    return 'EXEMPT';
+  }
+  if (s.includes('intake course')) {
+    return 'INTAKE_COURSE';
+  }
+  if (
+    s.includes('waiting for b2') ||
+    s.includes('intake pre.uni') ||
+    s.includes('pre.uni (gc)') ||
+    s.includes('pre-uni')
+  ) {
+    return 'PRE_UNI_OR_B2';
+  }
+  return 'OTHER';
+}
 
 export interface CertTypeMeta {
   key: EnglishCertType;
@@ -165,10 +206,19 @@ export const QUAL_STATUS_META: Record<
     bg: '#F1F5F9',
     border: '#E2E8F0',
   },
+  EXEMPT: {
+    label: 'Không ràng ĐK',
+    shortLabel: 'Miễn ràng ĐK',
+    color: '#0F766E',
+    bg: '#F0FDFA',
+    border: '#99F6E4',
+  },
 };
 
 export interface QualEvaluationResult {
   status: QualEvalStatus;
+  policy: StudentEnglishPolicy;
+  actionNote: string | null;
   scorePass: boolean | null;
   datePass: boolean | null;
   expiryPass: boolean | null;
@@ -256,14 +306,60 @@ export function addYearsIso(iso: string, years: number): string | null {
 /**
  * Evaluate a student's English qualification strictly against the standard table image.
  * Optional referenceCommencementDate (YYYY-MM-DD) checks certificate validity until major start date.
+ * Optional studentStatus applies status-specific rules:
+ * - SUT Completed and Waiting for graduation / Graduation: EXEMPT (không ràng điều kiện)
+ * - Intake course: below threshold => "Cần update mức đạt"
+ * - Intake Pre.Uni (GC) / Waiting for B2: missing or below threshold => "Cần bổ sung"
  */
 export function evaluateEnglishQualification(
   record: EnglishQualificationRecord | null | undefined,
-  referenceCommencementDate?: string | null
+  referenceCommencementDate?: string | null,
+  studentStatus?: string | null
 ): QualEvaluationResult {
+  const policy = classifyStudentEnglishPolicy(studentStatus);
+
+  if (policy === 'EXEMPT') {
+    return {
+      status: 'EXEMPT',
+      policy,
+      actionNote: null,
+      scorePass: null,
+      datePass: null,
+      expiryPass: null,
+      reasons: ['Không cần điều kiện ràng (SUT Completed and Waiting for graduation / Graduation).'],
+      summary: 'Không ràng điều kiện',
+    };
+  }
+
   if (!record) {
+    if (policy === 'PRE_UNI_OR_B2') {
+      return {
+        status: 'MISSING',
+        policy,
+        actionNote: 'Cần bổ sung',
+        scorePass: null,
+        datePass: null,
+        expiryPass: null,
+        reasons: ['SV Intake Pre.Uni (GC) / Waiting for B2 chưa có điểm — cần bổ sung để đủ điều kiện vào chuyên ngành.'],
+        summary: 'Cần bổ sung',
+      };
+    }
+    if (policy === 'INTAKE_COURSE') {
+      return {
+        status: 'MISSING',
+        policy,
+        actionNote: 'Cần bổ sung',
+        scorePass: null,
+        datePass: null,
+        expiryPass: null,
+        reasons: ['SV Intake course bắt buộc phải đạt chuẩn tiếng Anh — chưa có thông tin bằng.'],
+        summary: 'Cần bổ sung',
+      };
+    }
     return {
       status: 'MISSING',
+      policy,
+      actionNote: null,
       scorePass: null,
       datePass: null,
       expiryPass: null,
@@ -422,26 +518,37 @@ export function evaluateEnglishQualification(
     expiryPass = null;
   }
 
-  // Determine overall status
+  // Determine overall status with student status policy notes
+  const notMetActionNote =
+    policy === 'INTAKE_COURSE'
+      ? 'Cần update mức đạt'
+      : policy === 'PRE_UNI_OR_B2'
+        ? 'Cần bổ sung'
+        : null;
+
   if (scorePass === false || datePass === false) {
     return {
       status: 'NOT_MET',
+      policy,
+      actionNote: notMetActionNote,
       scorePass,
       datePass,
       expiryPass,
       reasons,
-      summary: reasons[0] || 'Chưa đạt chuẩn',
+      summary: notMetActionNote || reasons[0] || 'Chưa đạt chuẩn',
     };
   }
 
   if (expiryPass === false) {
     return {
       status: 'NOT_MET',
+      policy,
+      actionNote: notMetActionNote,
       scorePass,
       datePass,
       expiryPass,
       reasons,
-      summary: reasons[0] || 'Hết hạn chứng chỉ',
+      summary: notMetActionNote || reasons[0] || 'Hết hạn chứng chỉ',
     };
   }
 
@@ -450,18 +557,28 @@ export function evaluateEnglishQualification(
     (meta.minTestDateAfter && datePass === null) ||
     record.certificate_type === 'OTHER'
   ) {
+    const conditionalNote =
+      policy === 'INTAKE_COURSE'
+        ? 'Cần kiểm tra / update'
+        : policy === 'PRE_UNI_OR_B2'
+          ? 'Cần bổ sung'
+          : null;
     return {
       status: 'CONDITIONAL',
+      policy,
+      actionNote: conditionalNote,
       scorePass,
       datePass,
       expiryPass,
       reasons: reasons.length > 0 ? reasons : ['Cần kiểm tra bổ sung thông tin chứng chỉ.'],
-      summary: reasons[0] || 'Cần kiểm tra',
+      summary: conditionalNote || reasons[0] || 'Cần kiểm tra',
     };
   }
 
   return {
     status: 'MET',
+    policy,
+    actionNote: null,
     scorePass: true,
     datePass: true,
     expiryPass,

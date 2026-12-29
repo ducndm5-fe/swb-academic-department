@@ -260,8 +260,8 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
 
   // Comprehensive dataset context for single student actual & projected pathway
   const effectiveDataset = useMemo<Partial<DatasetState>>(() => {
-    const stdCode = profile.student.student_code.toUpperCase();
-    const loginKey = (profile.student.student_login || '').toLowerCase();
+    const stdCode = (profile.student.student_code || '').trim().toUpperCase();
+    const loginKey = (profile.student.student_login || '').trim().toLowerCase();
 
     // Ensure student's transcripts are present in transcriptsByStudent
     const tMap = new Map<string, TranscriptEntry[]>(dataset?.transcriptsByStudent || []);
@@ -301,17 +301,19 @@ export const PathwayMatrix: React.FC<PathwayMatrixProps> = ({
   }, [profile?.student, selectedIntakeCode]);
 
   // Single-student pathway report containing actual transcripts & adaptively projected terms
+  // Pass undefined for overrideCurrentTerm so it derives the active transcript term (e.g. Sep-26)
+  // consistently with StudentListView, instead of forcing the class-planning term selector (e.g. Jan-27).
   const singleStudentReport = useMemo(() => {
     if (!effectiveStudent) return null;
-    const stdCode = effectiveStudent.student_code.toUpperCase();
+    const stdCode = (effectiveStudent.student_code || '').trim().toUpperCase();
     const ojtOverride = { [stdCode]: isOjtActive };
     return generatePathwayReport(
       [effectiveStudent],
       effectiveDataset,
-      currentTermInfo?.termCode,
+      undefined,
       ojtOverride
     );
-  }, [effectiveStudent, effectiveDataset, currentTermInfo?.termCode, isOjtActive]);
+  }, [effectiveStudent, effectiveDataset, isOjtActive]);
 
   // Derived continuous terms and grid data for the actual & projected pathway grid
   const actualGridData = useMemo(() => {

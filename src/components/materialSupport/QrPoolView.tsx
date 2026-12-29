@@ -24,6 +24,7 @@ import {
 } from '../../services/coreAcademicService';
 import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { Button, EmptyState, ModalShell, SectionCard, StatusBadge } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import {
   SmartStudentFilterPanel,
   StatusMultiFilterBar,
@@ -468,24 +469,14 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
   return (
     <div className="space-y-5">
       {/* Header Card */}
-      <SectionCard padding="sm" className="px-4 py-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-ink-muted">Material support</div>
-              <h1 className="text-lg font-extrabold text-ink-primary tracking-tight leading-tight">
-                QR pool
-              </h1>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Hiển thị trực tiếp mã QR check-in/check-out theo 5 cột từ Student ID ngay trên trình duyệt — không cần cookie, không tải file, tự xóa khi refresh trang.
-              </p>
-            </div>
-          </div>
-
-          {items.length > 0 && (
+      <PageHeaderBanner
+        section="Material support"
+        tab="QR pool"
+        tone="cyan"
+        title="QR pool"
+        description="Hiển thị trực tiếp mã QR check-in/check-out theo 5 cột từ Student ID ngay trên trình duyệt — không cần cookie, không tải file, tự xóa khi refresh trang."
+        actions={
+          items.length > 0 ? (
             <Button
               variant="outline"
               size="sm"
@@ -495,9 +486,9 @@ export const QrPoolView: React.FC<QrPoolViewProps> = ({ datasetStudents = [] }) 
               <Eraser className="w-3.5 h-3.5" />
               Xóa màn hình
             </Button>
-          )}
-        </div>
-      </SectionCard>
+          ) : undefined
+        }
+      />
 
       {/* Input Panel */}
       <SectionCard padding="md" className="space-y-4">

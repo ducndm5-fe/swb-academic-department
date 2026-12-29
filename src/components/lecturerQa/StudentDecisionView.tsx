@@ -37,6 +37,7 @@ import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { formatTermMmmYy } from '../../utils/classArrangement/slotRules';
 import { parseSemToOrder } from '../../utils/failedCourses';
 import { Button, EmptyState, ModalShell, SectionCard, StatusBadge } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { StatusMultiFilterBar } from '../materialSupport/SmartStudentFilterPanel';
 import {
   buildStatusOptions,
@@ -858,24 +859,19 @@ export const StudentDecisionView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Header card with sub-tabs */}
-      <SectionCard className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-[var(--radius-md)] bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0 mt-0.5">
-              <ScrollText className="w-4 h-4 text-indigo-600" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base font-bold text-ink-primary leading-snug">
-                Student decision
-              </h1>
-              <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
-                Quản lý &amp; lưu trữ file quyết định nhập học (NE), chuyển lên chuyên ngành (MAJOR), thôi học (DO), nhập học lại (REBACK) và tốt nghiệp (GRAD) gắn trực tiếp vào bảng <code className="font-mono">core_students</code>.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Header banner */}
+      <PageHeaderBanner
+        section="Lecturer & QA"
+        tab="Student decision"
+        tone="indigo"
+        title="Student decision"
+        description={
+          <>
+            Quản lý &amp; lưu trữ file quyết định nhập học (NE), chuyển lên chuyên ngành (MAJOR), thôi học (DO), nhập học lại (REBACK) và tốt nghiệp (GRAD) gắn trực tiếp vào bảng <code className="font-mono">core_students</code>.
+          </>
+        }
+        actions={
+          <>
             {hasMigrationGap && (
               <Button variant="outline" size="sm" onClick={() => setIsSqlModalOpen(true)}>
                 <Database className="w-3.5 h-3.5 text-amber-600" />
@@ -921,9 +917,11 @@ export const StudentDecisionView: React.FC = () => {
               <FileUp className="w-3.5 h-3.5" />
               {subTab === 'assign' ? 'Về danh sách SV' : 'Upload & Gán QĐ'}
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      <SectionCard className="space-y-4">
         {/* Summary KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/60 px-3.5 py-2.5">

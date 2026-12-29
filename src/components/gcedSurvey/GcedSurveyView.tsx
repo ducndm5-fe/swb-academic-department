@@ -30,6 +30,7 @@ import { SurveyLecturerReportTab } from './SurveyLecturerReportTab';
 import { AccessCodesTab } from './AccessCodesTab';
 import { ResponsesAndDbTab } from './ResponsesAndDbTab';
 import { Button, ErrorCard, SectionCard } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -248,30 +249,25 @@ export const GcedSurveyView: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Unified Workspace Header & Sub-Navigation (matches portal tabs) */}
-      <SectionCard padding="sm" className="no-print print:hidden space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted font-medium">
-              <span>Global Citizenship Education &amp; Vovinam</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono font-bold text-brand-navy">
-                {formatTermConfigLabel(state.currentTerm)}
-              </span>
-            </div>
-            <h1 className="text-lg font-extrabold text-ink-primary tracking-tight mt-0.5">
-              GCED &amp; VOV Survey Admin Console
-            </h1>
-          </div>
+      {/* Unified Workspace Header */}
+      <PageHeaderBanner
+        section="GCED & VOV"
+        tab="GCED & VOV survey"
+        tone="amber"
+        className="no-print print:hidden"
+        title="GCED & VOV Survey Admin Console"
+        meta={formatTermConfigLabel(state.currentTerm)}
+        description="Quản lý khảo sát, gán giảng viên, mã truy cập và tổng hợp báo cáo phản hồi cho chương trình GCED & Vovinam."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => void hydrate()} disabled={isLoading}>
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>{isLoading ? 'Refreshing…' : 'Refresh DB'}</span>
+          </Button>
+        }
+      />
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Button variant="outline" size="sm" onClick={() => void hydrate()} disabled={isLoading}>
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>{isLoading ? 'Refreshing…' : 'Refresh DB'}</span>
-            </Button>
-          </div>
-        </div>
-
+      {/* Sub-Navigation */}
+      <SectionCard padding="sm" className="no-print print:hidden">
         <div
           className="flex flex-wrap items-center gap-1 bg-surface-subtle/80 p-1 rounded-[var(--radius-md)] border border-border-hairline/70"
           role="tablist"

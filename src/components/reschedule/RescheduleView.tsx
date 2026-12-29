@@ -39,6 +39,7 @@ import { SmartSuggestions } from './SmartSuggestions';
 import { ConflictMatrix } from './ConflictMatrix';
 import { AnnouncementComposer } from './AnnouncementComposer';
 import { Button, ErrorCard, SectionCard } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import {
   AlertTriangle,
   CalendarClock,
@@ -339,6 +340,19 @@ export const RescheduleView: React.FC<RescheduleViewProps> = ({
 
   return (
     <div className="space-y-5">
+      <PageHeaderBanner
+        section="Curriculum & Planning"
+        tab="Reschedule"
+        tone="emerald"
+        title="Đề xuất đổi lịch & kiểm tra xung đột"
+        meta={
+          syncResult
+            ? `${syncResult.counts.sched_list} buổi · ${syncResult.counts.std_list} lượt SV`
+            : undefined
+        }
+        description="Tìm khung giờ & phòng trống không trùng lịch sinh viên/giảng viên, tra cứu ma trận phòng và soạn thông báo."
+      />
+
       {/* Unified Workspace Toolbar */}
       <SectionCard padding="sm">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">

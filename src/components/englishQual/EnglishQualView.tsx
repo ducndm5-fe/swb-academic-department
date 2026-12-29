@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   AlertTriangle,
@@ -7,14 +7,18 @@ import {
   BarChart3,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Database,
   Download,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   Pencil,
   RefreshCw,
   Search,
+  ShieldCheck,
   Users,
   X,
   XCircle,
@@ -35,6 +39,8 @@ import {
   QUAL_STATUS_META,
   QualEvalStatus,
   QualEvaluationResult,
+  StudentEnglishPolicy,
+  classifyStudentEnglishPolicy,
   evaluateEnglishQualification,
   formatDateVn,
 } from './englishQualConfig';
@@ -53,8 +59,22 @@ interface EnglishQualViewProps {
   isDatasetLoading: boolean;
 }
 
-type EvalFilter = 'ALL' | 'HAS_CERT' | QualEvalStatus;
+type EvalFilter = 'ALL' | 'HAS_CERT' | 'NEED_ACTION' | QualEvalStatus;
 type SortKey = 'code' | 'name' | 'status' | 'cert' | 'overall' | 'test_date' | 'eval';
+
+const STORAGE_KEY_SHOW_SCORES = 'eq_show_component_scores_v1';
+const STORAGE_KEY_SHOW_DATES = 'eq_show_dates_v1';
+
+function readBoolStorage(key: string, fallback: boolean): boolean {
+  try {
+    const val = window.localStorage.getItem(key);
+    if (val === 'true') return true;
+    if (val === 'false') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
 
 function normalizeText(raw: string): string {
   return String(raw || '')
@@ -67,9 +87,10 @@ function normalizeText(raw: string): string {
 
 const EVAL_SORT_RANK: Record<QualEvalStatus, number> = {
   NOT_MET: 1,
-  CONDITIONAL: 2,
-  MISSING: 3,
+  MISSING: 2,
+  CONDITIONAL: 3,
   MET: 4,
+  EXEMPT: 5,
 };
 
 interface EnrichedRow {
@@ -77,6 +98,7 @@ interface EnrichedRow {
   code: string;
   intakeFmt: string;
   statusKey: string;
+  policy: StudentEnglishPolicy;
   programGroup: 'GC' | 'BUS' | 'MCMN' | 'CS';
   record: EnglishQualificationRecord | null;
   evaluation: QualEvaluationResult;
@@ -99,7 +121,10 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [evalFilter, setEvalFilter] = useState<EvalFilter>('ALL');
   const [certFilter, setCertFilter] = useState<EnglishCertType | 'ALL'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilters, setStatusFilters] = useState<string[]>([]);
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const [statusSearch, setStatusSearch] = useState('');
+  const statusDropdownRef = useRef<HTMLDivElement>(null);
   const [intakeFilter, setIntakeFilter] = useState<string>('ALL');
   const [groupFilter, setGroupFilter] = useState<'ALL' | 'GC' | 'BUS' | 'MCMN' | 'CS'>('ALL');
   const [refCommencementDate, setRefCommencementDate] = useState<string>('');
@@ -107,6 +132,51 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+
+  // Column visibility toggles (persisted)
+  const [showComponentScores, setShowComponentScores] = useState<boolean>(() =>
+    readBoolStorage(STORAGE_KEY_SHOW_SCORES, true)
+  );
+  const [showDates, setShowDates] = useState<boolean>(() =>
+    readBoolStorage(STORAGE_KEY_SHOW_DATES, true)
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SHOW_SCORES, String(showComponentScores));
+    } catch {
+      // ignore
+    }
+  }, [showComponentScores]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SHOW_DATES, String(showDates));
+    } catch {
+      // ignore
+    }
+  }, [showDates]);
+
+  useEffect(() => {
+    if (!statusDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        statusDropdownRef.current &&
+        !statusDropdownRef.current.contains(e.target as Node)
+      ) {
+        setStatusDropdownOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setStatusDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [statusDropdownOpen]);
 
   // Modals
   const [sqlModalOpen, setSqlModalOpen] = useState(false);
@@ -166,9 +236,14 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
       if (!code || seen.has(code)) continue;
       seen.add(code);
       const record = recordMap.get(code) ?? null;
-      const evaluation = evaluateEnglishQualification(record, refCommencementDate || null);
-      const intakeFmt = formatStudentIntakeMmmYy(s.intake_course);
       const statusKey = String(s.status || '').trim() || '(Trống)';
+      const policy = classifyStudentEnglishPolicy(statusKey);
+      const evaluation = evaluateEnglishQualification(
+        record,
+        refCommencementDate || null,
+        statusKey
+      );
+      const intakeFmt = formatStudentIntakeMmmYy(s.intake_course);
       const programGroup = detectFeProgramGroup(s).group;
       const searchBlob = normalizeText(
         [
@@ -183,6 +258,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
           record?.certificate_no,
           record?.overall,
           record?.notes,
+          evaluation.actionNote,
         ]
           .filter(Boolean)
           .join(' ')
@@ -192,6 +268,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
         code,
         intakeFmt,
         statusKey,
+        policy,
         programGroup,
         record,
         evaluation,
@@ -229,15 +306,51 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
     let conditional = 0;
     let notMet = 0;
     let missing = 0;
+    let exempt = 0;
+    let recorded = 0;
+    let intakeCourseNeedUpdate = 0;
+    let intakeCourseMissing = 0;
+    let preUniNeedSupplement = 0;
+    let needAction = 0;
+
     for (const r of enrichedRows) {
+      if (r.record) recorded += 1;
+      if (r.evaluation.status === 'EXEMPT') {
+        exempt += 1;
+        continue;
+      }
       if (r.evaluation.status === 'MET') met += 1;
       else if (r.evaluation.status === 'CONDITIONAL') conditional += 1;
       else if (r.evaluation.status === 'NOT_MET') notMet += 1;
       else missing += 1;
+
+      if (r.evaluation.status !== 'MET') {
+        needAction += 1;
+      }
+
+      if (r.policy === 'INTAKE_COURSE') {
+        if (r.evaluation.status === 'NOT_MET') intakeCourseNeedUpdate += 1;
+        else if (r.evaluation.status === 'MISSING') intakeCourseMissing += 1;
+      } else if (r.policy === 'PRE_UNI_OR_B2') {
+        if (r.evaluation.status === 'NOT_MET' || r.evaluation.status === 'MISSING') {
+          preUniNeedSupplement += 1;
+        }
+      }
     }
     const total = enrichedRows.length;
-    const recorded = total - missing;
-    return { total, recorded, met, conditional, notMet, missing };
+    return {
+      total,
+      recorded,
+      met,
+      conditional,
+      notMet,
+      missing,
+      exempt,
+      needAction,
+      intakeCourseNeedUpdate,
+      intakeCourseMissing,
+      preUniNeedSupplement,
+    };
   }, [enrichedRows]);
 
   // Certificate type distribution breakdown
@@ -246,40 +359,89 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
       let met = 0;
       let conditional = 0;
       let notMet = 0;
+      let exempt = 0;
       for (const r of enrichedRows) {
         if (r.record?.certificate_type !== meta.key) continue;
-        if (r.evaluation.status === 'MET') met += 1;
+        if (r.evaluation.status === 'EXEMPT') exempt += 1;
+        else if (r.evaluation.status === 'MET') met += 1;
         else if (r.evaluation.status === 'CONDITIONAL') conditional += 1;
         else notMet += 1;
       }
-      const total = met + conditional + notMet;
-      return { meta, total, met, conditional, notMet };
+      const total = met + conditional + notMet + exempt;
+      return { meta, total, met, conditional, notMet, exempt };
     }).filter((x) => x.total > 0 || x.meta.key !== 'OTHER');
   }, [enrichedRows]);
 
   const maxCertTotal = Math.max(...certBreakdown.map((c) => c.total), 1);
 
-  // Top student statuses readiness summary (highlights Waiting for B2)
+  // Top student statuses readiness summary (highlights Intake Course, Waiting for B2, Pre.Uni)
   const statusReadiness = useMemo(() => {
-    const map = new Map<string, { total: number; met: number; missing: number; notMet: number }>();
+    const map = new Map<
+      string,
+      { total: number; met: number; exempt: number; missing: number; notMet: number; policy: StudentEnglishPolicy }
+    >();
     for (const r of enrichedRows) {
-      const cur = map.get(r.statusKey) ?? { total: 0, met: 0, missing: 0, notMet: 0 };
+      const cur = map.get(r.statusKey) ?? {
+        total: 0,
+        met: 0,
+        exempt: 0,
+        missing: 0,
+        notMet: 0,
+        policy: r.policy,
+      };
       cur.total += 1;
-      if (r.evaluation.status === 'MET') cur.met += 1;
+      if (r.evaluation.status === 'EXEMPT') cur.exempt += 1;
+      else if (r.evaluation.status === 'MET') cur.met += 1;
       else if (r.evaluation.status === 'MISSING') cur.missing += 1;
       else if (r.evaluation.status === 'NOT_MET') cur.notMet += 1;
       map.set(r.statusKey, cur);
     }
+    const priorityRank = (p: StudentEnglishPolicy) => {
+      if (p === 'INTAKE_COURSE') return 0;
+      if (p === 'PRE_UNI_OR_B2') return 1;
+      if (p === 'OTHER') return 2;
+      return 3;
+    };
     return Array.from(map.entries())
       .map(([status, stats]) => ({ status, ...stats }))
       .sort((a, b) => {
-        const wa = a.status.toLowerCase().includes('waiting for b2') ? 0 : 1;
-        const wb = b.status.toLowerCase().includes('waiting for b2') ? 0 : 1;
-        if (wa !== wb) return wa - wb;
+        const pa = priorityRank(a.policy);
+        const pb = priorityRank(b.policy);
+        if (pa !== pb) return pa - pb;
         return b.total - a.total;
       })
       .slice(0, 6);
   }, [enrichedRows]);
+
+  const statusFilterSet = useMemo(() => new Set(statusFilters), [statusFilters]);
+
+  const toggleStatusFilter = useCallback((status: string) => {
+    setStatusFilters((prev) =>
+      prev.includes(status) ? prev.filter((x) => x !== status) : [...prev, status]
+    );
+  }, []);
+
+  const intakeCourseStatuses = useMemo(
+    () =>
+      statusOptions
+        .filter((s) => classifyStudentEnglishPolicy(s.status) === 'INTAKE_COURSE')
+        .map((s) => s.status),
+    [statusOptions]
+  );
+
+  const preUniB2Statuses = useMemo(
+    () =>
+      statusOptions
+        .filter((s) => classifyStudentEnglishPolicy(s.status) === 'PRE_UNI_OR_B2')
+        .map((s) => s.status),
+    [statusOptions]
+  );
+
+  const filteredStatusOptions = useMemo(() => {
+    const q = normalizeText(statusSearch);
+    if (!q) return statusOptions;
+    return statusOptions.filter((s) => normalizeText(s.status).includes(q));
+  }, [statusOptions, statusSearch]);
 
   // Filtered & sorted rows
   const filteredRows = useMemo(() => {
@@ -288,10 +450,22 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
 
     const out = enrichedRows.filter((r) => {
       if (evalFilter === 'HAS_CERT' && !r.record) return false;
-      if (evalFilter !== 'ALL' && evalFilter !== 'HAS_CERT' && r.evaluation.status !== evalFilter)
+      if (
+        evalFilter === 'NEED_ACTION' &&
+        (r.evaluation.status === 'MET' || r.evaluation.status === 'EXEMPT')
+      ) {
         return false;
+      }
+      if (
+        evalFilter !== 'ALL' &&
+        evalFilter !== 'HAS_CERT' &&
+        evalFilter !== 'NEED_ACTION' &&
+        r.evaluation.status !== evalFilter
+      ) {
+        return false;
+      }
       if (certFilter !== 'ALL' && r.record?.certificate_type !== certFilter) return false;
-      if (statusFilter !== 'ALL' && r.statusKey !== statusFilter) return false;
+      if (statusFilterSet.size > 0 && !statusFilterSet.has(r.statusKey)) return false;
       if (intakeFilter !== 'ALL' && r.intakeFmt !== intakeFilter) return false;
       if (groupFilter !== 'ALL' && r.programGroup !== groupFilter) return false;
       if (terms.length > 0 && !terms.every((t) => r.searchBlob.includes(t))) return false;
@@ -335,7 +509,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
     searchQuery,
     evalFilter,
     certFilter,
-    statusFilter,
+    statusFilterSet,
     intakeFilter,
     groupFilter,
     sortKey,
@@ -344,7 +518,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [searchQuery, evalFilter, certFilter, statusFilter, intakeFilter, groupFilter, refCommencementDate, pageSize]);
+  }, [searchQuery, evalFilter, certFilter, statusFilters, intakeFilter, groupFilter, refCommencementDate, pageSize]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -371,7 +545,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
     Boolean(searchQuery.trim()) ||
     evalFilter !== 'ALL' ||
     certFilter !== 'ALL' ||
-    statusFilter !== 'ALL' ||
+    statusFilters.length > 0 ||
     intakeFilter !== 'ALL' ||
     groupFilter !== 'ALL' ||
     Boolean(refCommencementDate);
@@ -380,11 +554,14 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
     setSearchQuery('');
     setEvalFilter('ALL');
     setCertFilter('ALL');
-    setStatusFilter('ALL');
+    setStatusFilters([]);
+    setStatusSearch('');
     setIntakeFilter('ALL');
     setGroupFilter('ALL');
     setRefCommencementDate('');
   };
+
+  const visibleColCount = 8 + (showComponentScores ? 4 : 0) + (showDates ? 2 : 0);
 
   // Handlers
   const handleSaveOne = async (record: EnglishQualificationRecord, goNext: boolean) => {
@@ -440,7 +617,16 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
       'Ngày thi': r.record?.test_date ? formatDateVn(r.record.test_date) : '',
       'Hết hạn': r.record?.expiry_date ? formatDateVn(r.record.expiry_date) : '',
       'Số hiệu': r.record?.certificate_no || '',
-      'Đánh giá chuẩn': QUAL_STATUS_META[r.evaluation.status].label,
+      'Đánh giá chuẩn':
+        r.evaluation.actionNote || QUAL_STATUS_META[r.evaluation.status].label,
+      'Lưu ý xét chuyên ngành':
+        r.evaluation.status === 'EXEMPT'
+          ? 'Không ràng điều kiện'
+          : r.evaluation.actionNote
+            ? r.evaluation.actionNote
+            : r.evaluation.status === 'MET'
+              ? 'Đủ điều kiện'
+              : '',
       'Chi tiết kiểm tra': r.evaluation.reasons.join(' | '),
       'Ghi chú': r.record?.notes || '',
     }));
@@ -453,6 +639,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
       'Đạt chuẩn': c.met,
       'Cần kiểm tra': c.conditional,
       'Chưa đạt': c.notMet,
+      'Không ràng ĐK': c.exempt,
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2), 'Thong ke');
 
@@ -588,8 +775,8 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
         </div>
       ) : (
         <>
-          {/* 5 Interactive KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          {/* 6 Interactive KPI Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             {([
               {
                 key: 'ALL' as EvalFilter,
@@ -620,21 +807,30 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
               },
               {
                 key: 'NOT_MET' as EvalFilter,
-                label: 'Chưa đạt / Hết hạn',
+                label: 'Chưa đạt / Update',
                 value: kpis.notMet,
-                sub: 'Điểm thấp / sai mốc ngày',
+                sub: kpis.intakeCourseNeedUpdate > 0 ? `${kpis.intakeCourseNeedUpdate} Intake course cần update` : 'Điểm thấp / sai mốc ngày',
                 color: '#BE123C',
                 bg: '#FFF1F2',
                 icon: <XCircle className="w-4 h-4" />,
               },
               {
                 key: 'MISSING' as EvalFilter,
-                label: 'Chưa nhập bằng',
+                label: 'Chưa nhập / Bổ sung',
                 value: kpis.missing,
-                sub: 'Cần bổ sung hồ sơ điểm',
+                sub: kpis.preUniNeedSupplement > 0 ? `Có nhóm Pre.Uni & B2` : 'Cần bổ sung hồ sơ điểm',
                 color: '#475569',
                 bg: '#F8FAFC',
                 icon: <Award className="w-4 h-4" />,
+              },
+              {
+                key: 'EXEMPT' as EvalFilter,
+                label: 'Không ràng ĐK',
+                value: kpis.exempt,
+                sub: 'Chờ TN & Graduation',
+                color: '#0F766E',
+                bg: '#F0FDFA',
+                icon: <ShieldCheck className="w-4 h-4" />,
               },
             ]).map((card) => {
               const active = evalFilter === card.key;
@@ -643,23 +839,23 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                   key={card.key}
                   type="button"
                   onClick={() => setEvalFilter((cur) => (cur === card.key ? 'ALL' : card.key))}
-                  className={`text-left bg-surface border rounded-[var(--radius-xl)] p-4 flex flex-col justify-between transition-all shadow-(--shadow-card) ${
+                  className={`text-left bg-surface border rounded-[var(--radius-xl)] p-3.5 flex flex-col justify-between transition-all shadow-(--shadow-card) ${
                     active ? 'border-blue-500 ring-1 ring-blue-300' : 'border-border-hairline hover:border-slate-300'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0"
+                      className="w-7.5 h-7.5 rounded-[9px] flex items-center justify-center shrink-0"
                       style={{ backgroundColor: card.bg, color: card.color }}
                     >
                       {card.icon}
                     </span>
-                    <span className="text-[11px] font-medium text-ink-muted truncate">
-                      {active ? 'Đang lọc' : 'Lọc nhanh'}
+                    <span className="text-[10.5px] font-medium text-ink-muted truncate">
+                      {active ? 'Đang lọc' : 'Lọc'}
                     </span>
                   </div>
-                  <div className="mt-2.5">
-                    <div className="text-xs font-medium text-ink-secondary">{card.label}</div>
+                  <div className="mt-2">
+                    <div className="text-[11.5px] font-medium text-ink-secondary truncate">{card.label}</div>
                     <div
                       className="text-2xl font-bold font-mono tabular-nums mt-0.5 leading-none"
                       style={{ color: card.color }}
@@ -667,7 +863,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                       {card.value.toLocaleString()}
                     </div>
                   </div>
-                  <div className="mt-2 text-[11px] text-ink-muted truncate">{card.sub}</div>
+                  <div className="mt-1.5 text-[10.5px] text-ink-muted truncate">{card.sub}</div>
                 </button>
               );
             })}
@@ -777,40 +973,117 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
               </div>
               <div className="divide-y divide-slate-100">
                 {statusReadiness.map((s) => {
-                  const active = statusFilter === s.status;
-                  const pctMet = s.total > 0 ? Math.round((s.met / s.total) * 100) : 0;
+                  const active = statusFilterSet.has(s.status);
+                  const isExempt = s.policy === 'EXEMPT';
+                  const pctDone = s.total > 0 ? Math.round(((isExempt ? s.total : s.met) / s.total) * 100) : 0;
                   return (
                     <button
                       key={s.status}
                       type="button"
-                      onClick={() => setStatusFilter((cur) => (cur === s.status ? 'ALL' : s.status))}
+                      onClick={() => toggleStatusFilter(s.status)}
                       className={`w-full text-left py-2.5 px-2 -mx-2 rounded-[var(--radius-md)] transition-colors ${
-                        active ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                        active ? 'bg-blue-50/70 ring-1 ring-blue-200/80' : 'hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-ink-primary truncate">{s.status}</span>
-                        <span className="font-mono tabular-nums text-[11px] text-ink-secondary shrink-0">
-                          <strong className="text-emerald-700">{s.met}</strong> / {s.total} đạt ({pctMet}%)
-                        </span>
-                      </div>
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-600 rounded-full"
-                            style={{ width: `${pctMet}%` }}
+                        <span className="font-semibold text-ink-primary truncate inline-flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            readOnly
+                            checked={active}
+                            tabIndex={-1}
+                            aria-hidden="true"
+                            className="w-3.5 h-3.5 rounded-[3px] accent-blue-700 pointer-events-none shrink-0"
                           />
-                        </div>
-                        <span className="text-[10.5px] font-mono tabular-nums text-ink-muted shrink-0">
-                          Chưa nhập: {s.missing}
+                          <span className="truncate">{s.status}</span>
+                        </span>
+                        <span className="font-mono tabular-nums text-[11px] text-ink-secondary shrink-0">
+                          {isExempt ? (
+                            <span className="text-teal-700 font-semibold">Không ràng ĐK</span>
+                          ) : (
+                            <>
+                              <strong className="text-emerald-700">{s.met}</strong> / {s.total} đạt ({pctDone}%)
+                            </>
+                          )}
                         </span>
                       </div>
+                      {!isExempt && (
+                        <div className="mt-1.5 flex items-center gap-2 pl-5">
+                          <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-600 rounded-full"
+                              style={{ width: `${pctDone}%` }}
+                            />
+                          </div>
+                          <span className="text-[10.5px] font-mono tabular-nums text-ink-muted shrink-0">
+                            {s.notMet > 0 && (
+                              <span className="text-rose-600 mr-1.5">
+                                {s.policy === 'INTAKE_COURSE' ? 'Cần update' : 'Chưa đạt'}: {s.notMet}
+                              </span>
+                            )}
+                            Chưa nhập: {s.missing}
+                          </span>
+                        </div>
+                      )}
                     </button>
                   );
                 })}
               </div>
             </section>
           </div>
+
+          {/* Major-entry Readiness Alert Strip */}
+          {(kpis.intakeCourseNeedUpdate > 0 ||
+            kpis.intakeCourseMissing > 0 ||
+            kpis.preUniNeedSupplement > 0) && (
+            <div className="bg-gradient-to-r from-rose-50/85 via-amber-50/70 to-white border border-amber-200/90 rounded-[var(--radius-xl)] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-center gap-2 text-ink-primary font-semibold">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Cần rà soát điều kiện vào chuyên ngành:</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {kpis.intakeCourseNeedUpdate > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilters(intakeCourseStatuses);
+                      setEvalFilter('NOT_MET');
+                    }}
+                    className="h-7.5 px-2.5 rounded-[var(--radius-md)] border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <span className="font-mono tabular-nums">{kpis.intakeCourseNeedUpdate}</span>
+                    <span>Intake course cần update mức đạt</span>
+                  </button>
+                )}
+                {kpis.intakeCourseMissing > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilters(intakeCourseStatuses);
+                      setEvalFilter('MISSING');
+                    }}
+                    className="h-7.5 px-2.5 rounded-[var(--radius-md)] border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 font-medium inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <span className="font-mono tabular-nums">{kpis.intakeCourseMissing}</span>
+                    <span>Intake course chưa có bằng</span>
+                  </button>
+                )}
+                {kpis.preUniNeedSupplement > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilters(preUniB2Statuses);
+                      setEvalFilter('NEED_ACTION');
+                    }}
+                    className="h-7.5 px-2.5 rounded-[var(--radius-md)] border border-amber-300 bg-white hover:bg-amber-50 text-amber-800 font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <span className="font-mono tabular-nums">{kpis.preUniNeedSupplement}</span>
+                    <span>Pre.Uni / Waiting for B2 cần bổ sung</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Main Full-Student Roster Table */}
           <section className="bg-surface border border-border-hairline rounded-[var(--radius-xl)] overflow-hidden shadow-(--shadow-card)">
@@ -826,16 +1099,56 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                   </p>
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-xs text-ink-secondary self-start lg:self-auto">
-                  <span className="whitespace-nowrap font-medium">Kiểm tra hạn đến ngày:</span>
-                  <input
-                    type="date"
-                    value={refCommencementDate}
-                    onChange={(e) => setRefCommencementDate(e.target.value)}
-                    title="Ngày bắt đầu chuyên ngành dùng để kiểm tra hạn chứng chỉ toàn danh sách"
-                    className="h-8.5 px-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs font-mono text-ink-primary focus:outline-none focus:border-blue-500"
-                  />
-                </label>
+                <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowComponentScores((v) => !v)}
+                    aria-pressed={showComponentScores}
+                    className={`h-8.5 px-2.5 rounded-[var(--radius-md)] border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      showComponentScores
+                        ? 'border-blue-200 bg-blue-50 text-blue-700'
+                        : 'border-border-hairline bg-white text-ink-secondary hover:text-ink-primary hover:bg-slate-50'
+                    }`}
+                    title="Ẩn/hiện 4 cột điểm thành phần L / R / W / S"
+                  >
+                    {showComponentScores ? (
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>Điểm L/R/W/S</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowDates((v) => !v)}
+                    aria-pressed={showDates}
+                    className={`h-8.5 px-2.5 rounded-[var(--radius-md)] border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      showDates
+                        ? 'border-blue-200 bg-blue-50 text-blue-700'
+                        : 'border-border-hairline bg-white text-ink-secondary hover:text-ink-primary hover:bg-slate-50'
+                    }`}
+                    title="Ẩn/hiện 2 cột Ngày thi & Hết hạn"
+                  >
+                    {showDates ? (
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>Ngày thi &amp; Hết hạn</span>
+                  </button>
+
+                  <label className="inline-flex items-center gap-2 text-xs text-ink-secondary pl-1">
+                    <span className="whitespace-nowrap font-medium">Kiểm tra hạn đến ngày:</span>
+                    <input
+                      type="date"
+                      value={refCommencementDate}
+                      onChange={(e) => setRefCommencementDate(e.target.value)}
+                      title="Ngày bắt đầu chuyên ngành dùng để kiểm tra hạn chứng chỉ toàn danh sách"
+                      className="h-8.5 px-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs font-mono text-ink-primary focus:outline-none focus:border-blue-500"
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -866,11 +1179,13 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                   className="h-8.5 px-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs text-ink-primary"
                 >
                   <option value="ALL">Tất cả kết quả</option>
+                  <option value="NEED_ACTION">Cần xử lý ({kpis.needAction})</option>
                   <option value="HAS_CERT">Đã nhập bằng ({kpis.recorded})</option>
                   <option value="MET">Đạt chuẩn ({kpis.met})</option>
                   <option value="CONDITIONAL">Cần kiểm tra ({kpis.conditional})</option>
-                  <option value="NOT_MET">Chưa đạt / Hết hạn ({kpis.notMet})</option>
-                  <option value="MISSING">Chưa nhập ({kpis.missing})</option>
+                  <option value="NOT_MET">Chưa đạt / Cần update ({kpis.notMet})</option>
+                  <option value="MISSING">Chưa nhập / Cần bổ sung ({kpis.missing})</option>
+                  <option value="EXEMPT">Không ràng ĐK ({kpis.exempt})</option>
                 </select>
 
                 <select
@@ -887,19 +1202,124 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                   ))}
                 </select>
 
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label="Lọc trạng thái SV"
-                  className="h-8.5 px-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs text-ink-primary max-w-[200px]"
-                >
-                  <option value="ALL">Tất cả Status SV</option>
-                  {statusOptions.map((s) => (
-                    <option key={s.status} value={s.status}>
-                      {s.status} ({s.count})
-                    </option>
-                  ))}
-                </select>
+                {/* Multi-select Status SV with square checkboxes */}
+                <div className="relative" ref={statusDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setStatusDropdownOpen((o) => !o)}
+                    aria-expanded={statusDropdownOpen}
+                    aria-haspopup="listbox"
+                    className={`h-8.5 px-2.5 rounded-[var(--radius-md)] border text-xs inline-flex items-center gap-1.5 whitespace-nowrap max-w-[230px] transition-colors ${
+                      statusFilters.length > 0
+                        ? 'border-blue-300 bg-blue-50 text-blue-800 font-semibold'
+                        : 'border-border-hairline bg-white text-ink-primary hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="truncate">
+                      {statusFilters.length === 0
+                        ? 'Tất cả Status SV'
+                        : statusFilters.length === 1
+                          ? statusFilters[0]
+                          : `Status SV (${statusFilters.length} đã chọn)`}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform ${
+                        statusDropdownOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {statusDropdownOpen && (
+                    <div
+                      role="listbox"
+                      aria-multiselectable="true"
+                      className="absolute left-0 mt-1.5 w-[310px] rounded-[var(--radius-lg)] border border-border-hairline bg-white shadow-xl z-40 overflow-hidden"
+                    >
+                      <div className="p-2 border-b border-border-hairline space-y-2 bg-slate-50/70">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={statusSearch}
+                            onChange={(e) => setStatusSearch(e.target.value)}
+                            placeholder="Tìm trạng thái sinh viên..."
+                            className="w-full h-8 pl-8 pr-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-white text-xs focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStatusFilters([...intakeCourseStatuses, ...preUniB2Statuses])
+                            }
+                            className="font-semibold text-blue-700 hover:underline"
+                          >
+                            Nhóm xét chuyên ngành
+                          </button>
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setStatusFilters(statusOptions.map((s) => s.status))}
+                              className="text-ink-secondary hover:text-ink-primary font-medium"
+                            >
+                              Chọn tất cả
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setStatusFilters([])}
+                              className="text-rose-600 hover:underline font-medium"
+                            >
+                              Bỏ chọn
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="max-h-[260px] overflow-y-auto divide-y divide-slate-100">
+                        {filteredStatusOptions.length === 0 ? (
+                          <div className="py-5 text-center text-xs text-ink-muted">
+                            Không tìm thấy trạng thái phù hợp.
+                          </div>
+                        ) : (
+                          filteredStatusOptions.map((opt) => {
+                            const checked = statusFilterSet.has(opt.status);
+                            const pol = classifyStudentEnglishPolicy(opt.status);
+                            return (
+                              <label
+                                key={opt.status}
+                                className={`flex items-center justify-between gap-2.5 px-3 py-2 text-xs cursor-pointer transition-colors ${
+                                  checked ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleStatusFilter(opt.status)}
+                                    className="w-3.5 h-3.5 rounded-[3px] border-slate-300 accent-blue-700 shrink-0 cursor-pointer"
+                                  />
+                                  <span className="truncate font-medium text-ink-primary">
+                                    {opt.status}
+                                  </span>
+                                </span>
+                                <span className="flex items-center gap-1.5 shrink-0">
+                                  {pol === 'EXEMPT' && (
+                                    <span className="text-[10px] font-medium text-teal-700">
+                                      Miễn ĐK
+                                    </span>
+                                  )}
+                                  <span className="text-[11px] font-mono tabular-nums text-ink-muted">
+                                    {opt.count}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <select
                   value={intakeFilter}
@@ -984,10 +1404,14 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                         Loại bằng <ArrowUpDown className="w-3 h-3 opacity-60" />
                       </button>
                     </th>
-                    <th className="px-2 py-2.5 text-center font-semibold w-[46px]">L</th>
-                    <th className="px-2 py-2.5 text-center font-semibold w-[46px]">R</th>
-                    <th className="px-2 py-2.5 text-center font-semibold w-[46px]">W</th>
-                    <th className="px-2 py-2.5 text-center font-semibold w-[46px]">S</th>
+                    {showComponentScores && (
+                      <>
+                        <th className="px-2 py-2.5 text-center font-semibold w-[46px]">L</th>
+                        <th className="px-2 py-2.5 text-center font-semibold w-[46px]">R</th>
+                        <th className="px-2 py-2.5 text-center font-semibold w-[46px]">W</th>
+                        <th className="px-2 py-2.5 text-center font-semibold w-[46px]">S</th>
+                      </>
+                    )}
                     <th className="px-2.5 py-2.5 text-center font-bold bg-blue-50/50 whitespace-nowrap">
                       <button
                         type="button"
@@ -997,17 +1421,21 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                         Overall <ArrowUpDown className="w-3 h-3 opacity-60" />
                       </button>
                     </th>
-                    <th className="px-2.5 py-2.5 text-left font-semibold whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => toggleSort('test_date')}
-                        className="inline-flex items-center gap-1 hover:text-ink-primary"
-                      >
-                        Ngày thi <ArrowUpDown className="w-3 h-3 opacity-60" />
-                      </button>
-                    </th>
-                    <th className="px-2.5 py-2.5 text-left font-semibold whitespace-nowrap">Hết hạn</th>
-                    <th className="px-3 py-2.5 text-left font-semibold min-w-[140px]">
+                    {showDates && (
+                      <>
+                        <th className="px-2.5 py-2.5 text-left font-semibold whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => toggleSort('test_date')}
+                            className="inline-flex items-center gap-1 hover:text-ink-primary"
+                          >
+                            Ngày thi <ArrowUpDown className="w-3 h-3 opacity-60" />
+                          </button>
+                        </th>
+                        <th className="px-2.5 py-2.5 text-left font-semibold whitespace-nowrap">Hết hạn</th>
+                      </>
+                    )}
+                    <th className="px-3 py-2.5 text-left font-semibold min-w-[165px]">
                       <button
                         type="button"
                         onClick={() => toggleSort('eval')}
@@ -1022,7 +1450,7 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                 <tbody className="divide-y divide-slate-100">
                   {pagedRows.length === 0 ? (
                     <tr>
-                      <td colSpan={14} className="py-12 text-center text-xs text-ink-muted">
+                      <td colSpan={visibleColCount} className="py-12 text-center text-xs text-ink-muted">
                         Không có sinh viên nào khớp bộ lọc hiện tại.
                       </td>
                     </tr>
@@ -1069,45 +1497,64 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
                               <span className="text-slate-300">—</span>
                             )}
                           </td>
-                          <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
-                            {rec?.listening || '—'}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
-                            {rec?.reading || '—'}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
-                            {rec?.writing || '—'}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
-                            {rec?.speaking || '—'}
-                          </td>
+                          {showComponentScores && (
+                            <>
+                              <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
+                                {rec?.listening || '—'}
+                              </td>
+                              <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
+                                {rec?.reading || '—'}
+                              </td>
+                              <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
+                                {rec?.writing || '—'}
+                              </td>
+                              <td className="px-2 py-2 text-center font-mono tabular-nums text-ink-secondary">
+                                {rec?.speaking || '—'}
+                              </td>
+                            </>
+                          )}
                           <td className="px-2.5 py-2 text-center font-mono tabular-nums font-bold text-ink-primary bg-blue-50/30 whitespace-nowrap">
                             {rec?.overall || <span className="text-slate-300 font-normal">—</span>}
                           </td>
-                          <td className="px-2.5 py-2 font-mono text-[11px] text-ink-secondary whitespace-nowrap">
-                            {rec?.test_date ? formatDateVn(rec.test_date) : '—'}
-                          </td>
-                          <td className="px-2.5 py-2 font-mono text-[11px] text-ink-secondary whitespace-nowrap">
-                            {rec?.expiry_date ? formatDateVn(rec.expiry_date) : '—'}
-                          </td>
+                          {showDates && (
+                            <>
+                              <td className="px-2.5 py-2 font-mono text-[11px] text-ink-secondary whitespace-nowrap">
+                                {rec?.test_date ? formatDateVn(rec.test_date) : '—'}
+                              </td>
+                              <td className="px-2.5 py-2 font-mono text-[11px] text-ink-secondary whitespace-nowrap">
+                                {rec?.expiry_date ? formatDateVn(rec.expiry_date) : '—'}
+                              </td>
+                            </>
+                          )}
                           <td className="px-3 py-2" title={row.evaluation.reasons.join(' | ')}>
                             <div
                               className="inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap"
-                              style={{ color: stMeta.color }}
+                              style={{
+                                color:
+                                  row.evaluation.status === 'MISSING' && row.evaluation.actionNote
+                                    ? row.policy === 'INTAKE_COURSE'
+                                      ? '#BE123C'
+                                      : '#B45309'
+                                    : stMeta.color,
+                              }}
                             >
                               {row.evaluation.status === 'MET' ? (
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              ) : row.evaluation.status === 'EXEMPT' ? (
+                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                               ) : row.evaluation.status === 'NOT_MET' ? (
                                 <XCircle className="w-3.5 h-3.5 shrink-0" />
-                              ) : row.evaluation.status === 'CONDITIONAL' ? (
+                              ) : row.evaluation.status === 'CONDITIONAL' ||
+                                row.evaluation.actionNote ? (
                                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                               ) : null}
-                              <span>{stMeta.label}</span>
+                              <span>{row.evaluation.actionNote || stMeta.label}</span>
                             </div>
-                            {row.evaluation.status !== 'MISSING' &&
-                              row.evaluation.status !== 'MET' && (
-                                <div className="text-[10px] text-ink-muted truncate max-w-[190px]">
-                                  {row.evaluation.summary}
+                            {row.evaluation.status !== 'MET' &&
+                              row.evaluation.status !== 'EXEMPT' &&
+                              (row.evaluation.status !== 'MISSING' || row.evaluation.actionNote) && (
+                                <div className="text-[10px] text-ink-muted truncate max-w-[210px]">
+                                  {row.evaluation.reasons[0]}
                                 </div>
                               )}
                           </td>

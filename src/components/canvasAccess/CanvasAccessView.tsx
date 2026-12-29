@@ -8,7 +8,6 @@ import {
   Database,
   Download,
   ExternalLink,
-  Globe,
   GripVertical,
   Link2Off,
   Mail,
@@ -46,6 +45,7 @@ import {
   upsertCanvasStaff,
 } from '../../services/canvasAccessService';
 import { Button, SectionCard } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { CanvasSqlSetupModal } from './CanvasSqlSetupModal';
 import { CanvasPasteImportModal } from './CanvasPasteImportModal';
 import {
@@ -506,29 +506,20 @@ export const CanvasAccessView: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header Card */}
-      <SectionCard padding="md">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="w-8 h-8 rounded-[var(--radius-md)] bg-fuchsia-600 text-white flex items-center justify-center shrink-0">
-                <Globe className="w-4 h-4" />
-              </div>
-              <h1 className="text-lg font-bold text-ink-primary tracking-tight">
-                Canvas access
-              </h1>
-              {bundle && (
-                <span className="text-xs text-ink-muted font-mono tabular-nums">
-                  {kpis.total} units · {bundle.staff.length} staff
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-ink-secondary mt-1">
-              Tổng hợp link Canvas và quyền Convenor / TA theo từng kỳ, tự đối chiếu trực tiếp với bảng{' '}
-              <code className="font-mono text-ink-primary">core_class_offerings</code> để phát hiện môn thiếu link, link thừa hoặc giảng viên chưa được cấp quyền.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <PageHeaderBanner
+        section="All of overall"
+        tab="Canvas access"
+        tone="fuchsia"
+        title="Canvas access"
+        meta={bundle ? `${kpis.total} units · ${bundle.staff.length} staff` : undefined}
+        description={
+          <>
+            Tổng hợp link Canvas và quyền Convenor / TA theo từng kỳ, tự đối chiếu trực tiếp với bảng{' '}
+            <code className="font-mono text-ink-primary">core_class_offerings</code> để phát hiện môn thiếu link, link thừa hoặc giảng viên chưa được cấp quyền.
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -612,9 +603,9 @@ export const CanvasAccessView: React.FC = () => {
                 SQL{missingTablesCount > 0 ? ` (${missingTablesCount} thiếu)` : ''}
               </span>
             </Button>
-          </div>
-        </div>
-      </SectionCard>
+          </>
+        }
+      />
 
       {/* Local fallback banner */}
       {bundle && bundle.isLocalFallback && (

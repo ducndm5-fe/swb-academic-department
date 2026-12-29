@@ -30,7 +30,8 @@ import {
 } from '../../utils/reschedule/scheduleLoader';
 import { ExamForm } from './ExamForm';
 import { DocumentViewer } from './DocumentViewer';
-import { Button, ErrorCard, ModalShell, SectionCard } from '../ui';
+import { Button, ErrorCard, ModalShell } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 
 const LOCAL_STORAGE_KEY = 'swb_exam_docs_form_v2';
 
@@ -243,44 +244,39 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Shared Workspace Toolbar (no-print) */}
-      <SectionCard padding="sm" className="no-print">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0">
-              <FileCheck2 className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-[15px] font-bold text-ink-primary tracking-tight">
-                  Exam Documents
-                </h1>
-                {saveIndicator && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-status-completed font-semibold">
-                    <Check className="w-3 h-3" />
-                    <span>Saved</span>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-ink-secondary truncate tabular-nums">
-                <span>6 A4 templates</span>
-                <span aria-hidden="true">·</span>
-                <span>{selectedTermLabel}</span>
-                <span aria-hidden="true">·</span>
-                <span>{courses.length} classes</span>
-                <span aria-hidden="true">·</span>
-                <span>{students.length} students</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Shared Workspace Header (no-print) */}
+      <PageHeaderBanner
+        section="Exam & Attendance"
+        tab="Exam documents"
+        tone="rose"
+        className="no-print"
+        title="Exam Documents"
+        meta={
+          <span className="inline-flex items-center gap-1.5 flex-wrap">
+            <span>6 A4 templates</span>
+            <span aria-hidden="true">·</span>
+            <span>{selectedTermLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{courses.length} classes</span>
+            <span aria-hidden="true">·</span>
+            <span>{students.length} students</span>
+            {saveIndicator && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-status-completed font-semibold ml-1">
+                <Check className="w-3 h-3" />
+                <span>Saved</span>
+              </span>
+            )}
+          </span>
+        }
+        description="Tự động điền danh sách lớp, sinh viên và giám thị vào 6 biểu mẫu A4 phòng thi sẵn sàng in ấn."
+        actions={
+          <>
             <select
               aria-label="Select term for Exam Documents"
               value={selectedTermKey}
               onChange={(e) => handleTermChange(e.target.value)}
               disabled={syncState === 'loading'}
-              className="h-8 px-2.5 text-xs font-semibold border border-border-hairline rounded-[var(--radius-sm)] bg-surface text-ink-primary outline-none focus:border-brand-navy"
+              className="h-8 px-2.5 text-xs font-semibold border border-border-hairline rounded-[var(--radius-sm)] bg-white text-ink-primary outline-none focus:border-brand-navy"
             >
               <option value="ALL">All terms</option>
               {availableTerms.map((t) => (
@@ -325,9 +321,9 @@ export const ExamDocumentsView: React.FC<ExamDocumentsViewProps> = ({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
             </Button>
-          </div>
-        </div>
-      </SectionCard>
+          </>
+        }
+      />
 
       {syncError && (
         <div className="no-print">

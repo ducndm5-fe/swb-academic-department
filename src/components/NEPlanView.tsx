@@ -44,6 +44,7 @@ import {
   materializeAllocation,
 } from '../utils/electiveAllocation';
 import { Button, StatusBadge, ModalShell } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 import { useAuth } from './AuthGate';
 import {
   fetchSavedNEPlans,
@@ -870,26 +871,15 @@ export const NEPlanView: React.FC<NEPlanViewProps> = ({
       )}
 
       {/* Hero Header & Introduction */}
-      <div className="bg-surface rounded-[var(--radius-xl)] border border-border-hairline p-5 sm:p-6 shadow-(--shadow-card)">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <StatusBadge
-              variant="ne"
-              icon={<Sparkles className="w-3.5 h-3.5" />}
-            >
-              NE Plan & Credit Transfer Builder
-            </StatusBadge>
-            <h2 className="text-xl font-bold text-ink-primary tracking-tight flex items-center gap-2">
-              <span>Personalized Degree Pathway Planner (NE Plan)</span>
-            </h2>
-            <p className="text-xs text-ink-secondary max-w-3xl leading-relaxed">
-              Build a personalized 9-term Degree Pathway Matrix for new enrolments or credit-transfer students (Non-Exam / Transfer).
-              Enter student details, select major and planned intake, and specify exempted Core, Major, or Elective units to automatically schedule remaining units across academic terms.
-            </p>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+      <PageHeaderBanner
+        section="Portal & Students"
+        tab="NE Plan"
+        tone="navy"
+        title="Personalized Degree Pathway Planner (NE Plan)"
+        meta="Credit Transfer Builder"
+        description="Build a personalized 9-term Degree Pathway Matrix for new enrolments or credit-transfer students (Non-Exam / Transfer). Enter student details, select major and planned intake, and specify exempted Core, Major, or Elective units."
+        actions={
+          <>
             <input
               ref={importFileInputRef}
               type="file"
@@ -930,34 +920,34 @@ export const NEPlanView: React.FC<NEPlanViewProps> = ({
               <RefreshCw className="w-3.5 h-3.5 text-ink-muted" />
               <span className="hidden sm:inline">New Plan</span>
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* Supabase sync status banner when table public.ne_plans is missing */}
-        {isNeTableMissing && (
-          <div className="mt-4 p-3 rounded-[var(--radius-lg)] bg-status-warning-bg border border-status-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-            <div className="flex items-start gap-2 text-ink-primary">
-              <AlertCircle className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
-              <span>
-                Bảng <code className="font-mono font-bold">public.ne_plans</code> chưa được tạo trên Supabase — dữ liệu tạm thời đang lưu ở trình duyệt. Mở <strong>Supabase SQL &amp; Export/Import</strong> để copy mã SQL tạo bảng.
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSqlTab('create');
-                setIsSqlModalOpen(true);
-              }}
-              className="shrink-0"
-            >
-              <Database className="w-3.5 h-3.5 text-status-warning" />
-              <span>Xem SQL tạo bảng</span>
-            </Button>
+      {/* Supabase sync status banner when table public.ne_plans is missing */}
+      {isNeTableMissing && (
+        <div className="p-3 rounded-[var(--radius-lg)] bg-status-warning-bg border border-status-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-start gap-2 text-ink-primary">
+            <AlertCircle className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
+            <span>
+              Bảng <code className="font-mono font-bold">public.ne_plans</code> chưa được tạo trên Supabase — dữ liệu tạm thời đang lưu ở trình duyệt. Mở <strong>Supabase SQL &amp; Export/Import</strong> để copy mã SQL tạo bảng.
+            </span>
           </div>
-        )}
-      </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSqlTab('create');
+              setIsSqlModalOpen(true);
+            }}
+            className="shrink-0"
+          >
+            <Database className="w-3.5 h-3.5 text-status-warning" />
+            <span>Xem SQL tạo bảng</span>
+          </Button>
+        </div>
+      )}
 
       {/* Main Configuration Card (Collapsible) */}
       <div className="bg-surface rounded-[var(--radius-xl)] border border-border-hairline shadow-(--shadow-card) overflow-hidden transition-all">

@@ -21,6 +21,7 @@ import {
 } from '../../services/coreAcademicService';
 import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { Button, EmptyState, SectionCard, StatusBadge, StatusVariant } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { matchesTextTokens, parseSmartQueryClauses } from './studentPoolUtils';
 
 type RoleFilter = 'all' | 'lecturer' | 'staff' | 'both';
@@ -426,25 +427,19 @@ export const LecturerInformationView: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header Card */}
-      <SectionCard padding="sm" className="px-4 py-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Briefcase className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-ink-muted">Material support</div>
-              <h1 className="text-lg font-extrabold text-ink-primary tracking-tight leading-tight">
-                Lecturer information
-              </h1>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Danh bạ giảng viên &amp; nhân sự đang hoạt động từ bảng{' '}
-                <code className="font-mono text-ink-primary">core_people</code> gồm đầy đủ email Au/FPT, chuyên ngành, SĐT, học hàm, rate và loại hợp đồng.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <PageHeaderBanner
+        section="Material support"
+        tab="Lecturer information"
+        tone="cyan"
+        title="Lecturer information"
+        description={
+          <>
+            Danh bạ giảng viên &amp; nhân sự đang hoạt động từ bảng{' '}
+            <code className="font-mono text-ink-primary">core_people</code> gồm đầy đủ email Au/FPT, chuyên ngành, SĐT, học hàm, rate và loại hợp đồng.
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -464,9 +459,9 @@ export const LecturerInformationView: React.FC = () => {
               <Download className="w-3.5 h-3.5" />
               Xuất Excel ({targetExportRows.length})
             </button>
-          </div>
-        </div>
-      </SectionCard>
+          </>
+        }
+      />
 
       {/* Error Banner */}
       {loadError && (

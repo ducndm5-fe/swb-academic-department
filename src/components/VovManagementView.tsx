@@ -54,6 +54,7 @@ import { compareSemesters } from '../utils/formatSemester';
 import { getStatusLabel } from '../utils/mappingRules';
 import { useAuth } from './AuthGate';
 import { Button, EmptyState, ModalShell, StatusBadge } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 
 interface VovManagementViewProps {
   dataset: DatasetState;
@@ -712,26 +713,19 @@ export const VovManagementView: React.FC<VovManagementViewProps> = ({
       </div>
 
       {/* 2. Header & Primary Actions */}
-      <section className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="p-2 rounded-[var(--radius-md)] bg-surface-subtle text-ink-primary border border-border-hairline">
-                <ShieldCheck className="w-5 h-5 text-brand-red" />
-              </span>
-              <h1 className="text-lg sm:text-xl font-bold text-ink-primary tracking-tight">
-                VOV Management
-              </h1>
-              <span className="text-xs font-mono tabular-nums text-ink-muted">
-                · {displayedSummaries.length.toLocaleString('vi-VN')} / {allSummaries.length.toLocaleString('vi-VN')} sinh viên
-              </span>
-            </div>
-            <p className="text-xs text-ink-secondary">
-              Tổng hợp tiến độ VOV từ bảng điểm (<code className="font-mono text-ink-primary">core_transcripts</code>), bảng miễn môn (<code className="font-mono text-ink-primary">exemption</code>) và hồ sơ miễn võ (<code className="font-mono text-ink-primary">vov_exemptions</code>).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeaderBanner
+        section="GCED & VOV"
+        tab="VOV management"
+        tone="amber"
+        title="VOV Management"
+        meta={`${displayedSummaries.length.toLocaleString('vi-VN')} / ${allSummaries.length.toLocaleString('vi-VN')} sinh viên`}
+        description={
+          <>
+            Tổng hợp tiến độ VOV từ bảng điểm (<code className="font-mono text-ink-primary">core_transcripts</code>), bảng miễn môn (<code className="font-mono text-ink-primary">exemption</code>) và hồ sơ miễn võ (<code className="font-mono text-ink-primary">vov_exemptions</code>).
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -806,12 +800,14 @@ export const VovManagementView: React.FC<VovManagementViewProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingDb ? 'animate-spin' : ''}`} />
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      <section className="space-y-0">
         {/* Table missing or feedback alert */}
         {tableMissing && (
-          <div className="mt-4 p-3.5 rounded-[var(--radius-md)] bg-status-warning-bg border border-status-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="p-3.5 rounded-[var(--radius-md)] bg-status-warning-bg border border-status-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-start gap-2.5 text-ink-primary">
               <ShieldAlert className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
               <div>

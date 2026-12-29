@@ -712,6 +712,7 @@ export function generatePathwayReport(
 
   const currentTerm = overrideCurrentTerm || determineCurrentTerm(allTranscripts);
   const currentTermOrder = termToOrder(currentTerm);
+  const transcriptCurrentTerm = determineCurrentTerm(allTranscripts);
 
   const summaries: PathwaySummaryItem[] = [];
   const details: PathwayDetailItem[] = [];
@@ -722,14 +723,28 @@ export function generatePathwayReport(
     const stdCode = (student.student_code || '').trim().toUpperCase();
     const loginKey = (student.student_login || '').trim().toLowerCase();
 
+    const byCodeT = stdCode ? transcriptsByStudent.get(stdCode) : undefined;
+    const byLoginT = loginKey ? transcriptsByStudent.get(loginKey) : undefined;
+    const extraTranscripts = (dataset as Partial<DatasetState> & { transcripts?: TranscriptEntry[] }).transcripts;
+    const rawSingleTranscripts =
+      students.length === 1 && Array.isArray(extraTranscripts) && extraTranscripts.length > 0
+        ? extraTranscripts
+        : undefined;
     const studentTranscripts =
-      transcriptsByStudent.get(stdCode) ||
-      (loginKey ? transcriptsByStudent.get(loginKey) : []) ||
-      [];
+      byCodeT && byCodeT.length > 0
+        ? byCodeT
+        : byLoginT && byLoginT.length > 0
+        ? byLoginT
+        : rawSingleTranscripts || [];
+
+    const byCodeE = stdCode ? exemptionsByStudent.get(stdCode) : undefined;
+    const byLoginE = loginKey ? exemptionsByStudent.get(loginKey) : undefined;
     const studentExemptions =
-      exemptionsByStudent.get(stdCode) ||
-      (loginKey ? exemptionsByStudent.get(loginKey) : []) ||
-      [];
+      byCodeE && byCodeE.length > 0
+        ? byCodeE
+        : byLoginE && byLoginE.length > 0
+        ? byLoginE
+        : [];
 
     // 1. Resolve sheet mapping & intake
     const sheetRes = mapMajorToSheet(student.course_intake, student.major_intake, student.curriculum);
@@ -1136,21 +1151,36 @@ export function generatePathwayReport(
         let isStudying = false;
 
         for (const att of attempts) {
-          const sc = (att.status || '').trim().toLowerCase();
-          const actTerm = formatSemester(att.subject_semester);
+          const sc = (att.status || '').trim().toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ');
+          const rawActTerm = formatSemester(att.subject_semester);
+          const hasRealTerm = Boolean(rawActTerm && rawActTerm !== '--' && rawActTerm !== '—' && termToOrder(rawActTerm) > 0);
+          const isStudyingStatus = sc === 'studying' || sc === 'enrolled' || sc === 'in progress';
+          const isPassStatus =
+            sc === 'pass' || sc === 'transfer' || sc === 'passed' || sc === 'exemption' || sc === 'exempt';
+          const isFailStatus = sc === 'fail' || sc === 'failed';
+
+          // Never drop passed/studying/failed attempts when subject_semester is missing in DB
+          const actTerm = hasRealTerm
+            ? rawActTerm
+            : isStudyingStatus
+            ? transcriptCurrentTerm || currentTerm || req.mappingTerm || intakeCode
+            : req.mappingTerm || intakeCode || transcriptCurrentTerm || currentTerm;
           if (!actTerm) continue;
 
-          const isOut = actTerm !== req.mappingTerm;
+          const isOut = hasRealTerm && actTerm !== req.mappingTerm;
           if (isOut) {
             outOfSequenceNotes.push(`${clean} (học ở ${actTerm} thay vì ${req.mappingTerm})`);
           }
 
-          const isFuture = termToOrder(actTerm) > currentTermOrder;
+          const isFuture = hasRealTerm && termToOrder(actTerm) > currentTermOrder;
+          const missingTermTag = hasRealTerm ? undefined : 'Chưa rõ kỳ học';
 
-          if (sc === 'pass' || sc === 'transfer' || sc === 'passed') {
+          if (isPassStatus) {
             hasPass = true;
+            const isExemptAttempt = sc === 'exemption' || sc === 'exempt';
             const statusToShow: 'Pass' | 'Pass lại' = hadPreviousFail ? 'Pass lại' : 'Pass';
-            const markToShow = isFuture ? undefined : (att.mark || 'Pass');
+            const defaultMark = isExemptAttempt ? 'Exempt' : 'Pass';
+            const markToShow = isFuture ? undefined : (att.mark || defaultMark);
 
             addGridCell(actTerm, {
               courseCode: clean,
@@ -1158,26 +1188,27 @@ export function generatePathwayReport(
               group: req.group,
               status: statusToShow,
               mark: markToShow,
-              actualTerm: actTerm,
+              actualTerm: hasRealTerm ? actTerm : '',
               mappingTerm: req.mappingTerm,
               isOutOfSequence: isOut,
               isRetake: hadPreviousFail,
+              customTag: missingTermTag,
             });
 
             details.push({
               stdId: student.student_code,
               termIndex: req.termIndex,
               mappingTerm: req.mappingTerm,
-              actualTerm: actTerm,
+              actualTerm: hasRealTerm ? actTerm : '—',
               courseCode: clean,
               courseName: cInfo?.name || clean,
               group: req.group,
               credit,
-              mark: markToShow || 'Pass',
+              mark: markToShow || defaultMark,
               status: statusToShow,
               isOutOfSequence: isOut ? 'Y' : 'N',
             });
-          } else if (sc === 'studying' || sc === 'enrolled' || sc === 'in progress') {
+          } else if (isStudyingStatus) {
             isStudying = true;
             studyingCourseCodes.push(clean);
             uncompletedTargetTerms.push(currentTermOrder);
@@ -1188,16 +1219,17 @@ export function generatePathwayReport(
               group: req.group,
               status: 'Studying',
               mark: undefined,
-              actualTerm: actTerm,
+              actualTerm: hasRealTerm ? actTerm : '',
               mappingTerm: req.mappingTerm,
               isOutOfSequence: isOut,
+              customTag: missingTermTag,
             });
 
             details.push({
               stdId: student.student_code,
               termIndex: req.termIndex,
               mappingTerm: req.mappingTerm,
-              actualTerm: actTerm,
+              actualTerm: hasRealTerm ? actTerm : '—',
               courseCode: clean,
               courseName: cInfo?.name || clean,
               group: req.group,
@@ -1206,7 +1238,7 @@ export function generatePathwayReport(
               status: 'Studying',
               isOutOfSequence: isOut ? 'Y' : 'N',
             });
-          } else if (sc === 'fail' || sc === 'failed') {
+          } else if (isFailStatus) {
             hadPreviousFail = true;
             const markToShow = isFuture ? undefined : (att.mark || 'Fail');
 
@@ -1216,17 +1248,18 @@ export function generatePathwayReport(
               group: req.group,
               status: 'Fail',
               mark: markToShow,
-              actualTerm: actTerm,
+              actualTerm: hasRealTerm ? actTerm : '',
               mappingTerm: req.mappingTerm,
               isOutOfSequence: isOut,
               isFail: true,
+              customTag: missingTermTag,
             });
 
             details.push({
               stdId: student.student_code,
               termIndex: req.termIndex,
               mappingTerm: req.mappingTerm,
-              actualTerm: actTerm,
+              actualTerm: hasRealTerm ? actTerm : '—',
               courseCode: clean,
               courseName: cInfo?.name || clean,
               group: req.group,
@@ -1370,16 +1403,31 @@ export function generatePathwayReport(
       let elIsStudying = false;
 
       for (const att of atts) {
-        const sc = (att.status || '').trim().toLowerCase();
-        const actTerm = formatSemester(att.subject_semester);
+        const sc = (att.status || '').trim().toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ');
+        const rawActTerm = formatSemester(att.subject_semester);
+        const hasRealTerm = Boolean(rawActTerm && rawActTerm !== '--' && rawActTerm !== '—' && termToOrder(rawActTerm) > 0);
+        const isStudyingStatus = sc === 'studying' || sc === 'enrolled' || sc === 'in progress';
+        const isPassStatus =
+          sc === 'pass' || sc === 'transfer' || sc === 'passed' || sc === 'exemption' || sc === 'exempt';
+        const isFailStatus = sc === 'fail' || sc === 'failed';
+
+        // Never drop elective attempts when subject_semester is missing in DB
+        const actTerm = hasRealTerm
+          ? rawActTerm
+          : isStudyingStatus
+          ? transcriptCurrentTerm || currentTerm || intakeCode
+          : intakeCode || transcriptCurrentTerm || currentTerm;
         if (!actTerm) continue;
 
-        const isFuture = termToOrder(actTerm) > currentTermOrder;
+        const isFuture = hasRealTerm && termToOrder(actTerm) > currentTermOrder;
+        const missingTermTag = hasRealTerm ? undefined : 'Chưa rõ kỳ học';
 
-        if (sc === 'pass' || sc === 'transfer' || sc === 'passed') {
+        if (isPassStatus) {
           elHasPass = true;
+          const isExemptAttempt = sc === 'exemption' || sc === 'exempt';
           const statusToShow: 'Pass' | 'Pass lại' = elHadFail ? 'Pass lại' : 'Pass';
-          const markToShow = isFuture ? undefined : (att.mark || 'Pass');
+          const defaultMark = isExemptAttempt ? 'Exempt' : 'Pass';
+          const markToShow = isFuture ? undefined : (att.mark || defaultMark);
 
           addGridCell(actTerm, {
             courseCode: cCode,
@@ -1387,25 +1435,26 @@ export function generatePathwayReport(
             group: 'Elective',
             status: statusToShow,
             mark: markToShow,
-            actualTerm: actTerm,
+            actualTerm: hasRealTerm ? actTerm : '',
             isOutOfSequence: false,
             isRetake: elHadFail,
+            customTag: missingTermTag,
           });
 
           details.push({
             stdId: student.student_code,
             termIndex: 0,
             mappingTerm: actTerm,
-            actualTerm: actTerm,
+            actualTerm: hasRealTerm ? actTerm : '—',
             courseCode: cCode,
             courseName: cInfo?.name || cCode,
             group: 'Elective',
             credit: 12.5,
-            mark: markToShow || 'Pass',
+            mark: markToShow || defaultMark,
             status: statusToShow,
             isOutOfSequence: 'N',
           });
-        } else if (sc === 'studying' || sc === 'enrolled' || sc === 'in progress') {
+        } else if (isStudyingStatus) {
           elIsStudying = true;
           studyingCourseCodes.push(cCode);
           uncompletedTargetTerms.push(currentTermOrder);
@@ -1416,15 +1465,16 @@ export function generatePathwayReport(
             group: 'Elective',
             status: 'Studying',
             mark: undefined,
-            actualTerm: actTerm,
+            actualTerm: hasRealTerm ? actTerm : '',
             isOutOfSequence: false,
+            customTag: missingTermTag,
           });
 
           details.push({
             stdId: student.student_code,
             termIndex: 0,
             mappingTerm: actTerm,
-            actualTerm: actTerm,
+            actualTerm: hasRealTerm ? actTerm : '—',
             courseCode: cCode,
             courseName: cInfo?.name || cCode,
             group: 'Elective',
@@ -1433,7 +1483,7 @@ export function generatePathwayReport(
             status: 'Studying',
             isOutOfSequence: 'N',
           });
-        } else if (sc === 'fail' || sc === 'failed') {
+        } else if (isFailStatus) {
           elHadFail = true;
           const markToShow = isFuture ? undefined : (att.mark || 'Fail');
 
@@ -1443,16 +1493,17 @@ export function generatePathwayReport(
             group: 'Elective',
             status: 'Fail',
             mark: markToShow,
-            actualTerm: actTerm,
+            actualTerm: hasRealTerm ? actTerm : '',
             isOutOfSequence: false,
             isFail: true,
+            customTag: missingTermTag,
           });
 
           details.push({
             stdId: student.student_code,
             termIndex: 0,
             mappingTerm: actTerm,
-            actualTerm: actTerm,
+            actualTerm: hasRealTerm ? actTerm : '—',
             courseCode: cCode,
             courseName: cInfo?.name || cCode,
             group: 'Elective',
@@ -1840,8 +1891,8 @@ export function generatePathwayReport(
       // Không còn môn nào chưa hoàn thành (all passed)
       let lastPassOrder = 0;
       for (const t of studentTranscripts) {
-        const sc = (t.status || '').trim().toLowerCase();
-        if (sc === 'pass' || sc === 'transfer') {
+        const sc = (t.status || '').trim().toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ');
+        if (sc === 'pass' || sc === 'transfer' || sc === 'passed' || sc === 'exemption' || sc === 'exempt') {
           const ord = termToOrder(t.subject_semester);
           if (ord > lastPassOrder) {
             lastPassOrder = ord;

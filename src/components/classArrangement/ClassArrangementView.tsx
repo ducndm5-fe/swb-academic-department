@@ -32,6 +32,7 @@ import {
 } from '../../types/classArrangement';
 import { useAuth } from '../AuthGate';
 import { Button, ModalShell, StatusBadge } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import {
   DEFAULT_OPERATIONAL_STATUSES,
   collectVovPlannedCourses,
@@ -917,43 +918,43 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
 
   return (
     <div className="space-y-4">
-      {/* Header & Term / Arrangement Controls */}
-      <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] p-4 shadow-(--shadow-card) space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg font-bold tracking-tight text-ink-primary flex items-center gap-2">
-                <CalendarRange className="w-5 h-5 text-brand-red" />
-                <span>Class arrangement · Xếp lớp học kỳ mới</span>
-              </h1>
-              {activeArrangement && (
-                <StatusBadge variant={isConfirmed ? 'completed' : 'warning'}>
-                  {isConfirmed ? 'Đã xác nhận' : 'Bản nháp'}
-                </StatusBadge>
-              )}
-              {saveState === 'saving' && (
-                <span className="text-[11px] text-ink-muted font-medium">Đang lưu...</span>
-              )}
-              {saveState === 'saved' && saveMessage && (
-                <span className="text-[11px] text-status-completed font-medium inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {saveMessage}
-                </span>
-              )}
-              {saveState === 'error' && saveMessage && (
-                <span className="text-[11px] text-status-failed font-medium">{saveMessage}</span>
-              )}
-            </div>
-            <p className="text-xs text-ink-secondary mt-0.5">
-              Kỳ hiện tại: <strong className="font-mono">{nextTermDefault.currentTermCode}</strong> → Mặc định xếp cho kỳ kế tiếp:{' '}
-              <strong className="font-mono text-brand-navy">
-                {nextTermDefault.nextTermCode}
-              </strong>
-              . Chỉ ghi vào bảng <code className="font-mono">class_arrangement</code>.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <PageHeaderBanner
+        section="Curriculum & Planning"
+        tab="Class arrangement"
+        tone="emerald"
+        title="Class arrangement · Xếp lớp học kỳ mới"
+        meta={
+          <span className="inline-flex items-center gap-2 flex-wrap">
+            {activeArrangement && (
+              <StatusBadge variant={isConfirmed ? 'completed' : 'warning'}>
+                {isConfirmed ? 'Đã xác nhận' : 'Bản nháp'}
+              </StatusBadge>
+            )}
+            {saveState === 'saving' && (
+              <span className="text-[11px] text-ink-muted font-medium">Đang lưu...</span>
+            )}
+            {saveState === 'saved' && saveMessage && (
+              <span className="text-[11px] text-status-completed font-medium inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {saveMessage}
+              </span>
+            )}
+            {saveState === 'error' && saveMessage && (
+              <span className="text-[11px] text-status-failed font-medium">{saveMessage}</span>
+            )}
+          </span>
+        }
+        description={
+          <>
+            Kỳ hiện tại: <strong className="font-mono">{nextTermDefault.currentTermCode}</strong> → Mặc định xếp cho kỳ kế tiếp:{' '}
+            <strong className="font-mono text-brand-navy">
+              {nextTermDefault.nextTermCode}
+            </strong>
+            . Chỉ ghi vào bảng <code className="font-mono">class_arrangement</code>.
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -1009,11 +1010,14 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
                 </Button>
               </>
             )}
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      {/* Term / Arrangement Controls */}
+      <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] p-4 shadow-(--shadow-card) space-y-3.5">
         {/* Term Selector & Arrangement Switcher */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-2.5 border-t border-border-hairline text-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <label className="font-semibold text-ink-secondary">Kỳ xếp lớp:</label>
             <select

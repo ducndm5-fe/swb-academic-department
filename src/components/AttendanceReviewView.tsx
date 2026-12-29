@@ -29,6 +29,7 @@ import {
   getAttendanceTerms,
 } from '../utils/attendanceReview';
 import { Button, EmptyState, StatusBadge } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 
 interface AttendanceReviewViewProps {
   dataset: DatasetState;
@@ -325,28 +326,23 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
   return (
     <div className="space-y-5">
       {/* 1. Header & Term Controls */}
-      <section className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="p-2 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red border border-brand-red/20">
-                <ClipboardCheck className="w-5 h-5" />
-              </span>
-              <h1 className="text-lg sm:text-xl font-bold text-ink-primary tracking-tight">
-                Attendance Review
-              </h1>
-              {attendanceData && (
-                <span className="text-xs font-mono tabular-nums text-ink-muted">
-                  · {attendanceData.rawAttendanceCount.toLocaleString('vi-VN')} lượt điểm danh
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-ink-secondary">
-              Theo dõi tỷ lệ vắng mặt theo kỳ &amp; nhóm ngành, tự động đối chiếu ngày &amp; slot vắng từ lịch học (<code className="font-mono text-ink-primary">sched_list</code>).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
+      <PageHeaderBanner
+        section="Exam & Attendance"
+        tab="Attendance review"
+        tone="rose"
+        title="Attendance Review"
+        meta={
+          attendanceData
+            ? `${attendanceData.rawAttendanceCount.toLocaleString('vi-VN')} lượt điểm danh`
+            : undefined
+        }
+        description={
+          <>
+            Theo dõi tỷ lệ vắng mặt theo kỳ &amp; nhóm ngành, tự động đối chiếu ngày &amp; slot vắng từ lịch học (<code className="font-mono text-ink-primary">sched_list</code>).
+          </>
+        }
+        actions={
+          <>
             {/* Term Selector */}
             <div className="flex items-center gap-2">
               <label
@@ -360,7 +356,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
                 value={selectedTerm?.key || ''}
                 onChange={(e) => setSelectedTermKey(e.target.value)}
                 disabled={isLoadingTerms || terms.length === 0}
-                className="px-3 py-2 text-xs font-semibold bg-surface text-ink-primary border border-border-hairline rounded-[var(--radius-md)] focus:outline-none focus:ring-2 focus:ring-brand-red/25 cursor-pointer"
+                className="px-3 py-2 text-xs font-semibold bg-white text-ink-primary border border-border-hairline rounded-[var(--radius-md)] focus:outline-none focus:ring-2 focus:ring-brand-red/25 cursor-pointer"
               >
                 {terms.length === 0 ? (
                   <option value="">Đang tải danh sách kỳ...</option>
@@ -379,7 +375,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
 
             {/* Calculation Mode Toggle */}
             <div
-              className="inline-flex items-center p-1 bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] text-xs"
+              className="inline-flex items-center p-1 bg-white/90 border border-border-hairline rounded-[var(--radius-md)] text-xs"
               role="group"
               aria-label="Cách tính tỷ lệ vắng"
             >
@@ -388,7 +384,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
                 onClick={() => setCalcMode('total_sessions')}
                 className={`px-2.5 py-1.5 rounded-[var(--radius-sm)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   calcMode === 'total_sessions'
-                    ? 'bg-surface text-ink-primary font-semibold shadow-(--shadow-card)'
+                    ? 'bg-rose-50 text-brand-red font-semibold shadow-2xs'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
                 title="Tính % vắng trên tổng số buổi của cả môn học (theo attendance + sched_list)"
@@ -400,7 +396,7 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
                 onClick={() => setCalcMode('taken_sessions')}
                 className={`px-2.5 py-1.5 rounded-[var(--radius-sm)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   calcMode === 'taken_sessions'
-                    ? 'bg-surface text-ink-primary font-semibold shadow-(--shadow-card)'
+                    ? 'bg-rose-50 text-brand-red font-semibold shadow-2xs'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
                 title="Tính % vắng trên số buổi đã điểm danh (Present + Absent)"
@@ -430,9 +426,9 @@ export const AttendanceReviewView: React.FC<AttendanceReviewViewProps> = ({
               <Download className="w-3.5 h-3.5" />
               <span>Xuất Excel</span>
             </Button>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       {/* Warning Banner if attendance table returned 0 rows despite active classes */}
       {attendanceData?.rlsWarning && !isLoadingData && (

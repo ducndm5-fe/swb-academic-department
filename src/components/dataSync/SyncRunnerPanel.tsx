@@ -59,7 +59,7 @@ interface LogLine {
 
 interface SyncLogRecord {
   id?: number | string;
-  created_at?: string;
+  synced_at?: string;
   semester?: string | null;
   year?: number | null;
   table_name?: string | null;
@@ -213,8 +213,8 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
     try {
       const { data, error } = await (supabase as any)
         .from('sync_log')
-        .select('id, created_at, semester, year, table_name, rows_affected, status, message')
-        .order('created_at', { ascending: false })
+        .select('id, synced_at, semester, year, table_name, rows_affected, status, message')
+        .order('synced_at', { ascending: false })
         .limit(15);
       if (!error && Array.isArray(data)) {
         setHistoryRows(data as SyncLogRecord[]);
@@ -925,8 +925,8 @@ export const SyncRunnerPanel: React.FC<SyncRunnerPanelProps> = ({ onSyncComplete
                     {historyRows.map((h, i) => (
                       <tr key={h.id ?? i}>
                         <td className="px-3 py-1.5 font-mono text-[11px] text-ink-muted whitespace-nowrap">
-                          {h.created_at
-                            ? new Date(h.created_at).toLocaleString('vi-VN', { hour12: false })
+                          {h.synced_at
+                            ? new Date(h.synced_at).toLocaleString('vi-VN', { hour12: false })
                             : '—'}
                         </td>
                         <td className="px-2 py-1.5 font-mono text-ink-primary whitespace-nowrap">

@@ -24,6 +24,7 @@ import {
 } from '../../services/coreAcademicService';
 import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { Button, EmptyState, SectionCard, StatusBadge } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { StatusMultiFilterBar } from './SmartStudentFilterPanel';
 import {
   buildStatusOptions,
@@ -546,25 +547,20 @@ export const StudentInformationView: React.FC<StudentInformationViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header Card */}
-      <SectionCard padding="sm" className="px-4 py-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Contact className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-ink-muted">Material support</div>
-              <h1 className="text-lg font-extrabold text-ink-primary tracking-tight leading-tight">
-                Student information
-              </h1>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Danh sách thông tin liên hệ sinh viên từ <code className="font-mono text-ink-primary">core_students</code> kèm lớp đang học tại kỳ{' '}
-                <strong className="text-ink-primary">{currentTermDisplay}</strong> từ <code className="font-mono text-ink-primary">std_list</code>. Không hiển thị CCCD hay SĐT phụ huynh.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <PageHeaderBanner
+        section="Material support"
+        tab="Student information"
+        tone="cyan"
+        title="Student information"
+        meta={currentTermDisplay}
+        description={
+          <>
+            Danh sách thông tin liên hệ sinh viên từ <code className="font-mono text-ink-primary">core_students</code> kèm lớp đang học tại kỳ{' '}
+            <strong className="text-ink-primary">{currentTermDisplay}</strong> từ <code className="font-mono text-ink-primary">std_list</code>. Không hiển thị CCCD hay SĐT phụ huynh.
+          </>
+        }
+        actions={
+          <>
             <Button
               variant="outline"
               size="sm"
@@ -588,9 +584,9 @@ export const StudentInformationView: React.FC<StudentInformationViewProps> = ({
               <Download className="w-3.5 h-3.5" />
               Xuất Excel ({targetExportRows.length})
             </button>
-          </div>
-        </div>
-      </SectionCard>
+          </>
+        }
+      />
 
       {/* Errors */}
       {(loadError || enrollmentError) && (

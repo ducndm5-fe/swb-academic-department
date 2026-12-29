@@ -32,6 +32,7 @@ import {
 import { removeVietnameseAccents } from '../../utils/vietnamese';
 import { useAuth } from '../AuthGate';
 import { Button, EmptyState, ModalShell, SectionCard, StatusBadge } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { PdfCanvasPreview } from './PdfCanvasPreview';
 import {
   SmartStudentFilterPanel,
@@ -699,25 +700,19 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header Card */}
-      <SectionCard padding="sm" className="px-4 py-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <FileStack className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-ink-muted">Material support</div>
-              <h1 className="text-lg font-extrabold text-ink-primary tracking-tight leading-tight">
-                Transcript pool
-              </h1>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Lấy hàng loạt bảng điểm PDF từ <span className="font-mono text-ink-primary">swin360.swin.edu.vn</span> để xem trực tiếp, tải lẻ hoặc bấm nén ZIP khi cần. Cookie chỉ dùng tạm trong phiên này, không lưu lại.
-              </p>
-            </div>
-          </div>
-
-          {rows.length > 0 && (
-            <div className="flex items-center gap-2 shrink-0">
+      <PageHeaderBanner
+        section="Material support"
+        tab="Transcript pool"
+        tone="cyan"
+        title="Transcript pool"
+        description={
+          <>
+            Lấy hàng loạt bảng điểm PDF từ <span className="font-mono text-ink-primary">swin360.swin.edu.vn</span> để xem trực tiếp, tải lẻ hoặc bấm nén ZIP khi cần. Cookie chỉ dùng tạm trong phiên này, không lưu lại.
+          </>
+        }
+        actions={
+          rows.length > 0 ? (
+            <>
               {stats.success > 0 && (
                 <Button
                   variant="outline"
@@ -737,10 +732,10 @@ export const TranscriptPoolView: React.FC<TranscriptPoolViewProps> = ({
                 <Eraser className="w-3.5 h-3.5" />
                 Xóa kết quả
               </Button>
-            </div>
-          )}
-        </div>
-      </SectionCard>
+            </>
+          ) : undefined
+        }
+      />
 
       {/* Input Panel */}
       <SectionCard padding="md" className="space-y-4">

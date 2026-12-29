@@ -17,6 +17,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { useAuth } from '../AuthGate';
 import {
   GCED_POSITION_MAP,
@@ -488,36 +489,28 @@ export const GcedLecturersAdminView: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Header Card */}
-      <SectionCard padding="md">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="w-8 h-8 rounded-[var(--radius-md)] bg-brand-navy text-white flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <h1 className="text-lg font-extrabold text-ink-primary tracking-tight">
-                GCED Lecturers · Admin Console
-              </h1>
-              {bundle && (
-                <span className="text-[11px] font-mono text-ink-muted">
-                  {Object.keys(bundle.classesByNorm).length} lớp EGC/GCS
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-ink-secondary mt-1">
-              Quản lý toàn diện giảng viên GCED, phê duyệt yêu cầu Tutoring / COD / Logistics, định
-              danh <strong>Unit Chair</strong> ràng 8h báo cáo và giám sát nhận xét hàng tuần.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <PageHeaderBanner
+        section="GCED & VOV"
+        tab="GCED lecturers"
+        tone="amber"
+        title="GCED Lecturers · Admin Console"
+        meta={
+          bundle ? `${Object.keys(bundle.classesByNorm).length} lớp EGC/GCS` : undefined
+        }
+        description={
+          <>
+            Quản lý toàn diện giảng viên GCED, phê duyệt yêu cầu Tutoring / COD / Logistics, định danh <strong>Unit Chair</strong> ràng 8h báo cáo và giám sát nhận xét hàng tuần.
+          </>
+        }
+        actions={
+          <>
             {/* Term Selector */}
             <select
               aria-label="Chọn học kỳ"
               value={selectedTermCode}
               onChange={(e) => handleChangeTerm(e.target.value)}
               disabled={terms.length === 0 || isLoading}
-              className="h-8 px-2.5 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-xs font-semibold text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-navy/20 cursor-pointer"
+              className="h-8 px-2.5 rounded-[var(--radius-sm)] border border-border-hairline bg-white text-xs font-semibold text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-navy/20 cursor-pointer"
             >
               {terms.map((t) => (
                 <option key={t.termCode} value={t.termCode}>
@@ -531,7 +524,7 @@ export const GcedLecturersAdminView: React.FC = () => {
               aria-label="Chọn chu kỳ lương"
               value={selectedCycleStart}
               onChange={(e) => setSelectedCycleStart(e.target.value)}
-              className="h-8 px-2.5 rounded-[var(--radius-sm)] border border-border-hairline bg-surface text-xs font-mono text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-navy/20 cursor-pointer"
+              className="h-8 px-2.5 rounded-[var(--radius-sm)] border border-border-hairline bg-white text-xs font-mono text-ink-primary focus:outline-none focus:ring-2 focus:ring-brand-navy/20 cursor-pointer"
             >
               {recentCycles.map((c) => (
                 <option key={c.start} value={c.start}>
@@ -573,11 +566,13 @@ export const GcedLecturersAdminView: React.FC = () => {
                 SQL Schema{missingTablesCount > 0 ? ` (${missingTablesCount} thiếu)` : ''}
               </span>
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      <SectionCard padding="sm">
         {/* Sub-tab Segmented Bar */}
-        <div className="mt-4 pt-3 border-t border-border-hairline flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex flex-wrap items-center gap-1 bg-surface-subtle p-1 rounded-[var(--radius-md)] border border-border-hairline">
             {SUB_TABS.map((tab) => {
               const active = activeSubTab === tab.id;

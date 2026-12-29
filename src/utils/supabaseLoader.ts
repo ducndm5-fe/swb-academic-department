@@ -443,6 +443,7 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     const rawMark = r.mark_raw;
     const rawStatus = r.status;
     const rawSubjSem = r.subject_semester;
+    const rawTermCode = r.term_code;
     const rawEnroll = r.enrollment_attempt;
 
     let unitCode = rawCode;
@@ -450,7 +451,12 @@ export async function loadDatasetFromSupabase(targetTerm?: TermKey): Promise<Dat
     let creditPoints = typeof rawCps === 'number' ? rawCps : parseFloat(String(rawCps)) || 0;
     let mark = rawMark !== null && rawMark !== undefined ? String(rawMark).trim() : '';
     let status = String(rawStatus || '--').trim();
-    let subjectSemester = String(rawSubjSem || '').trim();
+    const cleanedSubjSem = String(rawSubjSem || '').trim();
+    const cleanedTermCode = String(rawTermCode || '').trim();
+    let subjectSemester =
+      cleanedSubjSem && cleanedSubjSem !== '--' && cleanedSubjSem !== '—'
+        ? cleanedSubjSem
+        : cleanedTermCode;
     let noOfEnrollment =
       rawEnroll !== null && rawEnroll !== undefined && String(rawEnroll).trim() !== ''
         ? String(rawEnroll)

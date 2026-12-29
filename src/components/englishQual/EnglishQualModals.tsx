@@ -277,8 +277,8 @@ export const EnglishQualEditModal: React.FC<EnglishQualEditModalProps> = ({
   }, [student, certType, listening, reading, writing, speaking, overall, testDate, expiryDate, majorStartDate, certNo, notes]);
 
   const liveEval = useMemo(
-    () => evaluateEnglishQualification(draftRecord, referenceCommencementDate),
-    [draftRecord, referenceCommencementDate]
+    () => evaluateEnglishQualification(draftRecord, referenceCommencementDate, student?.status),
+    [draftRecord, referenceCommencementDate, student?.status]
   );
 
   if (!isOpen || !student || !draftRecord) return null;
@@ -537,7 +537,7 @@ export const EnglishQualEditModal: React.FC<EnglishQualEditModalProps> = ({
               color: stMeta.color,
             }}
           >
-            {liveEval.status === 'MET' ? (
+            {liveEval.status === 'MET' || liveEval.status === 'EXEMPT' ? (
               <CheckCircle2 className="w-4.5 h-4.5 shrink-0 mt-0.5" />
             ) : liveEval.status === 'NOT_MET' ? (
               <XCircle className="w-4.5 h-4.5 shrink-0 mt-0.5" />
@@ -545,7 +545,12 @@ export const EnglishQualEditModal: React.FC<EnglishQualEditModalProps> = ({
               <AlertTriangle className="w-4.5 h-4.5 shrink-0 mt-0.5" />
             )}
             <div className="text-xs space-y-0.5">
-              <div className="font-bold">Đánh giá tự động: {stMeta.label}</div>
+              <div className="font-bold">
+                Đánh giá tự động: {liveEval.actionNote || stMeta.label}
+                {liveEval.actionNote && (
+                  <span className="font-normal opacity-80"> ({stMeta.label})</span>
+                )}
+              </div>
               <ul className="text-[11.5px] opacity-90 space-y-0.5">
                 {liveEval.reasons.map((r, i) => (
                   <li key={i}>• {r}</li>
@@ -830,10 +835,16 @@ export const EnglishQualImportModal: React.FC<EnglishQualImportModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const studentSet = useMemo(
-    () => new Set(students.map((s) => String(s.student_code || '').trim().toUpperCase())),
-    [students]
-  );
+  const studentStatusMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) {
+      const c = String(s.student_code || '').trim().toUpperCase();
+      if (c) map.set(c, String(s.status || ''));
+    }
+    return map;
+  }, [students]);
+
+  const studentSet = useMemo(() => new Set(studentStatusMap.keys()), [studentStatusMap]);
 
   useEffect(() => {
     if (isOpen) {
@@ -1058,7 +1069,12 @@ export const EnglishQualImportModal: React.FC<EnglishQualImportModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {parsedRecords.slice(0, 120).map((r, idx) => {
-                      const ev = evaluateEnglishQualification(r, referenceCommencementDate);
+                      const stuStatus = studentStatusMap.get(r.student_code.toUpperCase());
+                      const ev = evaluateEnglishQualification(
+                        r,
+                        referenceCommencementDate,
+                        stuStatus
+                      );
                       const sm = QUAL_STATUS_META[ev.status];
                       return (
                         <tr key={`${r.student_code}-${idx}`}>
@@ -1075,7 +1091,7 @@ export const EnglishQualImportModal: React.FC<EnglishQualImportModalProps> = ({
                           <td className="px-2.5 py-1.5 font-mono">{formatDateVn(r.expiry_date)}</td>
                           <td className="px-2.5 py-1.5">
                             <span className="text-[11px] font-semibold" style={{ color: sm.color }}>
-                              {sm.label}
+                              {ev.actionNote || sm.label}
                             </span>
                           </td>
                         </tr>

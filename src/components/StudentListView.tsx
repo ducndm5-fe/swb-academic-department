@@ -45,6 +45,7 @@ import {
   PathwayGraduationStatus,
 } from '../utils/pathwayReport';
 import { Button, StatusBadge } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 
 interface StudentListViewProps {
   dataset: DatasetState;
@@ -567,26 +568,16 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Filter Card (No personal profile card above table) */}
-      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center border border-brand-red/20 shrink-0">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-ink-primary tracking-tight">
-                Student list (Target group)
-              </h1>
-              <p className="text-xs text-ink-muted">
-                Danh sách sinh viên nhóm target · Bộ lọc Intake, Course, Major và lộ trình khung chuẩn
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Original Excel Export Button */}
+    <div className="space-y-5">
+      <PageHeaderBanner
+        section="Portal & Students"
+        tab="Student list"
+        tone="navy"
+        title="Student list (Target group)"
+        meta={`${filteredStudents.length} sinh viên`}
+        description="Danh sách sinh viên nhóm target · Bộ lọc Intake, Course, Major và lộ trình khung chuẩn."
+        actions={
+          <>
             <Button
               variant="outline"
               size="md"
@@ -599,7 +590,6 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
               <span>Xuất Excel ({filteredStudents.length})</span>
             </Button>
 
-            {/* New Pathway & Graduation Report Export Button */}
             <Button
               variant="secondary"
               size="md"
@@ -620,11 +610,14 @@ export const StudentListView: React.FC<StudentListViewProps> = ({
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Pathway &amp; Graduation Report ({pathwayReport.currentTerm})</span>
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      {/* Top Filter Card */}
+      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5 space-y-4">
         {/* Filters Toolbar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-border-hairline">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Intake Filter */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-ink-secondary flex items-center gap-1">

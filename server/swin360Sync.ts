@@ -1919,28 +1919,39 @@ export async function runSwin360Sync(
                   return;
                 }
                 if (texts.length < 5) return;
-                const unitCode = texts[1].toUpperCase();
-                const unitName = texts[2];
+                // Auto-detect shifted HTML table (when an extra leading column shifts No. into texts[1])
+                const shiftOffset =
+                  texts.length >= 7 &&
+                  /^\d+$/.test(texts[1]) &&
+                  /^[A-Z]{2,6}[-_]?\w+/i.test(texts[2])
+                    ? 1
+                    : 0;
+                const rowNoRaw = texts[shiftOffset];
+                const unitCode = (texts[1 + shiftOffset] || '').toUpperCase();
+                const unitName = texts[2 + shiftOffset] || '';
                 if (!unitCode || ['NO.', 'UNIT CODE', 'NAN', '--'].includes(unitCode)) {
                   return;
                 }
-                const subjectSem = texts.length > 6 ? nullIfEmpty(texts[6]) : null;
-                const markRaw = nullIfEmpty(texts[4]);
+                const creditRaw = texts[3 + shiftOffset];
+                const markRaw = nullIfEmpty(texts[4 + shiftOffset]);
+                const statusRaw = texts.length > 5 + shiftOffset ? nullIfEmpty(texts[5 + shiftOffset]) : null;
+                const subjectSem = texts.length > 6 + shiftOffset ? nullIfEmpty(texts[6 + shiftOffset]) : null;
+                const attemptRaw = texts.length > 7 + shiftOffset ? texts[7 + shiftOffset] : null;
                 coreTranscriptRows.push({
                   student_code: st.student_code,
                   student_login: nullIfEmpty(st.student_login),
                   full_name: nullIfEmpty(st.full_name),
                   term_code: parseTranscriptTermCode(subjectSem),
                   category: currentCat || 'UNKNOWN',
-                  row_no: parseIntVal(texts[0]),
+                  row_no: parseIntVal(rowNoRaw),
                   subject_code: unitCode,
                   subject_name: unitName || '',
-                  credit_points: parseFloatVal(texts[3]),
+                  credit_points: parseFloatVal(creditRaw),
                   mark_numeric: parseFloatVal(markRaw),
                   mark_raw: markRaw,
-                  status: (texts.length > 5 ? nullIfEmpty(texts[5]) : null) || '--',
+                  status: statusRaw || '--',
                   subject_semester: subjectSem,
-                  enrollment_attempt: texts.length > 7 ? parseIntVal(texts[7]) : null,
+                  enrollment_attempt: parseIntVal(attemptRaw),
                   updated_at: new Date().toISOString(),
                 });
                 nAca += 1;

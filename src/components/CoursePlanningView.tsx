@@ -28,6 +28,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { Button, StatusBadge, ModalShell } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 import { useAuth } from './AuthGate';
 import {
   fetchActiveAddedCourses,
@@ -1361,27 +1362,17 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Header & Primary Controls */}
-      <div className="bg-surface rounded-[var(--radius-xl)] border border-border-hairline p-5 sm:p-6 shadow-(--shadow-card) space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border-hairline pb-5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red border border-status-failed-border flex items-center justify-center font-bold">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <h1 className="text-lg font-bold text-ink-primary tracking-tight">
-                Tổ chức môn học · Kế hoạch mở lớp
-              </h1>
-              <StatusBadge variant="completed">Academic Planning</StatusBadge>
-            </div>
-            <p className="text-xs text-ink-muted">
-              Ma trận đánh giá điều kiện xếp lớp theo từng môn dự kiến mở cho nhóm sinh viên vận hành. Ô màu xanh là sinh viên đủ điều kiện (YES).
-            </p>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5">
+    <div className="space-y-5">
+      {/* 1. Page Header Banner */}
+      <PageHeaderBanner
+        section="Curriculum & Planning"
+        tab="Course planning"
+        tone="emerald"
+        title="Tổ chức môn học · Kế hoạch mở lớp"
+        meta="Academic Planning"
+        description="Ma trận đánh giá điều kiện xếp lớp theo từng môn dự kiến mở cho nhóm sinh viên vận hành. Ô màu xanh là sinh viên đủ điều kiện (YES)."
+        actions={
+          <>
             <Button
               variant="outline"
               size="md"
@@ -1454,9 +1445,12 @@ export const CoursePlanningView: React.FC<CoursePlanningViewProps> = ({
                 </div>
               )}
             </div>
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      {/* Primary Controls */}
+      <div className="bg-surface rounded-[var(--radius-xl)] border border-border-hairline p-5 sm:p-6 shadow-(--shadow-card) space-y-5">
         {/* Custom Added Courses Bar */}
         {customCourses.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 p-3 bg-status-elective-bg/70 rounded-[var(--radius-lg)] border border-status-elective-border text-xs">

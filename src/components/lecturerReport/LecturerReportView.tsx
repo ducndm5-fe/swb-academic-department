@@ -16,6 +16,7 @@ import {
   MinusCircle,
 } from 'lucide-react';
 import { useAuth } from '../AuthGate';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 import { FilterBar } from './FilterBar';
 import { TeachingHoursDocument } from './TeachingHoursDocument';
 import { ReportManagement } from './ReportManagement';
@@ -1465,6 +1466,16 @@ export const LecturerReportView: React.FC = () => {
 
   return (
     <div className="space-y-5 lecturer-report-workspace">
+      <PageHeaderBanner
+        section="Lecturer & QA"
+        tab="Lecturer report"
+        tone="indigo"
+        className="no-print"
+        title="Báo cáo giờ giảng & đối soát chấm công"
+        meta={reports.length > 0 ? `${reports.length} báo cáo đã lưu` : undefined}
+        description="Tính giờ giảng, quản lý COD/deduct, nhập xuất báo cáo Excel và xem trước bản in A4 chuẩn hóa."
+      />
+
       {/* Sub-navigation bar & direct .xlsx report import */}
       <div className="bg-surface border border-border-hairline rounded-[var(--radius-lg)] px-3.5 py-2.5 shadow-(--shadow-card) flex flex-wrap items-center justify-between gap-3 no-print">
         <div

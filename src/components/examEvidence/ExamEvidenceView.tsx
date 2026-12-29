@@ -43,6 +43,7 @@ import {
 } from '../../utils/examEvidence/emlParser';
 import { formatDateVN } from '../../utils/examDocuments/helpers';
 import { Button, EmptyState, ErrorCard, ModalShell, SectionCard, StatCard } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 
 const EXAM_EVIDENCES_SQL = `-- Schema & RLS for public.exam_evidences
 -- Stores Outlook .eml/.msg email proofs and pasted/uploaded screenshots per scheduled exam.
@@ -579,33 +580,17 @@ export const ExamEvidenceView: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header & Term Controls */}
-      <SectionCard padding="md">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-[var(--radius-md)] bg-brand-navy/10 text-brand-navy border border-brand-navy/20 flex items-center justify-center shrink-0">
-              <FolderCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold text-ink-primary tracking-tight">
-                  Exam Evidence & QA Archive
-                </h1>
-                {selectedTerm && (
-                  <span className="text-xs font-mono font-semibold text-brand-navy bg-brand-navy/8 border border-brand-navy/15 px-2 py-0.5 rounded-[var(--radius-sm)]">
-                    {selectedTerm.termCode}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-ink-secondary mt-0.5">
-                Lưu trữ minh chứng thi theo kỳ từ Exam Schedule — hỗ trợ tải lên / kéo thả / dán
-                trực tiếp email Outlook (.eml, .msg) và ảnh chụp màn hình (Ctrl+V).
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeaderBanner
+        section="Lecturer & QA"
+        tab="Exam evidence"
+        tone="indigo"
+        title="Exam Evidence & QA Archive"
+        meta={selectedTerm ? selectedTerm.termCode : undefined}
+        description="Lưu trữ minh chứng thi theo kỳ từ Exam Schedule — hỗ trợ tải lên / kéo thả / dán trực tiếp email Outlook (.eml, .msg) và ảnh chụp màn hình (Ctrl+V)."
+        actions={
+          <>
             {/* Term Mmm-YY Filter */}
-            <div className="flex items-center gap-2 bg-surface-subtle border border-border-hairline rounded-[var(--radius-md)] px-2.5 py-1.5">
+            <div className="flex items-center gap-2 bg-white border border-border-hairline rounded-[var(--radius-md)] px-2.5 py-1.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 Term
               </span>
@@ -682,11 +667,13 @@ export const ExamEvidenceView: React.FC = () => {
                 <span>Save All ({stats.dirtyCount})</span>
               </Button>
             )}
-          </div>
-        </div>
+          </>
+        }
+      />
 
+      <SectionCard padding="md">
         {/* Search & Filter Toolbar */}
-        <div className="mt-4 pt-3.5 border-t border-border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input

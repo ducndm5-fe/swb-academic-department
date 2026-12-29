@@ -976,6 +976,7 @@ export interface CoreTranscriptRow {
   mark_numeric: number | null;
   mark_raw: string;
   status: string;
+  term_code?: string;
   subject_semester: string;
   enrollment_attempt: number | null;
 }
@@ -996,7 +997,7 @@ export async function loadCoreTranscripts(): Promise<{
       supabase
         .from('core_transcripts')
         .select(
-          'id, student_login, student_code, full_name, category, subject_code, subject_name, credit_points, mark_numeric, mark_raw, status, subject_semester, enrollment_attempt'
+          'id, student_login, student_code, full_name, term_code, category, subject_code, subject_name, credit_points, mark_numeric, mark_raw, status, subject_semester, enrollment_attempt'
         )
         .order('id', { ascending: true })
         .range(from, to)
@@ -1024,7 +1025,8 @@ export async function loadCoreTranscripts(): Promise<{
           : null,
       mark_raw: r.mark_raw !== null && r.mark_raw !== undefined ? String(r.mark_raw).trim() : '',
       status: String(r.status || '--').trim(),
-      subject_semester: String(r.subject_semester || '').trim(),
+      term_code: String(r.term_code || '').trim(),
+      subject_semester: String(r.subject_semester || r.term_code || '').trim(),
       enrollment_attempt:
         typeof r.enrollment_attempt === 'number'
           ? r.enrollment_attempt

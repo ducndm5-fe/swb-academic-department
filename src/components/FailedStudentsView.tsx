@@ -31,6 +31,7 @@ import {
 import { formatSemester } from '../utils/formatSemester';
 import { getStatusLabel, isWaitingForConditions } from '../utils/mappingRules';
 import { Button, StatusBadge } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 
 interface FailedStudentsViewProps {
   dataset: DatasetState;
@@ -290,31 +291,18 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Header & Filters Card */}
-      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5 space-y-4">
-        {/* Title row & Reference Semester */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-hairline">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-status-failed-bg text-status-failed rounded-[var(--radius-md)] border border-status-failed-border">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-ink-primary tracking-tight">
-                  Theo dõi Sinh viên Fail môn &amp; Lịch mở học lại
-                </h1>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Tổng hợp học phần không đạt, tự động tính mốc mở môn tiếp theo từ sequence mapping và kiểm tra điều kiện tiên quyết.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Action: Current Reference Term & Export buttons */}
-          <div className="flex flex-wrap items-center gap-2.5">
+    <div className="space-y-5">
+      <PageHeaderBanner
+        section="Portal & Students"
+        tab="Fail tracking"
+        tone="navy"
+        title="Theo dõi Sinh viên Fail môn & Lịch mở học lại"
+        meta={`Kỳ mốc ${formatSemester(currentSemester)}`}
+        description="Tổng hợp học phần không đạt, tự động tính mốc mở môn tiếp theo từ sequence mapping và kiểm tra điều kiện tiên quyết."
+        actions={
+          <>
             {/* Kỳ hiện tại (Reference Semester) */}
-            <div className="flex items-center gap-1.5 bg-surface-subtle px-3 py-1.5 rounded-[var(--radius-md)] border border-border-hairline text-xs">
+            <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-[var(--radius-md)] border border-border-hairline text-xs">
               <Calendar className="w-3.5 h-3.5 text-ink-secondary" />
               <label htmlFor="ref-semester-select" className="text-ink-secondary font-medium">Kỳ hiện tại:</label>
               <select
@@ -352,8 +340,12 @@ export const FailedStudentsView: React.FC<FailedStudentsViewProps> = ({
               <Download className="w-3.5 h-3.5" />
               <span>CSV</span>
             </Button>
-          </div>
-        </div>
+          </>
+        }
+      />
+
+      {/* 1. Filters Card */}
+      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) p-5 space-y-4">
 
         {/* Filter controls row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">

@@ -33,6 +33,7 @@ import { formatSemester } from '../utils/formatSemester';
 import { MinorProgressReportModal } from './MinorProgressReportModal';
 import { CoursePlanningMatrixSection } from './CoursePlanningMatrixSection';
 import { Button, StatusBadge } from './ui';
+import { PageHeaderBanner } from './PageHeaderBanner';
 import { inferCourseLevel } from '../utils/courseLevel';
 
 interface CourseCatalogViewProps {
@@ -328,22 +329,15 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
   };
 
   return (
-    <div className="space-y-8">
-      {/* 1. Main Course Catalog Table */}
-      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) overflow-hidden">
-        {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-border-hairline bg-surface-subtle/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-ink-primary tracking-tight flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-ink-secondary" />
-              <span>Danh mục môn học &amp; Điều kiện tiên quyết (Subj. List)</span>
-            </h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              Tổng cộng <strong className="text-ink-primary font-mono tabular-nums">{courses.length} môn học</strong> trong hệ thống đào tạo
-            </p>
-          </div>
-
-          {/* Search */}
+    <div className="space-y-5">
+      <PageHeaderBanner
+        section="Curriculum & Planning"
+        tab="Course catalog"
+        tone="emerald"
+        title="Danh mục môn học & Điều kiện tiên quyết"
+        meta={`${courses.length} môn học`}
+        description="Tra cứu toàn bộ học phần (Subj. List), khoa phụ trách, điều kiện tiên quyết và ma trận mở môn theo lộ trình."
+        actions={
           <div className="relative w-full sm:w-64">
             <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -352,10 +346,14 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm theo mã môn, tên, tiên quyết..."
               aria-label="Tìm kiếm môn học theo mã, tên hoặc điều kiện tiên quyết"
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-surface text-ink-primary border border-border-hairline rounded-[var(--radius-md)] focus:outline-none focus:ring-2 focus:ring-brand-red/25 focus:border-brand-red"
+              className="w-full h-9 pl-9 pr-3 text-xs bg-white text-ink-primary border border-border-hairline rounded-[var(--radius-md)] focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500"
             />
           </div>
-        </div>
+        }
+      />
+
+      {/* 1. Main Course Catalog Table */}
+      <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline shadow-(--shadow-card) overflow-hidden">
 
         {/* Faculty filter tabs */}
         <div className="p-4 border-b border-border-hairline flex items-center gap-2 text-xs overflow-x-auto">

@@ -48,6 +48,7 @@ import {
 } from '../../utils/examDocuments/helpers';
 import { normalizeIdentifier } from '../../utils/reschedule/dateUtils';
 import { Button, EmptyState, ErrorCard, ModalShell, SectionCard } from '../ui';
+import { PageHeaderBanner } from '../PageHeaderBanner';
 
 const EXAM_TITLE_PRESETS = [
   'PROGRESS TEST 1',
@@ -633,50 +634,42 @@ export const ExamScheduleView: React.FC<ExamScheduleViewProps> = ({ onCreateExam
         ))}
       </datalist>
 
-      {/* Top Toolbar */}
-      <SectionCard padding="sm">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0">
-              <CalendarRange className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-[15px] font-bold text-ink-primary tracking-tight">
-                  Exam Schedule
-                </h1>
-                {savedToast && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-status-completed font-semibold">
-                    <Check className="w-3 h-3" />
-                    <span>{savedToast}</span>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-ink-secondary truncate tabular-nums">
-                <span>{selectedTerm?.termCode || '—'}</span>
+      {/* Top Header Banner */}
+      <PageHeaderBanner
+        section="Exam & Attendance"
+        tab="Exam schedule"
+        tone="rose"
+        title="Exam Schedule"
+        meta={
+          <span className="inline-flex items-center gap-1.5 flex-wrap">
+            <span>{selectedTerm?.termCode || '—'}</span>
+            <span aria-hidden="true">·</span>
+            <span>{courses.length} classes</span>
+            <span aria-hidden="true">·</span>
+            <span>{exams.length} exams</span>
+            {dirtyCount > 0 && (
+              <>
                 <span aria-hidden="true">·</span>
-                <span>{courses.length} classes</span>
-                <span aria-hidden="true">·</span>
-                <span>{exams.length} exams</span>
-                {dirtyCount > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-status-warning font-semibold">
-                      {dirtyCount} unsaved
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="text-status-warning font-semibold">{dirtyCount} unsaved</span>
+              </>
+            )}
+            {savedToast && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-status-completed font-semibold ml-1">
+                <Check className="w-3 h-3" />
+                <span>{savedToast}</span>
+              </span>
+            )}
+          </span>
+        }
+        description="Lập lịch thi, phân công giám thị và xuất CSV / bàn giao trực tiếp sang bộ chứng từ phòng thi."
+        actions={
+          <>
             <select
               aria-label="Filter Term (Mmm-YY)"
               value={selectedTermKey}
               onChange={(e) => handleSelectTerm(e.target.value)}
               disabled={isLoading || terms.length === 0}
-              className="h-8 px-2.5 text-xs font-semibold border border-border-hairline rounded-[var(--radius-sm)] bg-surface text-ink-primary outline-none focus:border-brand-navy"
+              className="h-8 px-2.5 text-xs font-semibold border border-border-hairline rounded-[var(--radius-sm)] bg-white text-ink-primary outline-none focus:border-brand-navy"
             >
               {terms.map((t) => (
                 <option key={t.key} value={t.key}>
@@ -738,9 +731,9 @@ export const ExamScheduleView: React.FC<ExamScheduleViewProps> = ({ onCreateExam
                 <span>Save All ({dirtyCount})</span>
               </Button>
             )}
-          </div>
-        </div>
-      </SectionCard>
+          </>
+        }
+      />
 
       {tableMissing && (
         <div className="p-3.5 rounded-[var(--radius-md)] bg-status-warning-bg border border-status-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
