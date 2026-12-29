@@ -1,0 +1,1388 @@
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"
+"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><meta http-equiv="Content-type" value="text/html; charset=UTF-8" />
+ <link rel="shortcut icon" href="https://swin360.swin.edu.vn/favicon.ico" type="image/x-icon" /><title>Swinburne Viet Nam</title>
+<meta name="description" content="Swinburne - Academic Potal."/><script type="text/javascript" src="https://swin360.swin.edu.vn/core/sortable.js"></script>
+            <link rel="stylesheet" type="text/css" href="https://swin360.swin.edu.vn/core/tablesorter/blue/style.css"/>
+            <script type="text/javascript" src="https://swin360.swin.edu.vn/js/jquery-1.10.0.min.js"></script>
+            <script type="text/javascript" src="https://swin360.swin.edu.vn/js/jquery.tablesorter.min.js"></script>
+
+            <link rel='StyleSheet' href='https://swin360.swin.edu.vn/core/fu.css' type='text/css'><link rel='StyleSheet' href='https://swin360.swin.edu.vn/css/style.css' type='text/css'></head><body>
+  <div  style='
+    margin-top:-13px;
+    text-align: center;
+'> 
+  <img  src='https://swin360.swin.edu.vn/logo.png'> 
+  </div>
+  <div style='float:right;position: absolute;margin-top: 10px;margin-left: 90%;' align='left'>ducndm5 | <a href='https://swin360.swin.edu.vn/logout.php'>logout</a></div>
+<div align=left style='color:#133579; padding-top: 10px; padding-left:10px;'><a href="../index.php"/>Swinburne ĐN</a> > <a href="index.php"/>Lecturer</a> > <b>List</b> 
+<hr></div> <h3>Lecturer List</h3>
+<script type="text/javascript">
+		
+		 function openpage(url) {
+        window.open(url, "New", "location: yes, status=no, menubar=yes , resizable=yes,scrollbars=yes, copyhistory=yes, width=800, height=600");
+    }
+	</script>
+	<table>
+	<center><h4><a href="../user/add.php">Add</a></h4></center>
+	</br>
+	<thead>
+		<tr>
+			<th>#</th>
+			
+			<th>Full name</th>
+			<th>Local user</th>
+			<th>Email</th>
+			<th>Email Au</th>
+			<th>Email FPT</th>
+			<th>Major</th>
+			<th>Phone</th>
+			<th>Title</th>
+			<th>Academic Rank</th>
+			<th>Rate</th>
+			<th>Fulltime/parttime</th>
+			<th>Total teaching hours</th>
+			<th>CV</th>
+			
+			<th>Action</th>
+		<tr>
+	<thead>
+		<tbody>
+			
+										<tr>
+						<td>1</td>
+						<td>Phạm Thị Ngọc  Nhân</td>
+						<td>nhanptn2</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="dfb1b7beb1afabb1ed9fb9afabf1babbaaf1a9b1">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0986 909686</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>36</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=nhanptn2')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>2</td>
+						<td>Nguyễn Thị Thanh Tâm</td>
+						<td>00217958</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="c1b5a0acafb5b5f4f781a7b1b5efa4a5b4efb7af">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0774218780</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00217958')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>3</td>
+						<td>Kar Kumar Ananta</td>
+						<td>00188733</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b7dcc2dad6c5dcd6f7d1c7c399d2d3c299c1d9">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0984405015</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td><a href="uploads/00188733CV_Ananta Kumar Kar.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00188733')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>4</td>
+						<td>Mai Vân Hương</td>
+						<td>00153497</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="f8908d97969f8e95b89e888cd69d9c8dd68e96">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0905960112</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00153497')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>5</td>
+						<td>Nguyễn  Huỳnh Hoài  My</td>
+						<td>00063127</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="75180c1b1d1d46351305015b1011005b031b">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0935 371361 </td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td><a href="uploads/00063127CV_Huynh Hoai My.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00063127')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>6</td>
+						<td>Nguyễn Đăng Khoa</td>
+						<td>00172513</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e68d8e89878882d3d6a6809692c8838293c89088">[email&#160;protected]</a></td>
+						<td></td>
+						<td></td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00172513')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>7</td>
+						<td>Lê Anh Tuấn</td>
+						<td>00270878</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e89c9d89868489d9d8dea88e989cc68d8c9dc69e86">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0911668494</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00270878')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>8</td>
+						<td>Phạm Văn Đại</td>
+						<td>00272455</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="ec888d859c9addddac8a9c98c2898899c29a82">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0867450086</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00272455')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>9</td>
+						<td>Nguyễn Khánh Vy</td>
+						<td>00322743</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d4a2adbabfe5e594b2a4a0fab1b0a1faa2ba">[email&#160;protected]</a></td>
+						<td></td>
+						<td>077694 3461</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00322743')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>10</td>
+						<td>Nguyễn Mạnh Toàn</td>
+						<td>00358841</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="f682999798989bc5c0b6908682d8939283d88098">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0969635676</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00358841')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>11</td>
+						<td>Nguyễn Ngọc Đăng Khoa</td>
+						<td>00358747</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="eb8083848a85858fd8ab8d9b9fc58e8f9ec59d85">[email&#160;protected]</a></td>
+						<td></td>
+						<td>0799955711</td>
+						
+						<td></td>
+						<td></td>
+						<td></td>
+						<td></td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00358747')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>12</td>
+						<td>Darragh X Casey</td>
+						<td>caseyd</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="a6c5c7d5c3dfc2cc9791e6cec9d2cbc7cfca88c5c988d3cd">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="bad9dbc9dfc3defadccace94dfdecf94ccd4">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0866066916</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>794</td>
+						
+							<td><a href="uploads/caseyd.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=caseyd')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>13</td>
+						<td>Nguyễn Thị Huỳnh Lộc</td>
+						<td>locnth</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="79110c00171115161a171e0c001c17391e14181015571a1614">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="5c30333f3228341c3a2c2872393829722a32">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>977516169</td>
+						
+						<td>Manage</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>1273</td>
+						
+							<td><a href="uploads/locnth.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=locnth')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>14</td>
+						<td>Trần Minh Tùng</td>
+						<td>tungtm</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="69040007011d1c070e1d1b0807291a1e0007470c0d1c47081c">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="087c7d666f7c65486e787c266d6c7d267e66">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0989223625</td>
+						
+						<td>Manage</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>536</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=tungtm')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>15</td>
+						<td>Trần Trung Tín</td>
+						<td>tintt19</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="02766b6c7676333b4264672c6766772c746c">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b3c7c7c7daddf3c0c4dadd9dd6d7c69dd2c6">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="deaab7b0aaaaefe79eb8aeaaf0bbbaabf0a8b0">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0335928217</td>
+						
+						<td>Manage</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>278</td>
+						
+							<td><a href="uploads/tintt19CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=tintt19')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>16</td>
+						<td>Tô Sơn  Tùng</td>
+						<td>tungts13</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="7a090e153a090d1314541f1e0f541b0f">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="aadedfc4cdded99b99eaccdade84cfcedf84dcc4">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>0867296490</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>36</td>
+						
+							<td><a href="uploads/tungts13CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=tungts13')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>17</td>
+						<td>Watts  Sean</td>
+						<td>drsdwatts</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d9aabcb8b7aeb8adadaa99aaaeb0b7f7bcbdacf7b8ac">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="7d190f0e190a1c09090e3d1b0d0953181908530b13">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0702726396</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>489</td>
+						
+							<td><a href="uploads/drsdwattsCV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=drsdwatts')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>18</td>
+						<td>Benavides Allen Paul</td>
+						<td>paul.allen.benavides</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="7b0b191e151a0d121f1e083b080c1215551e1f0e551a0e">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e595849089cb848989808bcb87808b84938c818096a5839591cb808190cb938b">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0373491769</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>1028</td>
+						
+							<td><a href="uploads/paul.allen.benavidesCV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=paul.allen.benavides')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>19</td>
+						<td>Nguyen Thi Thanh Dung</td>
+						<td>00292049</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="86e2e8e1f3ffe3e8b7c6f5f1efe8a8e3e2f3a8e7f3">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="5511203b321b01016c64153325217b3031207b233b">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>0935911111</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>0</td>
+						
+							<td><a href="uploads/00292049CV - Nguyen Thi Thanh Dung.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00292049')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>20</td>
+						<td>Trần  Thị Kim Cúc</td>
+						<td>cucttk2</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="04706c6d6f6d696771677076656a4477736d6a2a6160712a6571">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="90f3e5f3e4e4fba2d0f6e0e4bef5f4e5bee6fe">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>0945183848</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>885</td>
+						
+							<td><a href="uploads/cucttk2CV- Kim Cuc.PDF" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=cucttk2')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>21</td>
+						<td>Võ Thị Kim Oanh</td>
+						<td>oanhvtk8</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="285c4041434145474946405e47685b5f4146064d4c5d06495d">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0a656b64627c7e61324a6c7a7e246f6e7f247c64">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0947714499</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>801</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=oanhvtk8')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>22</td>
+						<td>Nguyễn Phương  Anh</td>
+						<td>anhnp75</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="05646b6d6b7532304563602b6061702b736b">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="4939213c26272e282721272e3c302c27093a3e2027672c2d3c67283c">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0667686e687631334660767228636273287068">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0904969645</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Fulltime</td>
+						<td>48</td>
+						
+							<td><a href="uploads/anhnp75.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=anhnp75')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>23</td>
+						<td>Yakob X Shafiee</td>
+						<td>shafiee</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="95e6fdf4f3fcf0f0bbecf4fefaf7d5e0f7f1bbf0f1e0bbf7fb">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="74071c15121d1111341204005a1110015a021a">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0374830943</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>102</td>
+						
+							<td><a href="uploads/shafiee.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=shafiee')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>24</td>
+						<td>Lê  Thị Tường Vi</td>
+						<td>viltt10</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="a1d5d4cecfc6d7c8cdc4929190e1c6ccc0c8cd8fc2cecc">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="6b1d02071f1f5a5b2b0d1b1f450e0f1e451d05">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0905045465</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>50</td>
+						
+							<td><a href="uploads/viltt10CV.docx" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=viltt10')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>25</td>
+						<td>Rahman Rasyidah Haji ABD  Ezzati</td>
+						<td>Ezzati</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="81fbfbe0f5e8f3e0e9ece0efc1e6ece0e8edafe2eeec">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="05607f7f64716c456375712b6061702b736b">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0866155642</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>174</td>
+						
+							<td><a href="uploads/Ezzati.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=Ezzati')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>26</td>
+						<td>Poh Wanpei Michelle</td>
+						<td>pohwanpei</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="14797d777c71787871647b7c25222c547379757d783a777b79">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="780817100f1916081d11381e080c561d1c0d560e16">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0924791150</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>104</td>
+						
+							<td><a href="uploads/pohwanpei.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=pohwanpei')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>27</td>
+						<td>Nguyễn Văn Khuy</td>
+						<td>khuynv</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="7912110c0057171e0c001c170f1817391e14181015571a1614">[email&#160;protected]</a></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="642f0c111d2a32240214104a0100114a120a">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0823709294</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>28</td>
+						
+							<td><a href="uploads/khuynv.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=khuynv')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>28</td>
+						<td>Trần Thị Yến Minh</td>
+						<td>minhtty</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="4f363b3b3d2e210f3c382621612a2b3a612e3a">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="88e5e1e6e0fcfcf1c8eef8fca6edecfda6fee6">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>0983227448</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>192</td>
+						
+							<td><a href="uploads/minhttyCV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=minhtty')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>29</td>
+						<td>Trịnh Thị Thu</td>
+						<td>thutt25</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="8efafafafce7e0e6cefdf9e7e0a0ebeafba0effb">[email&#160;protected]</a> </td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="ec9884999898ded9ac8a9c98c2898899c29a82">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905776333</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>414</td>
+						
+							<td><a href="uploads/thutt25CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=thutt25')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>30</td>
+						<td>Lưu Minh Hiển</td>
+						<td>hienlm18</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="cfa7a2a3baba8fbcb8a6a1e1aaabbae1aeba">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="8ce4e5e9e2e0e1bdb4cceafcf8a2e9e8f9a2fae2">[email&#160;protected]</a> </td>
+						<td>Business</td>
+						<td>0988 112299</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>22</td>
+						
+							<td><a href="uploads/hienlm18CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=hienlm18')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>31</td>
+						<td>Lê Thị Phương Dung</td>
+						<td>dungltp9</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="f490809c9d849c819b9a93b487839d9ada919081da9581">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="2d4958434a41595d146d4b4803484958035b43">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0777885109</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>22</td>
+						
+							<td><a href="uploads/dungltp9CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=dungltp9')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>32</td>
+						<td>Phan Thị Bích Ngọc</td>
+						<td>ngocptb29</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="f19f858199909fb18286989fdf949584df9084">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="2749404844575345151e6741575309424352095149">[email&#160;protected]</a> </td>
+						<td>Business</td>
+						<td>0834334097</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>322</td>
+						
+							<td><a href="uploads/ngocptb29CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=ngocptb29')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>33</td>
+						<td>Đặng Quang Vinh</td>
+						<td>00074866</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="6d1b090c030a2d1e1a040343080918430c18">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="45332c2b2d213477052335316b2021306b332b">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>938720484</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>0</td>
+						
+							<td><a href="uploads/00074866CV.jpg" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00074866')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>34</td>
+						<td>Trần Thị Mai Sau</td>
+						<td>sauttm</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d4b9a0a0a6b5ba94a7a3bdbafab1b0a1fab5a1">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="25564450515148654355510b4041500b534b">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0912 838127</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>112</td>
+						
+							<td><a href="uploads/sauttmCV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=sauttm')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>35</td>
+						<td>Lý Quỳnh Trân</td>
+						<td>tranlq</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="453137242b29340523206b2021306b332b">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="ddacb1a49daeaab4b3f3b8b9a8f3bca8">[email&#160;protected]</a> </td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="c4b0b6a5aaa8b584a2b4b0eaa1a0b1eab2aa">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0934915655</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>929</td>
+						
+							<td><a href="uploads/tranlqCV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=tranlq')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>36</td>
+						<td>Nguyễn Vũ Anh Quang</td>
+						<td>quangnva</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e79692868980899186a78182c9828392c99189">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="6100170f061418040f211216080f4f0405144f0014">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="027377636c656c7463426472762c6766772c746c">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0914113974</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>622</td>
+						
+							<td><a href="uploads/quangnvaCV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=quangnva')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>37</td>
+						<td>Võ Thị Thanh Thảo</td>
+						<td>thaovtt23</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="582c303936302c3039372e37182b2f3136763d3c2d76392d">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="c5b1ada4aab3b1b1f7f685a3b5b1eba0a1b0ebb3ab">[email&#160;protected]</a> </td>
+						<td>Business</td>
+						<td>905269999</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>396</td>
+						
+							<td><a href="uploads/thaovtt23CV.docx" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=thaovtt23')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>38</td>
+						<td>Đặng Quang Vinh</td>
+						<td>vinhdq14</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="c3b5a7a2ada483b0b4aaadeda6a7b6eda2b6">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="dbadb2b5b3bfaae99bbdabaff5bebfaef5adb5">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>938720484</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>2</td>
+						
+							<td><a href="uploads/vinhdq14CV.jpg" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=vinhdq14')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>39</td>
+						<td>Phan Thanh Trà</td>
+						<td>trapt4</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="324640534246067254571c5756471c445c">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d2a6bab3bcbaa6a0b3a2bab3bc92a1a5bbbcfcb7b6a7fcb3a7">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="8afef8ebfafebecaecfafea4efeeffa4fce4">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0922 343658</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>422</td>
+						
+							<td><a href="uploads/trapt4CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=trapt4')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>40</td>
+						<td>Trịnh Lê Tân</td>
+						<td>tantl2</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="dab6bfaebbb4aea8b3b4b29aa9adb3b4f4bfbeaff4bbaf">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0e7a6f607a623c4e687e7a206b6a7b207860">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905901985</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>60</td>
+						
+							<td><a href="uploads/tantl2CV.docx" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=tantl2')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>41</td>
+						<td>Doãn Đạt Phước</td>
+						<td>phuocdd3</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="4d3d2538222e29297e0d2b2863282938633b23">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="becedad1dfd0fecdc9d7d090dbdacb90dfcb">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="93e3fbe6fcf0f7f7a0d3f5e3e7bdf6f7e6bde5fd">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>+84 93 575 6797</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>48</td>
+						
+							<td><a href="uploads/phuocdd3CV.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=phuocdd3')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>42</td>
+						<td>Trần Thị Hoa</td>
+						<td>hoatt72</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="06726e6f6e6967727467684675716f6828636273286773">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="a7cfc8c6d3d39095e7c1d7d389c2c3d289d1c9">[email&#160;protected]</a></td>
+						<td>Media and communication</td>
+						<td>0853975465</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>36</td>
+						
+							<td><a href="uploads/hoatt72CV - Trần Thị Hoà.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=hoatt72')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>43</td>
+						<td>Nguyễn Thị Thuận</td>
+						<td>thuannt12</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="1b6f736e7a75756f2a295b7d6b6f357e7f6e356d75">[email&#160;protected]</a></td>
+						<td>VOV</td>
+						<td></td>
+						
+						<td>Lecturers</td>
+						<td></td>
+						<td></td>
+						<td>Parttime</td>
+						<td>72</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=thuannt12')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>44</td>
+						<td>Bùi Cao Vũ</td>
+						<td>vubc</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="681e1d0a0b280e0d460d0c1d461e06">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="a4d2c7c6d1cde4d7d3cdca8ac1c0d18ac5d1">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b2c4c7d0d1f2d4c2c69cd7d6c79cc4dc">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0768028748</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>189</td>
+						
+							<td><a href="uploads/vubcCV_CaoVuBUI.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=vubc')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>45</td>
+						<td>Phan Trần Quý</td>
+						<td>quypt4</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d4a5a1ada4a0e094b2a4a0fab1b0a1faa2ba">[email&#160;protected]</a></td>
+						<td>VOV</td>
+						<td>0766353579</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>252</td>
+						
+							<td><a href="uploads/quypt4CV Phan Trần Quý.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=quypt4')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>46</td>
+						<td>Trần Minh  Hải</td>
+						<td>haitm5</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b1d9c5c3d0dfdcd8dfd9d9d0d88381f1d6dcd0d8dd9fd2dedc">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0d60646365656c64797f6c634d7e7a646323686978236c78">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="563e373f223b631630262278333223782038">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0968862161</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>144</td>
+						
+							<td><a href="uploads/haitm5.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=haitm5')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>47</td>
+						<td>Le  Ha Nhu Thao</td>
+						<td>thaolhn</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fc949d9294899099bc8f8b9592d2999889d29d89">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="76021e17191a1e183610060258131203580018">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905127138</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>180</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=thaolhn')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>48</td>
+						<td>Hoàng Như Vĩnh</td>
+						<td>vinhhn3</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="2c4244595a4542440244434d424b6c43595840434347024f4341">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="610f090e000f06211216080f4f0405144f0014">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0c7a65626464623f4c6a7c7822696879227a62">[email&#160;protected]</a></td>
+						<td>ICT</td>
+						<td>0782714705</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>356</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=vinhhn3')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>49</td>
+						<td>Ngô Hoàng Gia</td>
+						<td>gianh4</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b8d6dfd7d0d7d9d6dfdfd1d9f8dfd5d9d1d496dbd7d5">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e7afa8a6a9a0a0aea6a9a0a8a794908e89c9828392c98692">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="96d1fff7d8dea2d6f0f3b8f3f2e3b8e0f8">[email&#160;protected]</a></td>
+						<td>ICT</td>
+						<td>0876174385</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>48</td>
+						
+							<td><a href="uploads/gianh4.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=gianh4')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>50</td>
+						<td>Lê Văn MInh</td>
+						<td>minhlv15</td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b4c2d5dad9dddadc9ad8d1868082f4d3d9d5ddd89ad7dbd9">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="5835313630343d182b2f3136763d3c2d76392d">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="204d494e484c5611156046450e4544550e564e">[email&#160;protected]</a></td>
+						<td>ICT</td>
+						<td>0352353641</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>292</td>
+						
+							<td><a href="uploads/minhlv15.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=minhlv15')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>51</td>
+						<td>Hoàng Thanh  Hiền</td>
+						<td>hienht57</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="83ebeae6edebf7b6b4c3e5f3f7ade6e7f6adf5ed">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>090251522</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>144</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=hienht57')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>52</td>
+						<td>Trần Hà Uyên Thi</td>
+						<td>thithu</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="aac2cbdfd3cfc4dec2c3ded8cbc4ead9ddc3c484cfcedf84cbdf">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="2c5844455844596c4a5c5802494859025a42">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0833865358</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>36</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=thithu')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>53</td>
+						<td>Nguyễn Thị Thanh Mai</td>
+						<td>maintt50</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="4b262a22253f3f7e7b0b2d3b3f652e2f3e653d25">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>6</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=maintt50')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>54</td>
+						<td>Trần Thành Kha</td>
+						<td>khatt2</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="355e5d54414107755345411b5051401b435b">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>180</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=khatt2')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>55</td>
+						<td>Nguyễn Minh Ký</td>
+						<td>kynm</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="86edffe8ebc6e0f6f2a8e3e2f3a8f0e8">[email&#160;protected]</a></td>
+						<td>VOV</td>
+						<td>0356026830</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>703</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=kynm')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>56</td>
+						<td>Võ Quốc Trình</td>
+						<td>trinhvq</td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="403432292e28362f003337292e6e2524356e2135">[email&#160;protected]</a></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="cbbfb9a2a5a3bdba8badbbbfe5aeafbee5bda5">[email&#160;protected]</a></td>
+						<td>CS</td>
+						<td>0905558805</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>120</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=trinhvq')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>57</td>
+						<td>Đặng Phước Nhật</td>
+						<td>nhatdp</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="83edebe2f7e7f3c3e5f3f7ade6e7f6adf5ed">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>226</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=nhatdp')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>58</td>
+						<td>Nguyễn Phong Sơn</td>
+						<td>sonnp5</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e2918d8c8c92d7a2849296cc878697cc948c">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>178</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=sonnp5')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>59</td>
+						<td>Phan Thị Kim Dung</td>
+						<td>dungptk8</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d8bcadb6bfa8acb3e098bea8acf6bdbcadf6aeb6">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>40</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=dungptk8')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>60</td>
+						<td>Trần Thị Việt Hà</td>
+						<td>hattv7</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d0b8b1a4a4a6e790b6a0a4feb5b4a5fea6be">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>144</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=hattv7')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>61</td>
+						<td>Trần Thị Xuân Trâm</td>
+						<td>tramttx2</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="8ffbfdeee2fbfbf7bdcfe9fffba1eaebfaa1f9e1">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0397420101</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>39</td>
+						
+							<td><a href="uploads/tramttx2.pdf" target="_blank"> View</a></td>
+						<td><a href="javascript:openpage('edit.php?user_code=tramttx2')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>62</td>
+						<td>Nguyễn Huy Khang Ninh</td>
+						<td>ninhnhk</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="a6c8cfc8cec8cecde6c0d6d288c3c2d388d0c8">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>153</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=ninhnhk')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>63</td>
+						<td>Phạm Minh Thy Vân</td>
+						<td>vanpmt</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fc8a9d928c9188bc9a8c88d2999889d28a92">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>36</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=vanpmt')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>64</td>
+						<td>Nguyễn Hồng Tiểu Minh</td>
+						<td>minhnht4</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fd90949395939589c9bd9b8d89d3989988d38b93">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>57</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=minhnht4')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>65</td>
+						<td>Trần Thế Vũ</td>
+						<td>vutt31</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="35434041410604755345411b5051401b435b">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>96</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=vutt31')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>66</td>
+						<td>Trương Đinh Quốc Bảo</td>
+						<td>baotdq2</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="9af8fbf5eefeeba8dafceaeeb4fffeefb4ecf4">[email&#160;protected]</a></td>
+						<td>Business</td>
+						<td>0905915510</td>
+						
+						<td>Lecturers</td>
+						<td>Doctor</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>69</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=baotdq2')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>67</td>
+						<td>Lê Ngọc Tú</td>
+						<td>00387260</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e397968f8dd2d2a3859397cd868796cd958d">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0825271167</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00387260')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>68</td>
+						<td>Nguyễn Thị Phương Hà</td>
+						<td>00263182</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="5b333a352f2b621b3d2b2f753e3f2e752d35">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0387880882</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00263182')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>69</td>
+						<td>Võ Vân Anh</td>
+						<td>00387259</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="593837312f2f6a6a193f292d773c3d2c772f37">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0839838917</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00387259')">Edit</a></td>
+						</tr>
+												<tr>
+						<td>70</td>
+						<td>Thân Thị Tú Anh</td>
+						<td>00387255</td>
+						<td></td>
+						<td></td>
+						<td><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fb9a95938f8f8fc9cbbb9d8b8fd59e9f8ed58d95">[email&#160;protected]</a></td>
+						<td>GC</td>
+						<td>0788663488</td>
+						
+						<td>Lecturers</td>
+						<td>Master</td>
+						<td></td>
+						<td>Parttime</td>
+						<td>0</td>
+						
+							<td></td>
+						<td><a href="javascript:openpage('edit.php?user_code=00387255')">Edit</a></td>
+						</tr>
+									
+		</tbody>
+	</table>
+			
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8f6a8e5e00214bd08801cf160ca69bf7","r":1,"spa":2}' crossorigin="anonymous"></script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script>
