@@ -15,6 +15,7 @@ import { isStudentActiveStatus } from '../reschedule/conflictChecker';
 import { formatTermMmmYy } from './slotRules';
 import {
   loadCoreAllOfferings,
+  loadCoreClassEnrollments,
   loadCorePeopleFull,
 } from '../../services/coreAcademicService';
 
@@ -120,9 +121,9 @@ function deriveLecturerKeyFromEmailFpt(emailFpt: unknown): string {
 
 /**
  * READ-ONLY source loader for Class Arrangement.
- * Reads ONLY from: `lecturer`, `course_list`, `std_list`.
+ * Reads ONLY from: `core_people`, `core_class_offerings`, `core_class_enrollments`.
  * Never mutates any of these tables.
- * Detects and reports every `std_list.class` that does not match `course_list.class_name`.
+ * Detects and reports every `core_class_enrollments.class_name` that does not match `core_class_offerings.class_name`.
  */
 export async function fetchArrangementSources(): Promise<ArrangementSourceBundle> {
   if (!isSupabaseConfigured()) {
@@ -144,16 +145,9 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
   const [coreLecRes, coreCourseRes, stdRes] = await Promise.all([
     loadCorePeopleFull().catch(() => ({ rows: [], source: 'core' as const })),
     loadCoreAllOfferings().catch(() => ({ rows: [], source: 'core' as const })),
-    fetchAll<any>(async (from, to) => {
-      const res = await (supabase as any)
-        .from('std_list')
-        .select('id, semester, year, half, class, std_id_vn, name, status')
-        .order('id', { ascending: true })
-        .range(from, to);
-      return { data: res.data ?? null, error: res.error };
-    }).catch((err) => {
-      stdListError = err?.message || 'Lỗi tải bảng std_list';
-      return [] as any[];
+    loadCoreClassEnrollments().catch((err) => {
+      stdListError = err?.message || 'Lỗi tải bảng core_class_enrollments';
+      return [];
     }),
   ]);
 
@@ -188,7 +182,7 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
     a.full_name.localeCompare(b.full_name, 'vi')
   );
 
-  // 2. Match std_list.class against core_class_offerings.class_name (and report every mismatch)
+  // 2. Match core_class_enrollments.class_name against core_class_offerings.class_name (and report every mismatch)
   const courseByClassKey = new Map<string, { subjectCode: string; className: string }>();
   for (const c of rawCourses) {
     const className = String(c.class_name || '').trim();
@@ -206,8 +200,8 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
   >();
 
   for (const row of rawStdList) {
-    const rawClass = String(row.class || '').trim();
-    const studentId = String(row.std_id_vn || '').trim().toUpperCase();
+    const rawClass = String(row.class_name || '').trim();
+    const studentId = String(row.student_code || '').trim().toUpperCase();
     const status = String(row.status || '').trim();
     const classKey = normalizeClassKey(rawClass);
 
@@ -276,7 +270,7 @@ export async function fetchArrangementSources(): Promise<ArrangementSourceBundle
   const stdListWarning =
     stdListError ||
     (rawCourses.length > 0 && rawStdList.length === 0
-      ? 'Bảng std_list trả về 0 dòng — kiểm tra RLS policy SELECT trên std_list.'
+      ? 'Bảng core_class_enrollments trả về 0 dòng — kiểm tra migration hoặc RLS policy SELECT trên core_class_enrollments.'
       : null);
 
   return {

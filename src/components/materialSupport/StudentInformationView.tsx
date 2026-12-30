@@ -187,7 +187,7 @@ export const StudentInformationView: React.FC<StudentInformationViewProps> = ({
     } catch (err: any) {
       setClassesByStudent(new Map());
       setEnrollmentError(
-        err?.message || `Không thể tải danh sách lớp kỳ ${term.label} từ std_list.`
+        err?.message || `Không thể tải danh sách lớp kỳ ${term.label} từ core_class_enrollments.`
       );
     } finally {
       setIsLoadingEnrollments(false);
@@ -556,7 +556,7 @@ export const StudentInformationView: React.FC<StudentInformationViewProps> = ({
         description={
           <>
             Danh sách thông tin liên hệ sinh viên từ <code className="font-mono text-ink-primary">core_students</code> kèm lớp đang học tại kỳ{' '}
-            <strong className="text-ink-primary">{currentTermDisplay}</strong> từ <code className="font-mono text-ink-primary">std_list</code>. Không hiển thị CCCD hay SĐT phụ huynh.
+            <strong className="text-ink-primary">{currentTermDisplay}</strong> từ <code className="font-mono text-ink-primary">core_class_enrollments</code>. Không hiển thị CCCD hay SĐT phụ huynh.
           </>
         }
         actions={

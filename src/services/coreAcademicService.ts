@@ -1,7 +1,7 @@
 /**
  * Shared read layer for the normalized academic schema:
  * terms, core_students, core_people, core_courses, core_class_offerings,
- * core_class_lecturers, core_transcripts, and std_list.
+ * core_class_lecturers, core_class_enrollments, and core_transcripts.
  */
 import { Student } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
@@ -224,8 +224,96 @@ export async function loadCoreClassesByTerm(term: CoreTermOption): Promise<{
   }
 }
 
+export interface CoreClassEnrollmentRow {
+  id: string;
+  offering_id: string | null;
+  term_code: string;
+  semester: string;
+  year: number | null;
+  half: string;
+  class_name: string;
+  student_code: string;
+  student_login: string;
+  student_code_au: string;
+  full_name: string;
+  joint_date: string;
+  status: string;
+  fee: string;
+}
+
+export interface LoadCoreEnrollmentsOptions {
+  termCode?: string;
+  semester?: string;
+  year?: number;
+  half?: string;
+  className?: string;
+  signal?: AbortSignal;
+}
+
 /**
- * Loads enrolled students for a class from `std_list` and enriches names from `core_students`.
+ * Loads normalized class enrollment rows from `public.core_class_enrollments`.
+ */
+export async function loadCoreClassEnrollments(
+  options?: LoadCoreEnrollmentsOptions
+): Promise<CoreClassEnrollmentRow[]> {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Chưa cấu hình kết nối Supabase.');
+  }
+
+  const termCode =
+    options?.termCode?.trim() ||
+    (options?.semester && options?.year
+      ? formatSemesterYearToMmmYy(normalizeSeasonName(options.semester), options.year)
+      : '');
+  const half = options?.half?.trim() || '';
+  const className = options?.className?.trim() || '';
+
+  const rows = await fetchAllRows<any>((from, to) => {
+    let q = supabase
+      .from('core_class_enrollments')
+      .select(
+        'id, offering_id, term_code, semester, year, half, class_name, student_code, student_login, student_code_au, full_name, joint_date, status, fee'
+      )
+      .order('id', { ascending: true })
+      .range(from, to);
+
+    if (termCode) {
+      q = q.eq('term_code', termCode);
+    } else if (options?.semester && options?.year) {
+      q = q.ilike('semester', normalizeSeasonName(options.semester)).eq('year', options.year);
+    }
+    if (half) {
+      q = q.ilike('half', half);
+    }
+    if (className) {
+      q = q.ilike('class_name', className);
+    }
+    if (options?.signal) {
+      q = q.abortSignal(options.signal);
+    }
+    return q;
+  });
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    offering_id: r.offering_id ? String(r.offering_id) : null,
+    term_code: String(r.term_code || termCode || '').trim(),
+    semester: String(r.semester || '').trim(),
+    year: r.year != null ? Number(r.year) : null,
+    half: String(r.half || '').trim(),
+    class_name: String(r.class_name || '').trim(),
+    student_code: String(r.student_code || '').trim().toUpperCase(),
+    student_login: String(r.student_login || '').trim().toLowerCase(),
+    student_code_au: String(r.student_code_au || '').trim(),
+    full_name: String(r.full_name || '').trim(),
+    joint_date: r.joint_date ? String(r.joint_date).trim() : '',
+    status: String(r.status || '').trim(),
+    fee: String(r.fee || '').trim(),
+  }));
+}
+
+/**
+ * Loads enrolled students for a class from `core_class_enrollments` and enriches names from `core_students`.
  */
 export async function loadCoreClassStudents(
   term: CoreTermOption,
@@ -237,27 +325,19 @@ export async function loadCoreClassStudents(
     throw new Error('Chưa cấu hình kết nối Supabase.');
   }
 
-  const rows = await fetchAllRows<{
-    id: number | string;
-    class: string | null;
-    std_id_vn: string | null;
-    name: string | null;
-    status: string | null;
-  }>((from, to) =>
-    supabase
-      .from('std_list')
-      .select('id, class, std_id_vn, name, status')
-      .ilike('semester', term.semester)
-      .eq('year', term.year)
-      .ilike('class', className)
-      .order('std_id_vn', { ascending: true })
-      .range(from, to)
-  );
+  const rows = await loadCoreClassEnrollments({
+    termCode: term.termCode,
+    semester: term.semester,
+    year: term.year,
+    className,
+  });
+
+  rows.sort((a, b) => a.student_code.localeCompare(b.student_code));
 
   const codesNeedingLookup = Array.from(
     new Set(
       rows
-        .map((r) => String(r.std_id_vn || '').trim().toUpperCase())
+        .map((r) => r.student_code)
         .filter((code) => {
           if (!code) return false;
           const local = studentLookup?.get(code);
@@ -293,24 +373,24 @@ export async function loadCoreClassStudents(
   const seen = new Set<string>();
   const result: CoreClassStudent[] = [];
   for (const row of rows) {
-    const studentId = String(row.std_id_vn || '').trim().toUpperCase();
+    const studentId = row.student_code;
     if (!studentId) continue;
     if (deduplicate && seen.has(studentId)) continue;
     seen.add(studentId);
     const localMeta = studentLookup?.get(studentId);
     const remoteMeta = coreStudentMeta.get(studentId);
     const fullName =
-      String(row.name || '').trim() ||
+      row.full_name ||
       localMeta?.full_name?.trim() ||
       remoteMeta?.fullName ||
       undefined;
-    const classStatus = String(row.status || '').trim() || undefined;
+    const classStatus = row.status || undefined;
     const studentStatus = localMeta?.status?.trim() || remoteMeta?.status || undefined;
     result.push({
       id: `${studentId}-${row.id}`,
       studentId,
       fullName,
-      className: String(row.class || className).trim(),
+      className: row.class_name || className.trim(),
       status: studentStatus || classStatus,
       studentStatus,
       classStatus,
@@ -321,7 +401,7 @@ export async function loadCoreClassStudents(
 }
 
 /**
- * Loads enrolled class names grouped by uppercase `std_id_vn` for a given term from `std_list`.
+ * Loads enrolled class names grouped by uppercase `student_code` for a given term from `core_class_enrollments`.
  */
 export async function loadCoreTermEnrollmentsByStudent(
   term: CoreTermOption
@@ -330,25 +410,18 @@ export async function loadCoreTermEnrollmentsByStudent(
     throw new Error('Chưa cấu hình kết nối Supabase.');
   }
 
-  const rows = await fetchAllRows<{
-    std_id_vn: string | null;
-    class: string | null;
-  }>((from, to) =>
-    supabase
-      .from('std_list')
-      .select('std_id_vn, class')
-      .ilike('semester', term.semester)
-      .eq('year', term.year)
-      .order('class', { ascending: true })
-      .range(from, to)
-  );
+  const rows = await loadCoreClassEnrollments({
+    termCode: term.termCode,
+    semester: term.semester,
+    year: term.year,
+  });
 
   const map = new Map<string, string[]>();
   const seenPerStudent = new Map<string, Set<string>>();
 
   for (const row of rows) {
-    const studentId = String(row.std_id_vn || '').trim().toUpperCase();
-    const className = String(row.class || '').trim();
+    const studentId = row.student_code;
+    const className = row.class_name;
     if (!studentId || !className) continue;
     const classKey = className.toUpperCase();
 

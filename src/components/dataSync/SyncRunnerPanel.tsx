@@ -101,7 +101,7 @@ const MODULE_ITEMS: Array<{
   { key: 'offerings', label: 'Lớp, môn & phân công GV', hint: 'terms · core_courses · core_class_offerings · core_class_lecturers', group: 'core' },
   { key: 'lecturers', label: 'Giảng viên & nhân sự', hint: 'core_people', group: 'core' },
   { key: 'students', label: 'Hồ sơ & trạng thái SV', hint: 'core_students', group: 'core' },
-  { key: 'roster', label: 'DS SV theo lớp', hint: 'std_list', group: 'ops' },
+  { key: 'roster', label: 'DS SV theo lớp', hint: 'core_class_enrollments', group: 'core' },
   { key: 'schedule', label: 'Lịch học từng buổi', hint: 'sched_list', group: 'ops' },
   { key: 'attendance', label: 'Điểm danh chi tiết', hint: 'attendance', group: 'ops' },
   { key: 'preterm', label: 'PreTerm Fail', hint: 'preterm_fail', group: 'ops' },

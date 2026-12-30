@@ -14,6 +14,7 @@ import {
 } from '../../types/reschedule';
 import {
   loadCoreAllOfferings,
+  loadCoreClassEnrollments,
   loadCoreOfferingsForTerm,
   loadCorePeopleFull,
 } from '../../services/coreAcademicService';
@@ -281,7 +282,7 @@ export function buildStudentDirectoryFromDataset(dataset: DatasetState): {
 }
 
 /**
- * Loads term timetable (`sched_list`), class enrollments (`std_list`), class metadata (`core_class_offerings` + `core_courses`),
+ * Loads term timetable (`sched_list`), class enrollments (`core_class_enrollments`), class metadata (`core_class_offerings` + `core_courses`),
  * and people (`core_people`) using the main app's shared Supabase client, while enriching student records
  * directly from the main app's `dataset`. Results and lecturers are cached per term in memory.
  */
@@ -323,10 +324,15 @@ export async function syncRescheduleTermData(
       'id, semester, year, half, class, lec_sequence, desc, date, slot, lecturer1, lecturer2, room, created_at, updated_at',
       { signal: options.signal, termFilter }
     ),
-    fetchTablePaginated<any>(
-      'std_list',
-      'id, semester, year, half, class, user, std_id_vn, std_id_aus, name, joint_date, status, fee',
-      { signal: options.signal, termFilter }
+    loadCoreClassEnrollments(
+      term
+        ? {
+            semester: term.semester,
+            year: term.year,
+            half: term.half,
+            signal: options.signal,
+          }
+        : { signal: options.signal }
     ),
     needLecturers ? loadCorePeopleFull() : Promise.resolve(null),
   ]);
@@ -460,20 +466,20 @@ export async function syncRescheduleTermData(
   });
 
   const students: RescheduleStudent[] = rawStudents.map((row) => {
-    const studentId = (row.std_id_vn ?? '').trim();
-    const fullName = (row.name ?? '').trim();
-    const className = (row.class ?? '').trim();
+    const studentId = (row.student_code ?? '').trim();
+    const fullName = (row.full_name ?? '').trim();
+    const className = (row.class_name ?? '').trim();
     const status = (row.status ?? '').trim();
-    const username = (row.user ?? '').trim() || undefined;
-    const studentIdAU = (row.std_id_aus ?? '').trim() || undefined;
+    const username = (row.student_login ?? '').trim() || undefined;
+    const studentIdAU = (row.student_code_au ?? '').trim() || undefined;
 
     if (!className) {
       warnings.push({
-        table: 'std_list',
+        table: 'core_class_enrollments',
         rowId: String(row.id),
-        field: 'class',
+        field: 'class_name',
         rawValue: '',
-        message: `Sinh viên ${studentId || row.id} (${fullName || 'Chưa rõ tên'}) thiếu tên lớp (class).`,
+        message: `Sinh viên ${studentId || row.id} (${fullName || 'Chưa rõ tên'}) thiếu tên lớp (class_name).`,
       });
     }
 
@@ -531,7 +537,7 @@ export async function syncRescheduleTermData(
 
   const stdListRlsWarning =
     courses.length > 0 && students.length === 0
-      ? 'Bảng std_list trả về 0 dòng dù đã có lớp trong core_class_offerings — kiểm tra policy SELECT trên std_list.'
+      ? 'Bảng core_class_enrollments trả về 0 dòng dù đã có lớp trong core_class_offerings — kiểm tra policy SELECT hoặc migration trên core_class_enrollments.'
       : null;
 
   const result: RescheduleSyncResult = {

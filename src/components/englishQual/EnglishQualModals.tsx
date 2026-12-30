@@ -650,22 +650,27 @@ function parseExcelDateCell(raw: unknown): string | null {
   return null;
 }
 
+function normalizeHeaderKey(raw: string): string {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
 function findColumnVal(row: Record<string, unknown>, aliases: string[]): unknown {
   const keys = Object.keys(row);
   for (const alias of aliases) {
-    const normAlias = alias.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const matchKey = keys.find(
-      (k) => k.toLowerCase().replace(/[^a-z0-9]/g, '') === normAlias
-    );
+    const normAlias = normalizeHeaderKey(alias);
+    const matchKey = keys.find((k) => normalizeHeaderKey(k) === normAlias);
     if (matchKey !== undefined) return row[matchKey];
   }
   for (const alias of aliases) {
-    const normAlias = alias.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normAlias = normalizeHeaderKey(alias);
     // Skip substring fallback for very short aliases (e.g. 'l', 'r', 'w', 's')
     if (normAlias.length < 3) continue;
-    const matchKey = keys.find((k) =>
-      k.toLowerCase().replace(/[^a-z0-9]/g, '').includes(normAlias)
-    );
+    const matchKey = keys.find((k) => normalizeHeaderKey(k).includes(normAlias));
     if (matchKey !== undefined) return row[matchKey];
   }
   return undefined;
@@ -872,9 +877,16 @@ export const EnglishQualImportModal: React.FC<EnglishQualImportModalProps> = ({
           .toUpperCase();
         if (!rawCode) continue;
         const rawType = String(
-          findColumnVal(r, ['certificatetype', 'type', 'loaibang', 'loaicert', 'certificate', 'bang']) || 'IELTS'
-        );
-        const certType = normalizeCertTypeInput(rawType) ?? 'OTHER';
+          findColumnVal(r, [
+            'certificatetype',
+            'type',
+            'loaibang',
+            'loaicert',
+            'loaichungchi',
+            'certificate',
+          ]) || ''
+        ).trim();
+        const certType = rawType ? (normalizeCertTypeInput(rawType) ?? 'OTHER') : 'IELTS';
         const valOrNull = (v: unknown) => {
           const s = String(v ?? '').trim();
           return s || null;

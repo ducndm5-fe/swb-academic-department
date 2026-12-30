@@ -252,7 +252,7 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealthReport> {
     { name: 'sequence_mapping', label: 'Ma trận lộ trình 9 kỳ' },
     { name: 'ne_plans', label: 'Kế hoạch lộ trình NE Plan' },
     { name: 'sched_list', label: 'Lịch học chi tiết từng buổi' },
-    { name: 'std_list', label: 'Danh sách sinh viên theo lớp' },
+    { name: 'core_class_enrollments', label: 'Danh sách sinh viên theo lớp' },
     { name: 'attendance', label: 'Điểm danh theo ngày' },
     { name: 'class_arrangement', label: 'Phương án xếp lớp học kỳ mới' },
     { name: 'vov_exemptions', label: 'Quản lý miễn giảm & bằng chứng VOV' },

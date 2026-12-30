@@ -182,7 +182,7 @@ export interface TermOption {
 }
 
 export interface DataQualityWarning {
-  table: 'sched_list' | 'course_list' | 'std_list' | 'lecturer';
+  table: 'sched_list' | 'course_list' | 'std_list' | 'core_class_enrollments' | 'lecturer';
   rowId?: string;
   field?: string;
   rawValue?: string;

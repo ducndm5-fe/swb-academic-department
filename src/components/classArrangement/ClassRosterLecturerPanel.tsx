@@ -263,7 +263,7 @@ export const ClassRosterLecturerPanel: React.FC<ClassRosterLecturerPanelProps> =
     const fromStdList = stdListBySubject.get(activeClass.unit_code.toUpperCase()) || [];
     if (fromStdList.length === 0) return;
     updateActiveStudentIds([...activeClass.student_ids, ...fromStdList]);
-    setAddFeedback(`Đã gộp ${fromStdList.length} sinh viên đang ghi danh ${activeClass.unit_code} từ std_list.`);
+    setAddFeedback(`Đã gộp ${fromStdList.length} sinh viên đang ghi danh ${activeClass.unit_code} từ core_class_enrollments.`);
     setTimeout(() => setAddFeedback(null), 3500);
   };
 
@@ -679,9 +679,9 @@ export const ClassRosterLecturerPanel: React.FC<ClassRosterLecturerPanelProps> =
                         variant="ghost"
                         size="sm"
                         onClick={handleLoadFromStdList}
-                        title="Gộp thêm sinh viên đang học môn này từ std_list (chỉ đọc)"
+                        title="Gộp thêm sinh viên đang học môn này từ core_class_enrollments (chỉ đọc)"
                       >
-                        <span>+ Từ std_list ({stdListForActiveUnit.length})</span>
+                        <span>+ Từ DS ghi danh ({stdListForActiveUnit.length})</span>
                       </Button>
                     )}
                   </div>

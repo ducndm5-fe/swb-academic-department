@@ -960,7 +960,7 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
               size="sm"
               onClick={loadSources}
               disabled={sourcesLoading}
-              title="Đọc lại giảng viên, std_list và course_list từ Supabase"
+              title="Đọc lại giảng viên, core_class_enrollments và core_class_offerings từ Supabase"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${sourcesLoading ? 'animate-spin' : ''}`} />
               <span>Làm mới nguồn</span>
@@ -1158,13 +1158,13 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
               <AlertTriangle className="w-4 h-4 text-status-warning shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold text-status-warning">
-                  Cảnh báo đối chiếu <code className="font-mono">std_list</code> vs <code className="font-mono">core_class_offerings</code>:
+                  Cảnh báo đối chiếu <code className="font-mono">core_class_enrollments</code> vs <code className="font-mono">core_class_offerings</code>:
                 </span>{' '}
                 {sources.stdListWarning ? (
                   <span>{sources.stdListWarning}</span>
                 ) : (
                   <span>
-                    Phát hiện <strong className="font-mono tabular-nums">{sources.stdListMismatches.length}</strong> tên lớp trong <code className="font-mono">std_list</code> không khớp với <code className="font-mono">core_class_offerings.class_name</code>.
+                    Phát hiện <strong className="font-mono tabular-nums">{sources.stdListMismatches.length}</strong> tên lớp trong <code className="font-mono">core_class_enrollments</code> không khớp với <code className="font-mono">core_class_offerings.class_name</code>.
                   </span>
                 )}
               </div>
@@ -1187,7 +1187,7 @@ export const ClassArrangementView: React.FC<ClassArrangementViewProps> = ({ data
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead className="bg-surface-subtle text-ink-secondary font-semibold border-b border-border-hairline">
                   <tr>
-                    <th className="py-1.5 px-2.5">Tên lớp trong std_list</th>
+                    <th className="py-1.5 px-2.5">Tên lớp trong core_class_enrollments</th>
                     <th className="py-1.5 px-2.5">Kỳ ghi nhận</th>
                     <th className="py-1.5 px-2.5 text-right">Số SV</th>
                     <th className="py-1.5 px-2.5">Mã SV mẫu</th>

@@ -1415,10 +1415,7 @@ export async function runSwin360Sync(
 
         scrapedTerms.set(t.label, out);
 
-        // Push active operational tables
-        if (options.modules.roster) {
-          await safeTermReplace(t.season, t.year, t.label, 'std_list', out.students);
-        }
+        // Push active operational tables (roster is synced to core_class_enrollments in Phase 5 after core_class_offerings)
         if (options.modules.schedule) {
           await safeTermReplace(t.season, t.year, t.label, 'sched_list', out.schedule);
         }
@@ -2404,6 +2401,145 @@ export async function runSwin360Sync(
             });
           }
           await safeCoreUpsert('core_class_lecturers', joinRecords, 'offering_id,lecturer_handle');
+        }
+      }
+
+      // 4. core_class_enrollments (replaces legacy std_list, linked to core_class_offerings.id)
+      if (options.modules.roster && scrapedTerms.size > 0) {
+        for (const [termLabel, payload] of scrapedTerms.entries()) {
+          totalScraped += payload.students.length;
+          if (payload.students.length === 0) {
+            tablesSkipped += 1;
+            emit({
+              type: 'table',
+              table: 'core_class_enrollments',
+              layer: 'core',
+              term: termLabel,
+              scraped: 0,
+              written: 0,
+              status: 'skipped',
+              message: '0 dòng cào được → giữ nguyên dữ liệu hiện có',
+            });
+            if (!options.dryRun) {
+              await writeSyncLog(
+                supabase,
+                'core_class_enrollments',
+                0,
+                'skipped',
+                '0 rows scraped',
+                payload.season,
+                payload.year
+              );
+            }
+            continue;
+          }
+
+          if (options.dryRun) {
+            tablesOk += 1;
+            emit({
+              type: 'table',
+              table: 'core_class_enrollments',
+              layer: 'core',
+              term: termLabel,
+              scraped: payload.students.length,
+              written: 0,
+              status: 'dry_run',
+              message: 'Chạy thử (chưa ghi DB / nối FK offering_id)',
+            });
+            continue;
+          }
+
+          try {
+            const offeringIdMap = new Map<string, string>();
+            const { data: offRows } = await supabase
+              .from('core_class_offerings')
+              .select('id, class_name')
+              .eq('term_code', payload.termCode);
+            for (const row of offRows || []) {
+              const key = String(row.class_name || '').trim().toUpperCase();
+              if (key) offeringIdMap.set(key, String(row.id));
+            }
+
+            const enrollmentRows: Array<Record<string, unknown>> = payload.students.map((st) => {
+              const className = String(st.class || '').trim();
+              const offeringId = className
+                ? offeringIdMap.get(className.toUpperCase()) || null
+                : null;
+              return {
+                offering_id: offeringId,
+                term_code: payload.termCode,
+                semester: payload.season,
+                year: payload.year,
+                half: st.half ? String(st.half).trim() : DEFAULT_HALF,
+                class_name: className,
+                student_code: st.std_id_vn ? String(st.std_id_vn).trim().toUpperCase() : null,
+                student_login: st.user ? String(st.user).trim().toLowerCase() : null,
+                student_code_au: st.std_id_aus ? String(st.std_id_aus).trim() : null,
+                full_name: st.name ? String(st.name).trim() : null,
+                joint_date: st.joint_date || null,
+                status: st.status ? String(st.status).trim() : null,
+                fee: st.fee ? String(st.fee).trim() : null,
+              };
+            });
+
+            const { error: delErr } = await supabase
+              .from('core_class_enrollments')
+              .delete()
+              .eq('term_code', payload.termCode);
+            if (delErr) throw new Error(delErr.message);
+
+            const count = await insertBatches(
+              supabase,
+              'core_class_enrollments',
+              enrollmentRows,
+              options.signal
+            );
+            totalWritten += count;
+            tablesOk += 1;
+            const linkedCount = enrollmentRows.filter((r) => Boolean(r.offering_id)).length;
+            emit({
+              type: 'table',
+              table: 'core_class_enrollments',
+              layer: 'core',
+              term: termLabel,
+              scraped: payload.students.length,
+              written: count,
+              status: 'ok',
+              message: `Đã làm mới theo kỳ (${linkedCount}/${count} dòng gắn offering_id)`,
+            });
+            await writeSyncLog(
+              supabase,
+              'core_class_enrollments',
+              count,
+              'success',
+              `term_refresh (linked=${linkedCount})`,
+              payload.season,
+              payload.year
+            );
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg === 'ABORTED') throw err;
+            tablesError += 1;
+            emit({
+              type: 'table',
+              table: 'core_class_enrollments',
+              layer: 'core',
+              term: termLabel,
+              scraped: payload.students.length,
+              written: 0,
+              status: 'error',
+              message: msg.slice(0, 180),
+            });
+            await writeSyncLog(
+              supabase,
+              'core_class_enrollments',
+              0,
+              'error',
+              msg,
+              payload.season,
+              payload.year
+            );
+          }
         }
       }
 

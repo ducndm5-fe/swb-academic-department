@@ -32,6 +32,7 @@ import { formatSemesterYearToMmmYy, normalizeSeasonName } from '../utils/gcedSur
 import { fetchAll } from '../utils/supabaseLoader';
 import {
   loadCoreAllOfferings,
+  loadCoreClassEnrollments,
   loadCoreOfferingsForTerm,
   loadCorePeopleFull,
 } from './coreAcademicService';
@@ -541,15 +542,11 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
         .order('id', { ascending: true })
         .range(from, to)
     ),
-    fetchAll<any>((from, to) =>
-      supabase
-        .from('std_list')
-        .select('id, class, user, std_id_vn, name, status')
-        .ilike('semester', normSem)
-        .eq('year', term.year)
-        .order('id', { ascending: true })
-        .range(from, to)
-    ),
+    loadCoreClassEnrollments({
+      termCode: term.termCode,
+      semester: normSem,
+      year: term.year,
+    }),
     supabase.from('gced_lecturer_roles').select('*').eq('term_code', term.termCode),
     supabase
       .from('gced_tutoring_bookings')
@@ -802,11 +799,11 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
 
   const studentRosterMap = new Map<string, GcedStudentRosterItem>();
   for (const st of rawStudents || []) {
-    const norm = normalizeId(st.class);
+    const norm = normalizeId(st.class_name);
     if (!classesByNorm[norm]) continue;
     if (isInactiveStudentStatus(st.status)) continue;
-    const stCode = String(st.std_id_vn || '').trim();
-    const stLogin = String(st.user || '').trim();
+    const stCode = String(st.student_code || '').trim();
+    const stLogin = String(st.student_login || '').trim();
     const stKey = normalizeId(stCode) || normalizeId(stLogin);
     if (!stKey) continue;
     if (!classStudents.has(norm)) classStudents.set(norm, new Set());
@@ -818,7 +815,7 @@ export async function loadGcedAdminBundle(term: GcedTermOption): Promise<GcedAdm
         studentKey: stKey,
         studentCode: stCode || stKey,
         studentLogin: stLogin,
-        studentName: String(st.name || '').trim() || stLogin || stCode || stKey,
+        studentName: String(st.full_name || '').trim() || stLogin || stCode || stKey,
         className: classesByNorm[norm].className,
         lecturerHandles: [],
       });

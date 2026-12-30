@@ -62,8 +62,8 @@ interface EnglishQualViewProps {
 type EvalFilter = 'ALL' | 'HAS_CERT' | 'NEED_ACTION' | QualEvalStatus;
 type SortKey = 'code' | 'name' | 'status' | 'cert' | 'overall' | 'test_date' | 'eval';
 
-const STORAGE_KEY_SHOW_SCORES = 'eq_show_component_scores_v1';
-const STORAGE_KEY_SHOW_DATES = 'eq_show_dates_v1';
+const STORAGE_KEY_SHOW_SCORES = 'eq_show_component_scores_v2';
+const STORAGE_KEY_SHOW_DATES = 'eq_show_dates_v2';
 
 function readBoolStorage(key: string, fallback: boolean): boolean {
   try {
@@ -133,12 +133,12 @@ export const EnglishQualView: React.FC<EnglishQualViewProps> = ({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
 
-  // Column visibility toggles (persisted)
+  // Column visibility toggles (persisted, hidden by default)
   const [showComponentScores, setShowComponentScores] = useState<boolean>(() =>
-    readBoolStorage(STORAGE_KEY_SHOW_SCORES, true)
+    readBoolStorage(STORAGE_KEY_SHOW_SCORES, false)
   );
   const [showDates, setShowDates] = useState<boolean>(() =>
-    readBoolStorage(STORAGE_KEY_SHOW_DATES, true)
+    readBoolStorage(STORAGE_KEY_SHOW_DATES, false)
   );
 
   useEffect(() => {

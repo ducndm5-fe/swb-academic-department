@@ -239,7 +239,7 @@ export const DatabaseErdView: React.FC = () => {
               </div>
               <div className="absolute left-3 top-[426px] right-3 h-[210px] rounded-[var(--radius-lg)] border border-indigo-200/70 bg-indigo-50/15 pointer-events-none">
                 <span className="absolute bottom-2 left-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-indigo-700/75">
-                  Bảng nghiệp vụ (sched_list, std_list, attendance, preterm_fail, exemption)
+                  Bảng nghiệp vụ (sched_list, attendance, preterm_fail, exemption)
                 </span>
               </div>
 

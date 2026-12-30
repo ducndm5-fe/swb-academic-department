@@ -26,6 +26,7 @@ import { normalizeIdentifier } from '../utils/reschedule/dateUtils';
 import { parseSlotText } from '../utils/reschedule/scheduleLoader';
 import { fetchAll } from '../utils/supabaseLoader';
 import {
+  loadCoreClassEnrollments,
   loadCoreOfferingsForTerm,
   loadCorePeopleAsLecturerRows,
   loadCoreTerms,
@@ -174,15 +175,11 @@ export async function fetchExamScheduleTermBundle(
           .order('id', { ascending: true })
           .range(from, to)
       ),
-      fetchAll<any>((from, to) =>
-        supabase
-          .from('std_list')
-          .select('id, class, std_id_vn, name, status')
-          .ilike('semester', normSem)
-          .eq('year', term.year)
-          .order('id', { ascending: true })
-          .range(from, to)
-      ),
+      loadCoreClassEnrollments({
+        termCode: term.termCode,
+        semester: normSem,
+        year: term.year,
+      }),
       supabase
         .from('exam_schedules')
         .select('*')
@@ -299,12 +296,12 @@ export async function fetchExamScheduleTermBundle(
   // Build students grouped by normalized className
   const studentsByClass = new Map<string, ExamStudentRosterItem[]>();
   for (const row of rawStudents) {
-    const className = String(row.class || '').trim();
+    const className = String(row.class_name || '').trim();
     const normClass = normalizeIdentifier(className);
     if (!normClass) continue;
     const item: ExamStudentRosterItem = {
-      studentId: String(row.std_id_vn || '').trim().toUpperCase(),
-      fullName: String(row.name || '').trim(),
+      studentId: String(row.student_code || '').trim().toUpperCase(),
+      fullName: String(row.full_name || '').trim(),
       className,
       isActive: isStudentActiveStatus(String(row.status || '')),
     };
