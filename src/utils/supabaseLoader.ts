@@ -237,8 +237,6 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealthReport> {
   const userEmail = session?.user?.email || null;
 
   const targetTables = [
-    { name: 'posts', label: 'Bài viết / Showcase học vụ' },
-    { name: 'categories', label: 'Danh mục tin tức' },
     { name: 'terms', label: 'Kỳ học chuẩn' },
     { name: 'core_students', label: 'Hồ sơ & trạng thái SV' },
     { name: 'core_people', label: 'Giảng viên & nhân sự' },
@@ -279,9 +277,6 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealthReport> {
         });
       } else {
         const rows = count !== null && count !== undefined ? count : (data?.length || 0);
-        if (t.name === 'posts' && data && data.length > 0) {
-          samplePost = data[0];
-        }
         tableResults.push({
           tableName: t.name,
           label: t.label,
@@ -301,8 +296,7 @@ export async function checkSupabaseHealth(): Promise<SupabaseHealthReport> {
     }
   }
 
-  const academicTables = tableResults.filter(t => !['posts', 'categories'].includes(t.tableName));
-  const hasAcademicData = academicTables.some(t => t.rowCount > 0);
+  const hasAcademicData = tableResults.some(t => t.rowCount > 0);
 
   return {
     isConfigured: true,
