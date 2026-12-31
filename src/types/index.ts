@@ -109,6 +109,7 @@ export interface CourseInfo {
   level?: number;             // 1..4 (from Subj. List `level` column or inferred from code)
   isAdded?: boolean;          // true if manually Added off-sequence course
   sourceType?: 'off_sequence' | 'sequence' | 'standard' | string;
+  note?: string;
 }
 
 export type MinorUnitStatus = 'Active' | 'Phasing out' | 'Replacement' | string;
@@ -301,6 +302,7 @@ export type ActiveTab =
   | 'performance_report'
   | 'ne_plan'
   | 'transcript'
+  | 'course_sequence'
   | 'catalog'
   | 'failed'
   | 'planning'

@@ -26,6 +26,8 @@ import {
   getRuntimeMinorsCatalog,
   isBusStudent,
   getMinorSlotsForStudent,
+  buildSequenceScheduleIndex,
+  resolveMinorPhasingLifecycle,
 } from '../utils/minorRules';
 import { deriveEffectiveTerms } from './PathwayMatrix';
 import { normalizeTermToIntakeCode, resolveDefaultIntakeCode } from '../utils/mappingRules';
@@ -136,6 +138,10 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
   const effectiveMinorsCatalog = useMemo(() => {
     return minorsCatalog && minorsCatalog.length > 0 ? minorsCatalog : getRuntimeMinorsCatalog();
   }, [minorsCatalog]);
+
+  const minorScheduleIndex = useMemo(() => {
+    return buildSequenceScheduleIndex(sequenceSheets, currentTermInfo);
+  }, [sequenceSheets, currentTermInfo]);
 
   const minorCodeSet = useMemo(() => {
     return new Set(effectiveMinorsCatalog.map((m) => m.code.toUpperCase()));
@@ -535,12 +541,20 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                   <span>No student selected</span>
                 </div>
               )}
+              {currentTermInfo?.termCode && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-md)] bg-surface-subtle border border-border-hairline text-xs text-ink-secondary">
+                  <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                  <span>
+                    Xét lịch mở từ <strong className="font-mono text-ink-primary">{currentTermInfo.termCode}</strong>
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
           {effectiveMinorsCatalog.length === 0 ? (
             <div className="mt-6 p-8 text-center text-xs text-ink-muted bg-surface-subtle rounded-[var(--radius-lg)] border border-border-hairline">
-              Chưa có dữ liệu từ sheet <code className="font-mono font-bold">Minor</code> trong file mapping. Vui lòng nạp file <code className="font-mono">course_sequence_mapping.xlsx</code> có sheet Minor.
+              Chưa có dữ liệu Minor. Vui lòng thiết lập hoặc import sheet <code className="font-mono font-bold">Minor</code> tại tab <strong>Curriculum &amp; Planning → Course sequence</strong>.
             </div>
           ) : (
             <div className="mt-6 space-y-6">
@@ -651,22 +665,53 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                             const pathwayStatus = getCoursePathwayStatus(c.code);
                             const isPhasingOut = c.status.toLowerCase() === 'phasing out';
                             const isReplacement = c.status.toLowerCase() === 'replacement';
+                            const lifecycle = resolveMinorPhasingLifecycle(
+                              c.code,
+                              c.status,
+                              minorScheduleIndex
+                            );
+                            const isPhasedOutClosed = isPhasingOut && lifecycle.state === 'phased_out';
+                            const isPhasingTransition =
+                              isPhasingOut && lifecycle.state === 'active_transition';
+                            const isPhasingUnmapped = isPhasingOut && lifecycle.state === 'unmapped';
+
+                            const replacedLegacyLifecycle =
+                              isReplacement && c.replacesCode
+                                ? resolveMinorPhasingLifecycle(
+                                    c.replacesCode,
+                                    'Phasing out',
+                                    minorScheduleIndex
+                                  )
+                                : null;
+                            const isReplacementDeferred =
+                              isReplacement &&
+                              replacedLegacyLifecycle?.state === 'active_transition' &&
+                              pathwayStatus?.transcriptStatus !== 'Pass' &&
+                              pathwayStatus?.transcriptStatus !== 'Đang học';
 
                             return (
                               <tr
                                 key={`${minor.code}-${c.code}-${idx}`}
                                 onClick={() => onSelectCourse(c.code)}
                                 className={`cursor-pointer transition-colors ${
-                                  isPhasingOut
+                                  isPhasedOutClosed
                                     ? 'bg-slate-300/80 hover:bg-slate-300 text-slate-700'
+                                    : isReplacementDeferred
+                                    ? 'bg-slate-100/85 hover:bg-slate-100 text-slate-500'
+                                    : isPhasingTransition
+                                    ? 'bg-amber-50/45 hover:bg-amber-50/75'
                                     : 'hover:bg-surface-subtle/60'
                                 }`}
                               >
                                 <td className="py-3 px-3 text-center font-mono tabular-nums font-bold text-ink-secondary">
                                   <span
                                     className={`inline-flex items-center justify-center w-6 h-6 rounded-full border text-xs ${
-                                      isPhasingOut
+                                      isPhasedOutClosed
                                         ? 'bg-slate-400/50 border-slate-500/50 text-slate-800'
+                                        : isReplacementDeferred
+                                        ? 'bg-slate-200/70 border-slate-300 text-slate-500'
+                                        : isPhasingTransition
+                                        ? 'bg-amber-100 border-amber-300 text-amber-900'
                                         : 'bg-surface-subtle border-border-hairline text-ink-primary'
                                     }`}
                                   >
@@ -678,15 +723,23 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                   <div className="flex flex-col gap-1">
                                     <span
                                       className={
-                                        isPhasingOut
+                                        isPhasedOutClosed
                                           ? 'text-slate-700 line-through decoration-slate-600 decoration-[1.5px]'
+                                          : isReplacementDeferred
+                                          ? 'text-slate-500 hover:underline'
                                           : 'text-brand-red hover:underline'
                                       }
                                     >
                                       {c.code}
                                     </span>
                                     {c.replacesCode && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-normal text-status-completed">
+                                      <span
+                                        className={`inline-flex items-center gap-1 text-[10px] font-normal ${
+                                          isReplacementDeferred
+                                            ? 'text-slate-400'
+                                            : 'text-status-completed'
+                                        }`}
+                                      >
                                         <ArrowRightLeft className="w-2.5 h-2.5" />
                                         thay {c.replacesCode}
                                       </span>
@@ -694,7 +747,7 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                     {c.replacedByCode && (
                                       <span
                                         className={`inline-flex items-center gap-1 text-[10px] font-medium ${
-                                          isPhasingOut ? 'text-slate-700' : 'text-status-warning'
+                                          isPhasedOutClosed ? 'text-slate-700' : 'text-status-warning'
                                         }`}
                                       >
                                         → {c.replacedByCode}
@@ -705,7 +758,11 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
 
                                 <td
                                   className={`py-3 px-4 font-semibold ${
-                                    isPhasingOut ? 'text-slate-700' : 'text-ink-primary'
+                                    isPhasedOutClosed
+                                      ? 'text-slate-700'
+                                      : isReplacementDeferred
+                                      ? 'text-slate-500 font-medium'
+                                      : 'text-ink-primary'
                                   }`}
                                 >
                                   {c.name}
@@ -715,7 +772,9 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                   <div className="flex flex-col items-start gap-1">
                                     <StatusBadge
                                       variant={
-                                        c.role.toLowerCase().includes('bus-required')
+                                        isReplacementDeferred
+                                          ? 'neutral'
+                                          : c.role.toLowerCase().includes('bus-required')
                                           ? 'warning'
                                           : c.role.toLowerCase().includes('alternative')
                                           ? 'elective'
@@ -726,24 +785,59 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                     </StatusBadge>
                                     <StatusBadge
                                       variant={
-                                        isReplacement
-                                          ? 'completed'
-                                          : isPhasingOut
+                                        isReplacementDeferred
                                           ? 'neutral'
+                                          : isReplacement
+                                          ? 'completed'
+                                          : isPhasingTransition
+                                          ? 'warning'
+                                          : isPhasedOutClosed
+                                          ? 'neutral'
+                                          : isPhasingUnmapped
+                                          ? 'warning'
                                           : 'studying'
                                       }
                                       className={
-                                        isPhasingOut
+                                        isPhasedOutClosed
                                           ? 'bg-slate-700! text-slate-100! border-slate-700!'
+                                          : isReplacementDeferred
+                                          ? 'bg-slate-200/80! text-slate-600! border-slate-300!'
                                           : ''
                                       }
                                     >
-                                      {c.status}
+                                      {isPhasedOutClosed
+                                        ? 'Đã ngừng mở'
+                                        : isReplacementDeferred
+                                        ? 'Chờ thay thế'
+                                        : isPhasingTransition
+                                        ? 'Phasing out · còn mở'
+                                        : c.status}
                                     </StatusBadge>
+                                    {isPhasingTransition && lifecycle.lastScheduledTerm && (
+                                      <span className="text-[10px] font-mono text-amber-800 leading-tight">
+                                        Đến {lifecycle.lastScheduledTerm}
+                                      </span>
+                                    )}
+                                    {isReplacementDeferred &&
+                                      replacedLegacyLifecycle?.lastScheduledTerm && (
+                                        <span className="text-[10px] font-mono text-slate-500 leading-tight">
+                                          Sau {replacedLegacyLifecycle.lastScheduledTerm}
+                                        </span>
+                                      )}
+                                    {isPhasedOutClosed && lifecycle.lastScheduledTerm && (
+                                      <span className="text-[10px] font-mono text-slate-600 leading-tight">
+                                        Kỳ cuối: {lifecycle.lastScheduledTerm}
+                                      </span>
+                                    )}
+                                    {isPhasingUnmapped && (
+                                      <span className="text-[10px] text-ink-muted leading-tight">
+                                        Theo lịch mở thực tế
+                                      </span>
+                                    )}
                                   </div>
                                 </td>
 
-                                <td className="py-3 px-3 text-center">
+                                <td className={`py-3 px-3 text-center ${isReplacementDeferred ? 'opacity-65' : ''}`}>
                                   <div className="flex items-center justify-center gap-1 flex-wrap">
                                     {c.pathBus && (
                                       <StatusBadge variant="warning" mono>
@@ -760,7 +854,11 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
 
                                 <td
                                   className={`py-3 px-3 text-right font-mono tabular-nums font-medium ${
-                                    isPhasingOut ? 'text-slate-700' : 'text-ink-secondary'
+                                    isPhasedOutClosed
+                                      ? 'text-slate-700'
+                                      : isReplacementDeferred
+                                      ? 'text-slate-400'
+                                      : 'text-ink-secondary'
                                   }`}
                                 >
                                   {c.cps} CPS
@@ -769,8 +867,10 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                 <td className="py-3 px-4">
                                   <code
                                     className={`font-mono border px-2 py-0.5 rounded-[var(--radius-sm)] text-[11px] inline-block ${
-                                      isPhasingOut
+                                      isPhasedOutClosed
                                         ? 'bg-slate-200/85 border-slate-400/70 text-slate-700'
+                                        : isReplacementDeferred
+                                        ? 'bg-slate-100 border-slate-200 text-slate-500'
                                         : 'bg-surface-subtle border-border-hairline text-ink-secondary'
                                     }`}
                                   >
@@ -778,11 +878,15 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                   </code>
                                 </td>
 
-                                <td className="py-3 px-4">
+                                <td className={`py-3 px-4 ${isReplacementDeferred ? 'opacity-70' : ''}`}>
                                   {pathwayStatus === null ? (
                                     <span
                                       className={`font-mono text-base font-bold pl-3 ${
-                                        isPhasingOut ? 'text-slate-600' : 'text-ink-muted'
+                                        isPhasedOutClosed
+                                          ? 'text-slate-600'
+                                          : isReplacementDeferred
+                                          ? 'text-slate-400'
+                                          : 'text-ink-muted'
                                       }`}
                                     >
                                       —
@@ -845,20 +949,42 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
                                       <span>{pathwayStatus.termDisplay}</span>
                                     </span>
                                   ) : (
-                                    <span
-                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium border ${
-                                        isPhasingOut
-                                          ? 'bg-slate-200/85 text-slate-700 border-slate-400/70'
-                                          : 'bg-surface-subtle text-ink-primary border-border-hairline'
-                                      }`}
-                                    >
-                                      <Clock
-                                        className={`w-3.5 h-3.5 shrink-0 ${
-                                          isPhasingOut ? 'text-slate-600' : 'text-ink-muted'
+                                    <div className="flex flex-col items-start gap-1">
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-sm)] text-xs font-medium border ${
+                                          isPhasedOutClosed
+                                            ? 'bg-slate-200/85 text-slate-700 border-slate-400/70'
+                                            : isReplacementDeferred
+                                            ? 'bg-slate-100 text-slate-500 border-slate-200'
+                                            : isPhasingTransition
+                                            ? 'bg-amber-50 text-amber-900 border-amber-200'
+                                            : 'bg-surface-subtle text-ink-primary border-border-hairline'
                                         }`}
-                                      />
-                                      <span>{c.outsideArrangement}</span>
-                                    </span>
+                                      >
+                                        <Clock
+                                          className={`w-3.5 h-3.5 shrink-0 ${
+                                            isPhasedOutClosed
+                                              ? 'text-slate-600'
+                                              : isReplacementDeferred
+                                              ? 'text-slate-400'
+                                              : isPhasingTransition
+                                              ? 'text-amber-700'
+                                              : 'text-ink-muted'
+                                          }`}
+                                        />
+                                        <span>{c.outsideArrangement}</span>
+                                      </span>
+                                      {isPhasingTransition && lifecycle.upcomingSheetCodes.length > 0 && (
+                                        <span className="text-[10px] text-amber-800 px-1">
+                                          Còn trên mapping: {lifecycle.upcomingSheetCodes.join(', ')} (đến {lifecycle.lastScheduledTerm})
+                                        </span>
+                                      )}
+                                      {isReplacementDeferred && c.replacesCode && (
+                                        <span className="text-[10px] text-slate-500 px-1">
+                                          Chưa cần học — {c.replacesCode} vẫn mở đến {replacedLegacyLifecycle?.lastScheduledTerm}
+                                        </span>
+                                      )}
+                                    </div>
                                   )}
                                 </td>
                               </tr>

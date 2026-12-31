@@ -161,6 +161,56 @@
   animation: uiSlideLeft var(--transition-base) forwards;
 }
 
+/* Festive Tet 2027 portal animations (compositor-only, paused under prefers-reduced-motion) */
+@keyframes tetPetalFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--petal-opacity, 0.78);
+  }
+  50% {
+    transform: translate3d(var(--petal-drift, 32px), 52vh, 0) rotate(185deg);
+    opacity: var(--petal-opacity, 0.78);
+  }
+  92% {
+    opacity: var(--petal-opacity, 0.78);
+  }
+  100% {
+    transform: translate3d(var(--petal-end-drift, -18px), 112vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tetLanternSway {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+.animate-tet-petal {
+  animation-name: tetPetalFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.animate-tet-lantern {
+  transform-origin: top center;
+  animation: tetLanternSway 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-tet-lantern-delayed {
+  transform-origin: top center;
+  animation: tetLanternSway 6.8s ease-in-out -2.1s infinite;
+  will-change: transform;
+}
+
 /* Custom scrollbar for data tables and matrices */
 ::-webkit-scrollbar {
   width: 6px;

@@ -11,6 +11,7 @@ import { TranscriptTable } from './components/TranscriptTable';
 import { PathwayMatrix } from './components/PathwayMatrix';
 import { StudentListView } from './components/StudentListView';
 import { CourseCatalogView } from './components/CourseCatalogView';
+import { CourseSequenceView } from './components/courseSequence/CourseSequenceView';
 import { FailedStudentsView } from './components/FailedStudentsView';
 import { CoursePlanningView } from './components/CoursePlanningView';
 import { NEPlanView } from './components/NEPlanView';
@@ -132,6 +133,7 @@ function AcademicAppContent() {
     [navigate]
   );
 
+  const [hasVisitedCourseSequence, setHasVisitedCourseSequence] = useState<boolean>(false);
   const [hasVisitedReschedule, setHasVisitedReschedule] = useState<boolean>(false);
   const [hasVisitedClassArrangement, setHasVisitedClassArrangement] = useState<boolean>(false);
   const [hasVisitedExamSchedule, setHasVisitedExamSchedule] = useState<boolean>(false);
@@ -159,7 +161,9 @@ function AcademicAppContent() {
   const [pendingExamPrefill, setPendingExamPrefill] = useState<ExamDocumentsHandoff | null>(null);
 
   useEffect(() => {
-    if (activeView === 'reschedule') {
+    if (activeView === 'course_sequence') {
+      setHasVisitedCourseSequence(true);
+    } else if (activeView === 'reschedule') {
       setHasVisitedReschedule(true);
     } else if (activeView === 'class_arrangement') {
       setHasVisitedClassArrangement(true);
@@ -370,6 +374,7 @@ function AcademicAppContent() {
 
   const isStandaloneView =
     activeView === 'landing' ||
+    activeView === 'course_sequence' ||
     activeView === 'statistics_dashboard' ||
     activeView === 'high_school' ||
     activeView === 'fe_report' ||
@@ -463,6 +468,27 @@ function AcademicAppContent() {
         ) : (
         <>
         {activeView === 'landing' && <LandingView />}
+        {(hasVisitedCourseSequence || activeView === 'course_sequence') && (
+          <div
+            className={activeView === 'course_sequence' ? 'block' : 'hidden'}
+            aria-hidden={activeView !== 'course_sequence'}
+          >
+            <CourseSequenceView
+              dataset={dataset}
+              onUpdateDataset={(patch) => {
+                setDataset((prev) => ({
+                  ...prev,
+                  ...(patch.courseCatalog
+                    ? { courseCatalog: patch.courseCatalog, courseCount: patch.courseCatalog.size }
+                    : {}),
+                  ...(patch.sequenceSheets ? { sequenceSheets: patch.sequenceSheets } : {}),
+                  ...(patch.minorRows ? { minorRows: patch.minorRows } : {}),
+                  ...(patch.minorsCatalog ? { minorsCatalog: patch.minorsCatalog } : {}),
+                }));
+              }}
+            />
+          </div>
+        )}
         {(hasVisitedStatisticsDashboard || activeView === 'statistics_dashboard') && (
           <div
             className={activeView === 'statistics_dashboard' ? 'block' : 'hidden'}

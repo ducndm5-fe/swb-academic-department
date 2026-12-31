@@ -1332,3 +1332,146 @@ export function evaluateMinorEligibility(
     details: isCompleteSuccess ? successDetails : failureDetails,
   };
 }
+
+export type MinorPhasingLifecycleState =
+  | 'active_transition' // Marked Phasing out, but still scheduled on sequence_mapping from current term onward
+  | 'phased_out'        // Marked Phasing out, previously on sequence_mapping, no longer scheduled from current term onward
+  | 'unmapped';         // Marked Phasing out, never appears on the 7 main sequence_mapping sheets (off-sequence)
+
+export interface MinorCourseScheduleLifecycle {
+  unitCode: string;
+  isPhasingOut: boolean;
+  isOnAnyMapping: boolean;
+  hasUpcomingOffering: boolean;
+  lastScheduledTerm?: string;
+  lastScheduledOrder?: number;
+  upcomingTerms: string[];
+  upcomingSheetCodes: string[];
+  state?: MinorPhasingLifecycleState;
+}
+
+export interface SequenceCourseScheduleEntry {
+  lastTerm?: string;
+  lastOrder: number;
+  upcomingTerms: Map<string, number>;
+  upcomingSheets: Set<string>;
+  allCount: number;
+}
+
+/**
+ * Builds an index of every course code's scheduled terms across all sequence_mapping sheets,
+ * compared against currentTermInfo (falling back to current calendar season term).
+ */
+export function buildSequenceScheduleIndex(
+  sequenceSheets?: Map<string, SheetMapping>,
+  currentTermInfo?: { termCode?: string; termOrder?: number }
+): Map<string, SequenceCourseScheduleEntry> {
+  const index = new Map<string, SequenceCourseScheduleEntry>();
+  if (!sequenceSheets || sequenceSheets.size === 0) return index;
+
+  let refOrder = currentTermInfo?.termOrder;
+  if (!refOrder && currentTermInfo?.termCode) {
+    refOrder = parseSemToOrder(currentTermInfo.termCode)?.order;
+  }
+  if (!refOrder) {
+    const now = new Date();
+    const m = now.getMonth() + 1;
+    const seasonMonth = m <= 4 ? 1 : m <= 8 ? 5 : 9;
+    refOrder = now.getFullYear() * 12 + seasonMonth;
+  }
+
+  for (const [sheetCode, sheet] of sequenceSheets.entries()) {
+    for (const block of Object.values(sheet.intakes || {})) {
+      for (const term of block.terms || []) {
+        const termName = (term.termName || '').trim();
+        const termOrder = parseSemToOrder(termName)?.order;
+        if (!termName || !termOrder) continue;
+        for (const rawCourse of term.courses || []) {
+          const code = String(rawCourse || '').trim().toUpperCase();
+          if (!code || code === 'ELECTIVE' || code.includes('ELECTIVE')) continue;
+          let entry = index.get(code);
+          if (!entry) {
+            entry = {
+              lastTerm: undefined,
+              lastOrder: -1,
+              upcomingTerms: new Map<string, number>(),
+              upcomingSheets: new Set<string>(),
+              allCount: 0,
+            };
+            index.set(code, entry);
+          }
+          entry.allCount += 1;
+          if (termOrder > entry.lastOrder) {
+            entry.lastOrder = termOrder;
+            entry.lastTerm = termName;
+          }
+          if (termOrder >= refOrder) {
+            entry.upcomingTerms.set(termName, termOrder);
+            entry.upcomingSheets.add(sheetCode);
+          }
+        }
+      }
+    }
+  }
+
+  return index;
+}
+
+/**
+ * Resolves the effective lifecycle of a Minor course row using the DB status label
+ * combined with actual upcoming offerings in sequence_mapping.
+ */
+export function resolveMinorPhasingLifecycle(
+  unitCode: string,
+  status: string,
+  scheduleIndex: Map<string, SequenceCourseScheduleEntry>
+): MinorCourseScheduleLifecycle {
+  const cleanCode = unitCode.trim().toUpperCase();
+  const isPhasingOut = status.trim().toLowerCase() === 'phasing out';
+  const entry = scheduleIndex.get(cleanCode);
+
+  if (!isPhasingOut) {
+    return {
+      unitCode: cleanCode,
+      isPhasingOut: false,
+      isOnAnyMapping: Boolean(entry && entry.allCount > 0),
+      hasUpcomingOffering: Boolean(entry && entry.upcomingTerms.size > 0),
+      lastScheduledTerm: entry?.lastTerm,
+      lastScheduledOrder: entry && entry.lastOrder > 0 ? entry.lastOrder : undefined,
+      upcomingTerms: entry
+        ? Array.from(entry.upcomingTerms.entries())
+            .sort((a, b) => a[1] - b[1])
+            .map(([t]) => t)
+        : [],
+      upcomingSheetCodes: entry ? Array.from(entry.upcomingSheets).sort() : [],
+    };
+  }
+
+  if (!entry || entry.allCount === 0) {
+    return {
+      unitCode: cleanCode,
+      isPhasingOut: true,
+      isOnAnyMapping: false,
+      hasUpcomingOffering: false,
+      upcomingTerms: [],
+      upcomingSheetCodes: [],
+      state: 'unmapped',
+    };
+  }
+
+  const hasUpcoming = entry.upcomingTerms.size > 0;
+  return {
+    unitCode: cleanCode,
+    isPhasingOut: true,
+    isOnAnyMapping: true,
+    hasUpcomingOffering: hasUpcoming,
+    lastScheduledTerm: entry.lastTerm,
+    lastScheduledOrder: entry.lastOrder,
+    upcomingTerms: Array.from(entry.upcomingTerms.entries())
+      .sort((a, b) => a[1] - b[1])
+      .map(([t]) => t),
+    upcomingSheetCodes: Array.from(entry.upcomingSheets).sort(),
+    state: hasUpcoming ? 'active_transition' : 'phased_out',
+  };
+}
+

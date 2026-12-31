@@ -17,6 +17,7 @@ export const TAB_TO_PATH: Record<ActiveTab, string> = {
   canvas_access: '/canvas-access',
   pathway: '/pathway',
   transcript: '/transcript',
+  course_sequence: '/course-sequence',
   catalog: '/catalog',
   failed: '/failed-students',
   planning: '/course-planning',
@@ -64,7 +65,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'planning',
     label: 'Curriculum & Planning',
-    itemIds: ['catalog', 'failed', 'planning', 'reschedule', 'class_arrangement'],
+    itemIds: ['course_sequence', 'catalog', 'failed', 'planning', 'reschedule', 'class_arrangement'],
   },
   {
     id: 'operations',
@@ -102,6 +103,11 @@ export const NAV_ROUTE_ITEMS: NavRouteItem[] = [
   { id: 'canvas_access', path: TAB_TO_PATH.canvas_access, label: 'Canvas access' },
   { id: 'pathway', path: TAB_TO_PATH.pathway, label: 'Pathway matrix' },
   { id: 'transcript', path: TAB_TO_PATH.transcript, label: 'Transcript' },
+  {
+    id: 'course_sequence',
+    path: TAB_TO_PATH.course_sequence,
+    label: 'Course sequence',
+  },
   {
     id: 'catalog',
     path: TAB_TO_PATH.catalog,

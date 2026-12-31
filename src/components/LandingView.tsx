@@ -9,6 +9,7 @@ import {
   FileCheck2,
   FileSpreadsheet,
   FileText,
+  Flower2,
   FolderOpen,
   Handshake,
   ListChecks,
@@ -20,6 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { HqDutyRosterSection } from './HqDutyRosterSection';
+import tetHeroBannerImg from '../assets/images/tet_2027_hero_banner_1798682713276.jpg';
+import tetBlossomStripImg from '../assets/images/tet_2027_blossom_strip_1798682712922.jpg';
 
 interface ActionLink {
   label: string;
@@ -420,21 +423,199 @@ const DUTY_REGULATIONS: DutyRegulation[] = [
   },
 ];
 
-const STAFF_WORKLOAD_CALENDAR = {
-  label: 'Academic Staff Workload (Minh Duc)',
-  href: 'https://calendar.google.com/calendar/u/0?cid=ZHVjbmRtNUBmcHQuZWR1LnZu',
+const LOGO_SRC = '/logo-sut.png';
+const TET_HERO_BANNER_SRC = tetHeroBannerImg;
+const TET_BLOSSOM_STRIP_SRC = tetBlossomStripImg;
+
+const TET_2027_DATE = new Date(2027, 1, 6); // Mùng 1 Tết Đinh Mùi: 06/02/2027
+
+function getTet2027GreetingMessage(): { headline: string; detail: string } {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((TET_2027_DATE.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diffDays > 0) {
+    return {
+      headline: `Còn ${diffDays} ngày đến Tết Đinh Mùi`,
+      detail: 'Mùng 1 Tết: 06/02/2027',
+    };
+  }
+  if (diffDays >= -4) {
+    return {
+      headline: 'Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027',
+      detail: 'Vạn sự như ý · An khang thịnh vượng',
+    };
+  }
+  return {
+    headline: 'Chào Xuân 2027 · Năm Học Mới Rực Rỡ',
+    detail: 'Chúc Thầy Cô & Cán bộ Học vụ một năm thành công',
+  };
+}
+
+interface PetalSpec {
+  id: number;
+  kind: 'mai' | 'dao';
+  left: string;
+  size: number;
+  duration: string;
+  delay: string;
+  opacity: number;
+  drift: string;
+  endDrift: string;
+}
+
+const TET_PETALS: PetalSpec[] = [
+  { id: 1, kind: 'mai', left: '3%', size: 17, duration: '14s', delay: '-2s', opacity: 0.84, drift: '36px', endDrift: '-14px' },
+  { id: 2, kind: 'dao', left: '9%', size: 15, duration: '17s', delay: '-9s', opacity: 0.8, drift: '-28px', endDrift: '20px' },
+  { id: 3, kind: 'mai', left: '15%', size: 13, duration: '13s', delay: '-5s', opacity: 0.76, drift: '24px', endDrift: '-22px' },
+  { id: 4, kind: 'dao', left: '22%', size: 18, duration: '19s', delay: '-14s', opacity: 0.82, drift: '-34px', endDrift: '16px' },
+  { id: 5, kind: 'mai', left: '29%', size: 16, duration: '15s', delay: '-3s', opacity: 0.78, drift: '30px', endDrift: '-18px' },
+  { id: 6, kind: 'dao', left: '36%', size: 14, duration: '18s', delay: '-11s', opacity: 0.74, drift: '-24px', endDrift: '26px' },
+  { id: 7, kind: 'mai', left: '43%', size: 19, duration: '14s', delay: '-7s', opacity: 0.84, drift: '38px', endDrift: '-12px' },
+  { id: 8, kind: 'dao', left: '50%', size: 15, duration: '16s', delay: '-1s', opacity: 0.78, drift: '-32px', endDrift: '18px' },
+  { id: 9, kind: 'mai', left: '57%', size: 14, duration: '20s', delay: '-15s', opacity: 0.76, drift: '26px', endDrift: '-24px' },
+  { id: 10, kind: 'dao', left: '64%', size: 17, duration: '15s', delay: '-6s', opacity: 0.82, drift: '-30px', endDrift: '22px' },
+  { id: 11, kind: 'mai', left: '71%', size: 16, duration: '18s', delay: '-12s', opacity: 0.8, drift: '32px', endDrift: '-20px' },
+  { id: 12, kind: 'dao', left: '78%', size: 14, duration: '14s', delay: '-4s', opacity: 0.78, drift: '-22px', endDrift: '14px' },
+  { id: 13, kind: 'mai', left: '85%', size: 18, duration: '16s', delay: '-10s', opacity: 0.8, drift: '-38px', endDrift: '-8px' },
+  { id: 14, kind: 'dao', left: '91%', size: 15, duration: '19s', delay: '-16s', opacity: 0.76, drift: '28px', endDrift: '-16px' },
+  { id: 15, kind: 'mai', left: '96%', size: 14, duration: '17s', delay: '-13s', opacity: 0.74, drift: '-26px', endDrift: '16px' },
+  { id: 16, kind: 'dao', left: '12%', size: 12, duration: '21s', delay: '-8s', opacity: 0.68, drift: '22px', endDrift: '-18px' },
+  { id: 17, kind: 'mai', left: '39%', size: 13, duration: '16s', delay: '-11s', opacity: 0.72, drift: '-26px', endDrift: '22px' },
+  { id: 18, kind: 'dao', left: '60%', size: 13, duration: '19s', delay: '-4s', opacity: 0.72, drift: '30px', endDrift: '-14px' },
+  { id: 19, kind: 'mai', left: '75%', size: 12, duration: '15s', delay: '-14s', opacity: 0.7, drift: '-20px', endDrift: '18px' },
+  { id: 20, kind: 'dao', left: '88%', size: 12, duration: '18s', delay: '-7s', opacity: 0.68, drift: '-24px', endDrift: '14px' },
+  { id: 21, kind: 'mai', left: '25%', size: 12, duration: '20s', delay: '-17s', opacity: 0.66, drift: '18px', endDrift: '-20px' },
+  { id: 22, kind: 'dao', left: '47%', size: 12, duration: '17s', delay: '-12s', opacity: 0.68, drift: '20px', endDrift: '-16px' },
+];
+
+const TetBlossomSvg: React.FC<{ kind: 'mai' | 'dao'; size: number }> = ({ kind, size }) => {
+  const petalFill = kind === 'mai' ? '#FACC15' : '#F9A8D4';
+  const petalStroke = kind === 'mai' ? '#D97706' : '#DB2777';
+  const centerFill = kind === 'mai' ? '#B45309' : '#BE185D';
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      {[0, 72, 144, 216, 288].map((deg) => (
+        <ellipse
+          key={deg}
+          cx="12"
+          cy="6.6"
+          rx="3.7"
+          ry="5"
+          fill={petalFill}
+          stroke={petalStroke}
+          strokeWidth="0.6"
+          transform={`rotate(${deg} 12 12)`}
+        />
+      ))}
+      <circle cx="12" cy="12" r="2.1" fill={centerFill} />
+    </svg>
+  );
 };
 
-const LOGO_SRC = '/logo-sut.png';
+const TetLanternSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <svg
+    width="40"
+    height="86"
+    viewBox="0 0 40 86"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
+    {/* Hanging cord */}
+    <line x1="20" y1="0" x2="20" y2="18" stroke="#FDE68A" strokeWidth="1.6" />
+    {/* Top cap */}
+    <rect x="12" y="18" width="16" height="4" rx="1.5" fill="#F59E0B" />
+    {/* Lantern body */}
+    <ellipse cx="20" cy="40" rx="16" ry="19" fill="#B91C1C" stroke="#FBBF24" strokeWidth="1.2" />
+    <ellipse cx="20" cy="40" rx="10" ry="18.5" stroke="#FCD34D" strokeOpacity="0.65" strokeWidth="0.9" />
+    <ellipse cx="20" cy="40" rx="4.5" ry="18.5" stroke="#FCD34D" strokeOpacity="0.55" strokeWidth="0.8" />
+    {/* Inner warm glow */}
+    <ellipse cx="20" cy="39" rx="7" ry="10" fill="#FDE047" fillOpacity="0.28" />
+    {/* Bottom cap */}
+    <rect x="12" y="57" width="16" height="4" rx="1.5" fill="#F59E0B" />
+    {/* Gold ring & red tassel */}
+    <circle cx="20" cy="64" r="2.2" fill="#FACC15" />
+    <line x1="20" y1="66" x2="20" y2="83" stroke="#FBBF24" strokeWidth="1.8" strokeLinecap="round" />
+    <line x1="17" y1="68" x2="15" y2="80" stroke="#EF4444" strokeWidth="1.4" strokeLinecap="round" />
+    <line x1="23" y1="68" x2="25" y2="80" stroke="#EF4444" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
 
-const DocumentCard: React.FC<{ doc: HandbookDocument }> = ({ doc }) => {
+const SPRING_2027_MILESTONES = [
+  { label: 'Semester Jan-27', date: '18 Jan 2027', note: 'Khai giảng kỳ Jan-27' },
+  { label: 'Tết Đinh Mùi 2027', date: '06 Feb 2027', note: 'Mùng 1 Tết Nguyên Đán' },
+  { label: 'Semester May-27', date: '24 May 2027', note: 'Khai giảng kỳ May-27' },
+  { label: 'Semester Sep-27', date: '20 Sep 2027', note: 'Khai giảng kỳ Sep-27' },
+];
+
+const TetCornerSprig: React.FC<{ variant?: 'mai' | 'dao'; className?: string }> = ({
+  variant = 'mai',
+  className = '',
+}) => (
+  <div
+    aria-hidden="true"
+    className={`pointer-events-none select-none flex items-start gap-0.5 opacity-60 ${className}`}
+  >
+    <TetBlossomSvg kind={variant} size={18} />
+    <span className="-ml-1 mt-2.5">
+      <TetBlossomSvg kind={variant === 'mai' ? 'dao' : 'mai'} size={12} />
+    </span>
+  </div>
+);
+
+const TetSectionHeading: React.FC<{
+  id: string;
+  title: string;
+  description: string;
+  meta: string;
+  blossom?: 'mai' | 'dao';
+  actions?: React.ReactNode;
+}> = ({ id, title, description, meta, blossom = 'mai', actions }) => (
+  <div className="relative pb-3.5 mb-5 border-b border-amber-300/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 shrink-0" aria-hidden="true">
+        <TetBlossomSvg kind={blossom} size={22} />
+      </span>
+      <div>
+        <h2
+          id={id}
+          className="text-lg sm:text-xl font-bold text-[#8B1118] tracking-tight"
+        >
+          {title}
+        </h2>
+        <p className="mt-0.5 text-sm text-ink-secondary">{description}</p>
+      </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+      {actions ?? (
+        <span className="text-xs font-mono tabular-nums text-amber-800/80">
+          {meta}
+        </span>
+      )}
+    </div>
+  </div>
+);
+
+const DocumentCard: React.FC<{ doc: HandbookDocument; blossom?: 'mai' | 'dao' }> = ({
+  doc,
+  blossom = 'mai',
+}) => {
   const IconComponent = doc.icon;
   return (
-    <article className="flex flex-col justify-between bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)">
-      <div>
-        <div className="flex items-center justify-between gap-3 mb-4">
+    <article className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF5F0] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-(--shadow-elevated)">
+      <TetCornerSprig variant={blossom} className="absolute -top-1 -right-1 opacity-45" />
+      <div className="relative z-10">
+        <div className="flex items-center justify-between gap-3 mb-4 pr-6">
           <div
-            className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+            className="w-11 h-11 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
             aria-hidden="true"
           >
             <IconComponent className="w-5 h-5" strokeWidth={2} />
@@ -450,7 +631,7 @@ const DocumentCard: React.FC<{ doc: HandbookDocument }> = ({ doc }) => {
           </div>
         </div>
 
-        <h3 className="text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
+        <h3 className="text-base sm:text-lg font-semibold text-[#6F1016] [text-wrap:balance]">
           {doc.title}
         </h3>
 
@@ -459,13 +640,13 @@ const DocumentCard: React.FC<{ doc: HandbookDocument }> = ({ doc }) => {
         </p>
       </div>
 
-      <div className="mt-6 pt-2 flex flex-wrap gap-2.5">
+      <div className="relative z-10 mt-6 pt-2 flex flex-wrap gap-2.5">
         <a
           href={doc.href}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Open ${doc.title} PDF in a new tab`}
-          className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+          className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-gradient-to-r from-[#B91C1C] to-[#DC241F] text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
         >
           <span>Open PDF</span>
           <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -475,7 +656,7 @@ const DocumentCard: React.FC<{ doc: HandbookDocument }> = ({ doc }) => {
           href={doc.href}
           download={doc.downloadName}
           aria-label={`Download ${doc.title} PDF`}
-          className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-surface border border-brand-red/35 text-brand-red-hover text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+          className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-white/90 border border-amber-300/90 text-[#8B1118] text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
         >
           <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Download</span>
@@ -487,81 +668,216 @@ const DocumentCard: React.FC<{ doc: HandbookDocument }> = ({ doc }) => {
 
 export const LandingView: React.FC = () => {
   const [logoError, setLogoError] = useState(false);
+  const [heroImgError, setHeroImgError] = useState(false);
+  const [stripImgError, setStripImgError] = useState(false);
   const [calendarImgError, setCalendarImgError] = useState(false);
 
+  const tetGreeting = getTet2027GreetingMessage();
+
   return (
-    <div className="space-y-8">
-      {/* Department Landing Header Banner */}
-      <section
-        aria-label="Academic Department Overview"
-        className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 sm:p-6 shadow-(--shadow-card)"
+    <div className="relative space-y-8 rounded-[var(--radius-xl)] bg-gradient-to-b from-[#FFF8F2] via-[#FFFCF7] to-[#FFF4F2] p-3 sm:p-5 lg:p-6 border border-amber-200/70 shadow-(--shadow-card) overflow-hidden">
+      {/* Subtle warm spring bokeh washes visible throughout the entire scroll */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[28%] -left-24 w-96 h-96 rounded-full bg-rose-200/25 blur-3xl select-none"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[55%] -right-24 w-96 h-96 rounded-full bg-amber-200/30 blur-3xl select-none"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-[12%] -left-20 w-80 h-80 rounded-full bg-amber-200/25 blur-3xl select-none"
+      />
+
+      {/* Continuous falling hoa mai & hoa dao petals scoped to Academic Portal */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-20 overflow-hidden select-none no-print"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-            <div className="shrink-0">
-              {logoError ? (
-                <span className="inline-block text-lg font-bold tracking-wider text-brand-navy">
-                  Swinburne Vietnam
-                </span>
-              ) : (
-                <img
-                  src={LOGO_SRC}
-                  alt="Swinburne Vietnam"
-                  referrerPolicy="no-referrer"
-                  className="h-14 sm:h-16 md:h-20 w-auto object-contain block"
-                  onError={() => setLogoError(true)}
-                />
-              )}
+        {TET_PETALS.map((petal) => (
+          <span
+            key={petal.id}
+            className="absolute -top-6 animate-tet-petal"
+            style={
+              {
+                left: petal.left,
+                animationDuration: petal.duration,
+                animationDelay: petal.delay,
+                ['--petal-opacity' as string]: petal.opacity,
+                ['--petal-drift' as string]: petal.drift,
+                ['--petal-end-drift' as string]: petal.endDrift,
+              } as React.CSSProperties
+            }
+          >
+            <TetBlossomSvg kind={petal.kind} size={petal.size} />
+          </span>
+        ))}
+      </div>
+
+      {/* Festive Tet 2027 Landing Hero Banner */}
+      <section
+        aria-label="Academic Department Tet 2027 Overview"
+        className="relative overflow-hidden rounded-[var(--radius-xl)] border border-amber-300/60 bg-gradient-to-br from-[#8B1118] via-[#B41B1F] to-[#7A0F14] p-6 sm:p-8 lg:p-10 shadow-(--shadow-elevated)"
+      >
+        {/* Generated fine-art hoa mai & hoa dao hero artwork */}
+        {!heroImgError && (
+          <img
+            src={TET_HERO_BANNER_SRC}
+            alt="Hoa mai vàng và hoa đào hồng chào mừng năm mới 2027"
+            referrerPolicy="no-referrer"
+            onError={() => setHeroImgError(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+          />
+        )}
+
+        {/* Measured contrast scrim so white & gold typography stays crisp */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#52080C]/88 via-[#730F15]/70 to-[#4B090C]/20 pointer-events-none"
+        />
+
+        {/* Delicate swaying red-and-gold lanterns */}
+        <div
+          aria-hidden="true"
+          className="hidden md:flex items-start gap-5 absolute top-0 right-8 lg:right-14 pointer-events-none select-none z-10"
+        >
+          <TetLanternSvg className="animate-tet-lantern" />
+          <TetLanternSvg className="animate-tet-lantern-delayed -mt-2 scale-90" />
+        </div>
+
+        {/* Hero Foreground Content */}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+          <div className="space-y-4 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="inline-flex items-center justify-center rounded-[var(--radius-md)] bg-white/95 px-3.5 py-2 shadow-sm shrink-0">
+                {logoError ? (
+                  <span className="inline-block text-sm font-bold tracking-wider text-brand-navy">
+                    Swinburne Vietnam
+                  </span>
+                ) : (
+                  <img
+                    src={LOGO_SRC}
+                    alt="Swinburne Vietnam"
+                    referrerPolicy="no-referrer"
+                    className="h-10 sm:h-12 w-auto object-contain block"
+                    onError={() => setLogoError(true)}
+                  />
+                )}
+              </div>
+
+              <div className="text-xs sm:text-sm font-medium text-amber-200 tracking-wide">
+                <span>Chào Xuân Đinh Mùi 2027</span>
+                <span aria-hidden="true" className="mx-2 text-amber-300/70">·</span>
+                <span>An Khang Thịnh Vượng</span>
+              </div>
             </div>
 
-            <div
-              className="hidden sm:block w-px self-stretch bg-border-hairline"
-              aria-hidden="true"
-            />
-
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-navy [text-wrap:balance]">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white [text-wrap:balance] drop-shadow-sm">
                 Academic Department
               </h1>
-              <p className="mt-1 text-sm text-ink-secondary">
+              <p className="mt-2 text-sm sm:text-base text-amber-50/95 max-w-xl leading-relaxed">
                 Operational hub, Smartsheet trackers, handbooks &amp; schedules · Swinburne Vietnam (Danang)
               </p>
             </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-amber-100/95 pt-1">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-200">
+                <Flower2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">{tetGreeting.headline}</span>
+              </span>
+              <span aria-hidden="true" className="text-amber-300/70">·</span>
+              <span className="font-mono tabular-nums text-amber-50/90">{tetGreeting.detail}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Watercolor Hoa Dao & Hoa Mai Spring 2027 Key Milestones Strip */}
+      <section
+        aria-label="Key milestones for 2027"
+        className="relative overflow-hidden rounded-[var(--radius-lg)] border border-amber-200/80 bg-[#FCFBF7] shadow-(--shadow-card)"
+      >
+        {!stripImgError && (
+          <img
+            src={TET_BLOSSOM_STRIP_SRC}
+            alt="Cành hoa đào và hoa mai vẽ màu nước chào năm học 2027"
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            onError={() => setStripImgError(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-85 pointer-events-none select-none"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#FCFBF7]/25 via-[#FCFBF7]/92 to-[#FCFBF7]/25 pointer-events-none"
+        />
+
+        <div className="relative z-10 px-6 sm:px-10 lg:px-16 py-6">
+          <div className="text-center mb-4">
+            <h2 className="text-lg sm:text-xl font-bold text-[#8B1118] tracking-tight [text-wrap:balance]">
+              Chào mừng năm 2027
+            </h2>
+            <p className="mt-0.5 text-xs sm:text-sm text-ink-secondary">
+              Khởi đầu năm học mới thật rạng rỡ, suôn sẻ và trọn vẹn cùng tập thể Academic Department
+            </p>
           </div>
 
-          <div className="shrink-0">
-            <a
-              href={STAFF_WORKLOAD_CALENDAR.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open Academic Staff Workload (Minh Duc) Google Calendar in a new tab"
-              className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-            >
-              <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{STAFF_WORKLOAD_CALENDAR.label}</span>
-              <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-            </a>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-4xl mx-auto">
+            {SPRING_2027_MILESTONES.map((item) => {
+              const isTet = item.label.includes('Tết');
+              return (
+                <div
+                  key={item.label}
+                  className={`text-center px-3 py-3 rounded-[var(--radius-md)] border ${
+                    isTet
+                      ? 'bg-[#FDF1F2]/90 border-brand-red/30'
+                      : 'bg-white/85 border-border-hairline/90'
+                  }`}
+                >
+                  <div
+                    className={`text-xs font-medium ${
+                      isTet ? 'text-brand-red' : 'text-ink-muted'
+                    }`}
+                  >
+                    {item.label}
+                  </div>
+                  <div
+                    className={`mt-1 font-mono tabular-nums text-sm sm:text-base font-bold ${
+                      isTet ? 'text-[#8B1118]' : 'text-brand-navy'
+                    }`}
+                  >
+                    {item.date}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-ink-secondary">
+                    {item.note}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* Quick Access: Weekly Briefing & Monthly Report */}
-      <section aria-label="Quick access briefing and monthly report">
+      <section aria-label="Quick access briefing and monthly report" className="relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <article className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated) flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-4 min-w-0">
+          <article className="relative overflow-hidden bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF5F0] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-(--shadow-elevated) flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <TetCornerSprig variant="dao" className="absolute -top-1 -right-1 opacity-50" />
+            <div className="relative z-10 flex items-start sm:items-center gap-4 min-w-0">
               <div
-                className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                className="w-11 h-11 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
                 <Video className="w-5 h-5" strokeWidth={2} />
               </div>
 
               <div className="min-w-0">
-                <p className="text-xs font-medium text-ink-muted">
+                <p className="text-xs font-medium text-amber-800/85">
                   {WEEKLY_BRIEFING.category}
                 </p>
-                <h2 className="mt-0.5 text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
+                <h2 className="mt-0.5 text-base sm:text-lg font-semibold text-[#6F1016] [text-wrap:balance]">
                   {WEEKLY_BRIEFING.title}
                 </h2>
                 <p className="mt-1 text-sm text-ink-secondary">
@@ -574,13 +890,13 @@ export const LandingView: React.FC = () => {
               </div>
             </div>
 
-            <div className="shrink-0">
+            <div className="relative z-10 shrink-0">
               <a
                 href={WEEKLY_BRIEFING.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Join Progress Meeting with Dr. David Hoang on Google Meet in a new tab"
-                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-[var(--radius-md)] bg-gradient-to-r from-[#B91C1C] to-[#DC241F] text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
               >
                 <span>Join Google Meet</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -588,20 +904,21 @@ export const LandingView: React.FC = () => {
             </div>
           </article>
 
-          <article className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated) flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-4 min-w-0">
+          <article className="relative overflow-hidden bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF9EE] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-(--shadow-elevated) flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <TetCornerSprig variant="mai" className="absolute -top-1 -right-1 opacity-55" />
+            <div className="relative z-10 flex items-start sm:items-center gap-4 min-w-0">
               <div
-                className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                className="w-11 h-11 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FEF3C7] to-[#FDF1F2] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
                 <FileSpreadsheet className="w-5 h-5" strokeWidth={2} />
               </div>
 
               <div className="min-w-0">
-                <p className="text-xs font-medium text-ink-muted">
+                <p className="text-xs font-medium text-amber-800/85">
                   {STUDENT_QUANTITY_REPORT.category}
                 </p>
-                <h2 className="mt-0.5 text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
+                <h2 className="mt-0.5 text-base sm:text-lg font-semibold text-[#6F1016] [text-wrap:balance]">
                   {STUDENT_QUANTITY_REPORT.title}
                 </h2>
                 <p className="mt-1 text-sm text-ink-secondary">
@@ -610,13 +927,13 @@ export const LandingView: React.FC = () => {
               </div>
             </div>
 
-            <div className="shrink-0">
+            <div className="relative z-10 shrink-0">
               <a
                 href={STUDENT_QUANTITY_REPORT.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Open Student Quantity Monthly Report Google Sheet in a new tab"
-                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-[var(--radius-md)] bg-gradient-to-r from-[#B91C1C] to-[#DC241F] text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
               >
                 <span>Open Google Sheet</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -627,52 +944,47 @@ export const LandingView: React.FC = () => {
       </section>
 
       {/* SVAP Forms & Operational Trackers */}
-      <section aria-labelledby="section-svap-smartsheet">
-        <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <div>
-            <h2
-              id="section-svap-smartsheet"
-              className="text-lg sm:text-xl font-bold text-brand-navy"
-            >
-              SVAP Forms &amp; Operational Trackers
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              Enrolment amendment forms, unit delivery staffing, and academic integrity tracking on Smartsheet.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-ink-muted">
-            Smartsheet
-          </span>
-        </div>
+      <section aria-labelledby="section-svap-smartsheet" className="relative z-10">
+        <TetSectionHeading
+          id="section-svap-smartsheet"
+          title="SVAP Forms & Operational Trackers"
+          description="Enrolment amendment forms, unit delivery staffing, and academic integrity tracking on Smartsheet."
+          meta="Smartsheet"
+          blossom="mai"
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {SVAP_OPERATIONS.map((item) => {
+          {SVAP_OPERATIONS.map((item, idx) => {
             const IconComponent = item.icon;
             return (
               <article
                 key={item.id}
-                className="flex flex-col justify-between bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)"
+                className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF6F2] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-(--shadow-elevated)"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-3 mb-4">
+                <TetCornerSprig
+                  variant={idx % 2 === 0 ? 'mai' : 'dao'}
+                  className="absolute -top-1 -right-1 opacity-45"
+                />
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-3 mb-4 pr-5">
                     <div
-                      className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                      className="w-11 h-11 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
                       aria-hidden="true"
                     >
                       <IconComponent className="w-5 h-5" strokeWidth={2} />
                     </div>
 
-                    <span className="text-xs font-medium text-ink-muted">
+                    <span className="text-xs font-medium text-amber-800/80">
                       {item.category}
                     </span>
                   </div>
 
-                  <h3 className="text-base font-semibold text-brand-navy [text-wrap:balance]">
+                  <h3 className="text-base font-semibold text-[#6F1016] [text-wrap:balance]">
                     {item.title}
                   </h3>
                 </div>
 
-                <div className="mt-5 pt-2 flex flex-wrap gap-2.5">
+                <div className="relative z-10 mt-5 pt-2 flex flex-wrap gap-2.5">
                   {item.links.map((link) => (
                     <a
                       key={link.href}
@@ -682,8 +994,8 @@ export const LandingView: React.FC = () => {
                       aria-label={link.ariaLabel}
                       className={
                         link.variant === 'primary'
-                          ? 'inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red'
-                          : 'inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 rounded-[var(--radius-md)] bg-surface border border-brand-red/35 text-brand-red-hover text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red'
+                          ? 'inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 rounded-[var(--radius-md)] bg-gradient-to-r from-[#B91C1C] to-[#DC241F] text-white text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-[filter] duration-150 ease-out hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red'
+                          : 'inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 py-2 rounded-[var(--radius-md)] bg-white/90 border border-amber-300/90 text-[#8B1118] text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500'
                       }
                     >
                       <span>{link.label}</span>
@@ -698,43 +1010,38 @@ export const LandingView: React.FC = () => {
       </section>
 
       {/* QEA Discipline Sheets */}
-      <section aria-labelledby="section-qea-sheets">
-        <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <div>
-            <h2
-              id="section-qea-sheets"
-              className="text-lg sm:text-xl font-bold text-brand-navy"
-            >
-              QEA Discipline Sheets
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              Direct links to discipline Smartsheet workbooks.
-            </p>
-          </div>
-          <span className="text-xs font-mono tabular-nums text-ink-muted">
-            04 disciplines
-          </span>
-        </div>
+      <section aria-labelledby="section-qea-sheets" className="relative z-10">
+        <TetSectionHeading
+          id="section-qea-sheets"
+          title="QEA Discipline Sheets"
+          description="Direct links to discipline Smartsheet workbooks."
+          meta="04 disciplines"
+          blossom="dao"
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {QEA_SHEETS.map((sheet) => (
+          {QEA_SHEETS.map((sheet, idx) => (
             <a
               key={sheet.id}
               href={sheet.href}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open ${sheet.code} Smartsheet in a new tab`}
-              className="group flex items-center justify-between gap-4 min-h-11 bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              className="relative overflow-hidden group flex items-center justify-between gap-4 min-h-11 bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF7F3] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-(--shadow-elevated) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
+              <TetCornerSprig
+                variant={idx % 2 === 0 ? 'dao' : 'mai'}
+                className="absolute -bottom-1 right-1 opacity-40"
+              />
+              <div className="relative z-10 flex items-center gap-3.5 min-w-0">
                 <div
-                  className="w-10 h-10 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                  className="w-10 h-10 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
                   aria-hidden="true"
                 >
                   <Table2 className="w-5 h-5" strokeWidth={2} />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base font-semibold text-brand-navy font-mono">
+                  <h3 className="text-base font-semibold text-[#6F1016] font-mono">
                     {sheet.code}
                   </h3>
                   <p className="text-xs text-ink-secondary truncate">
@@ -744,7 +1051,7 @@ export const LandingView: React.FC = () => {
               </div>
 
               <ArrowUpRight
-                className="w-5 h-5 text-brand-red shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                className="relative z-10 w-5 h-5 text-[#B41B1F] shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 aria-hidden="true"
               />
             </a>
@@ -753,47 +1060,42 @@ export const LandingView: React.FC = () => {
       </section>
 
       {/* Reporting & Internal Repository */}
-      <section aria-labelledby="section-reporting-repository">
-        <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-          <div>
-            <h2
-              id="section-reporting-repository"
-              className="text-lg sm:text-xl font-bold text-brand-navy"
-            >
-              Reporting &amp; Internal Repository
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              Power BI analytics and internal SharePoint document storage.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-ink-muted">
-            Microsoft 365
-          </span>
-        </div>
+      <section aria-labelledby="section-reporting-repository" className="relative z-10">
+        <TetSectionHeading
+          id="section-reporting-repository"
+          title="Reporting & Internal Repository"
+          description="Power BI analytics and internal SharePoint document storage."
+          meta="Microsoft 365"
+          blossom="mai"
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {ANALYTICS_AND_RESOURCES.map((resource) => {
+          {ANALYTICS_AND_RESOURCES.map((resource, idx) => {
             const IconComponent = resource.icon;
             return (
               <article
                 key={resource.id}
-                className="flex flex-col justify-between bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-red/35 hover:shadow-(--shadow-elevated)"
+                className="relative overflow-hidden flex flex-col justify-between bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF6F0] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card) transition-[transform,box-shadow,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-(--shadow-elevated)"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-3 mb-4">
+                <TetCornerSprig
+                  variant={idx === 1 ? 'dao' : 'mai'}
+                  className="absolute -top-1 -right-1 opacity-45"
+                />
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-3 mb-4 pr-6">
                     <div
-                      className="w-11 h-11 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                      className="w-11 h-11 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
                       aria-hidden="true"
                     >
                       <IconComponent className="w-5 h-5" strokeWidth={2} />
                     </div>
 
-                    <span className="text-right text-xs font-medium text-ink-secondary">
+                    <span className="text-right text-xs font-medium text-amber-800/80">
                       {resource.category}
                     </span>
                   </div>
 
-                  <h3 className="text-base sm:text-lg font-semibold text-brand-navy [text-wrap:balance]">
+                  <h3 className="text-base sm:text-lg font-semibold text-[#6F1016] [text-wrap:balance]">
                     {resource.title}
                   </h3>
 
@@ -802,13 +1104,13 @@ export const LandingView: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="mt-6 pt-2">
+                <div className="relative z-10 mt-6 pt-2">
                   <a
                     href={resource.href}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`Open ${resource.title} in a new tab`}
-                    className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                    className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-gradient-to-r from-[#B91C1C] to-[#DC241F] text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
                   >
                     <span>{resource.buttonLabel}</span>
                     <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -821,113 +1123,91 @@ export const LandingView: React.FC = () => {
       </section>
 
       {/* Guidelines & Handbooks (Split side-by-side) */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-stretch">
+      <div className="relative z-10 grid grid-cols-1 xl:grid-cols-2 gap-8 items-stretch">
         {/* Guidelines */}
         <section aria-labelledby="section-guidelines" className="flex flex-col">
-          <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-            <div>
-              <h2
-                id="section-guidelines"
-                className="text-lg sm:text-xl font-bold text-brand-navy"
-              >
-                Guidelines
-              </h2>
-              <p className="mt-0.5 text-sm text-ink-secondary">
-                Operational manuals, assessment policies, and quality guidelines.
-              </p>
-            </div>
-            <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">
-              {String(GUIDELINES.length).padStart(2, '0')} PDF documents
-            </span>
-          </div>
+          <TetSectionHeading
+            id="section-guidelines"
+            title="Guidelines"
+            description="Operational manuals, assessment policies, and quality guidelines."
+            meta={`${String(GUIDELINES.length).padStart(2, '0')} PDF documents`}
+            blossom="dao"
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 flex-1">
-            {GUIDELINES.map((doc) => (
-              <DocumentCard key={doc.id} doc={doc} />
+            {GUIDELINES.map((doc, idx) => (
+              <DocumentCard key={doc.id} doc={doc} blossom={idx % 2 === 0 ? 'dao' : 'mai'} />
             ))}
           </div>
         </section>
 
         {/* Handbooks */}
         <section aria-labelledby="section-handbooks" className="flex flex-col">
-          <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-            <div>
-              <h2
-                id="section-handbooks"
-                className="text-lg sm:text-xl font-bold text-brand-navy"
-              >
-                Handbooks
-              </h2>
-              <p className="mt-0.5 text-sm text-ink-secondary">
-                Official academic and student handbooks across semesters.
-              </p>
-            </div>
-            <span className="text-xs font-mono tabular-nums text-ink-muted shrink-0">
-              {String(HANDBOOKS.length).padStart(2, '0')} PDF documents
-            </span>
-          </div>
+          <TetSectionHeading
+            id="section-handbooks"
+            title="Handbooks"
+            description="Official academic and student handbooks across semesters."
+            meta={`${String(HANDBOOKS.length).padStart(2, '0')} PDF documents`}
+            blossom="mai"
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 flex-1">
-            {HANDBOOKS.map((doc) => (
-              <DocumentCard key={doc.id} doc={doc} />
+            {HANDBOOKS.map((doc, idx) => (
+              <DocumentCard key={doc.id} doc={doc} blossom={idx % 2 === 0 ? 'mai' : 'dao'} />
             ))}
           </div>
         </section>
       </div>
 
       {/* Academic Calendar 2027 */}
-      <section aria-labelledby="section-academic-calendar">
-        <div className="pb-3 mb-5 border-b border-border-hairline flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2
-              id="section-academic-calendar"
-              className="text-lg sm:text-xl font-bold text-brand-navy"
-            >
-              Academic Calendar 2027
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              Swinburne Vietnam Higher Education Academic Calendar and key semester dates for 2027.
-            </p>
-          </div>
+      <section aria-labelledby="section-academic-calendar" className="relative z-10">
+        <TetSectionHeading
+          id="section-academic-calendar"
+          title="Academic Calendar 2027"
+          description="Swinburne Vietnam Higher Education Academic Calendar and key semester dates for 2027."
+          meta="2027"
+          blossom="mai"
+          actions={
+            <>
+              <a
+                href={ACADEMIC_CALENDAR_2027.imageSrc}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open full 2027 Academic Calendar image in a new tab"
+                className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-gradient-to-r from-[#B91C1C] to-[#DC241F] text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+              >
+                <span>Open full image</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <a
-              href={ACADEMIC_CALENDAR_2027.imageSrc}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open full 2027 Academic Calendar image in a new tab"
-              className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-brand-red text-white text-sm font-medium whitespace-nowrap shrink-0 transition-[background-color,transform] duration-150 ease-out hover:bg-brand-red-hover active:scale-99 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-            >
-              <span>Open full image</span>
-              <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-            </a>
+              <a
+                href={ACADEMIC_CALENDAR_2027.imageSrc}
+                download={ACADEMIC_CALENDAR_2027.downloadName}
+                aria-label="Download 2027 Academic Calendar image"
+                className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-white/90 border border-amber-300/90 text-[#8B1118] text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Download</span>
+              </a>
+            </>
+          }
+        />
 
-            <a
-              href={ACADEMIC_CALENDAR_2027.imageSrc}
-              download={ACADEMIC_CALENDAR_2027.downloadName}
-              aria-label="Download 2027 Academic Calendar image"
-              className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[var(--radius-md)] bg-surface border border-brand-red/35 text-brand-red-hover text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ease-out hover:bg-brand-red-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
-            >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Download</span>
-            </a>
-          </div>
-        </div>
-
-        <div className="bg-surface rounded-[var(--radius-lg)] border border-border-hairline p-5 shadow-(--shadow-card)">
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="relative overflow-hidden bg-gradient-to-br from-white via-[#FFFDFA] to-[#FFF7F0] rounded-[var(--radius-lg)] border border-amber-200/80 p-5 shadow-(--shadow-card)">
+          <TetCornerSprig variant="dao" className="absolute top-2 right-2 opacity-55" />
+          <div className="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             <div className="xl:col-span-5">
               <a
                 href={ACADEMIC_CALENDAR_2027.imageSrc}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="View Swinburne Vietnam Higher Education Academic Calendar 2027 at full resolution in a new tab"
-                className="group block rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/50 overflow-hidden transition-colors duration-150 ease-out hover:border-brand-red/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
+                className="group block rounded-[var(--radius-md)] border border-amber-200/80 bg-white/80 overflow-hidden transition-colors duration-150 ease-out hover:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red"
               >
                 {calendarImgError ? (
                   <div className="p-8 text-center space-y-2 text-ink-secondary">
-                    <Calendar className="w-8 h-8 mx-auto text-brand-red" />
-                    <div className="text-sm font-semibold text-brand-navy">
+                    <Calendar className="w-8 h-8 mx-auto text-[#B41B1F]" />
+                    <div className="text-sm font-semibold text-[#6F1016]">
                       {ACADEMIC_CALENDAR_2027.title}
                     </div>
                     <p className="text-xs">Click to open calendar resource</p>
@@ -951,13 +1231,13 @@ export const LandingView: React.FC = () => {
             <div className="xl:col-span-7">
               <div className="flex items-center gap-3 mb-4">
                 <div
-                  className="w-10 h-10 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
+                  className="w-10 h-10 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
                   aria-hidden="true"
                 >
                   <Calendar className="w-5 h-5" strokeWidth={2} />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-semibold text-brand-navy">
+                  <h3 className="text-base sm:text-lg font-semibold text-[#6F1016]">
                     Key Dates 2027
                   </h3>
                   <p className="text-xs text-ink-secondary">
@@ -966,41 +1246,41 @@ export const LandingView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-[var(--radius-md)] border border-border-hairline">
+              <div className="overflow-x-auto rounded-[var(--radius-md)] border border-amber-200/80 bg-white/90">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-surface-subtle border-b border-border-hairline">
+                    <tr className="bg-gradient-to-r from-[#FEF3C7]/70 via-[#FDF1F2]/80 to-[#FEF3C7]/70 border-b border-amber-200/80">
                       <th
                         scope="col"
-                        className="py-3 px-4 text-xs font-semibold text-brand-navy"
+                        className="py-3 px-4 text-xs font-semibold text-[#8B1118]"
                       >
                         Key Date
                       </th>
                       <th
                         scope="col"
-                        className="py-3 px-4 text-xs font-semibold text-brand-navy whitespace-nowrap"
+                        className="py-3 px-4 text-xs font-semibold text-[#8B1118] whitespace-nowrap"
                       >
                         Semester January
                       </th>
                       <th
                         scope="col"
-                        className="py-3 px-4 text-xs font-semibold text-brand-navy whitespace-nowrap"
+                        className="py-3 px-4 text-xs font-semibold text-[#8B1118] whitespace-nowrap"
                       >
                         Semester May
                       </th>
                       <th
                         scope="col"
-                        className="py-3 px-4 text-xs font-semibold text-brand-navy whitespace-nowrap"
+                        className="py-3 px-4 text-xs font-semibold text-[#8B1118] whitespace-nowrap"
                       >
                         Semester September
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border-hairline text-sm">
+                  <tbody className="divide-y divide-amber-100 text-sm">
                     {KEY_DATES_2027.map((row) => (
                       <tr
                         key={row.milestone}
-                        className="transition-colors duration-150 hover:bg-surface-subtle/60"
+                        className="transition-colors duration-150 hover:bg-amber-50/55"
                       >
                         <th
                           scope="row"
@@ -1028,47 +1308,81 @@ export const LandingView: React.FC = () => {
       </section>
 
       {/* HQ Duty Schedule & Regulations */}
-      <HqDutyRosterSection
-        regulationsSlot={
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div
-                className="w-10 h-10 rounded-[var(--radius-md)] bg-brand-red-light text-brand-red flex items-center justify-center shrink-0"
-                aria-hidden="true"
-              >
-                <ShieldCheck className="w-5 h-5" strokeWidth={2} />
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-semibold text-brand-navy">
-                  Duty Regulations
-                </h3>
-                <p className="text-xs text-ink-secondary">
-                  Standard guidelines for HQ duty shifts
-                </p>
-              </div>
-            </div>
-
-            <ol className="space-y-3">
-              {DUTY_REGULATIONS.map((reg) => (
-                <li
-                  key={reg.id}
-                  className="rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/40 p-4 flex items-start gap-3"
+      <div className="relative z-10">
+        <HqDutyRosterSection
+          regulationsSlot={
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <div
+                  className="w-10 h-10 rounded-[var(--radius-md)] bg-gradient-to-br from-[#FDF1F2] to-[#FEF3C7] border border-amber-200/80 text-[#B41B1F] flex items-center justify-center shrink-0"
+                  aria-hidden="true"
                 >
-                  <span className="font-mono tabular-nums text-xs font-semibold text-brand-red-hover bg-brand-red-light border border-brand-red/25 rounded-[var(--radius-sm)] w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">
-                    {reg.id}
-                  </span>
-                  <p className="text-sm text-ink-secondary">
-                    <strong className="font-semibold text-brand-navy">
-                      {reg.title}:
-                    </strong>{' '}
-                    {reg.description}
+                  <ShieldCheck className="w-5 h-5" strokeWidth={2} />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-semibold text-[#6F1016]">
+                    Duty Regulations
+                  </h3>
+                  <p className="text-xs text-ink-secondary">
+                    Standard guidelines for HQ duty shifts
                   </p>
-                </li>
-              ))}
-            </ol>
+                </div>
+              </div>
+
+              <ol className="space-y-3">
+                {DUTY_REGULATIONS.map((reg) => (
+                  <li
+                    key={reg.id}
+                    className="rounded-[var(--radius-md)] border border-amber-200/80 bg-gradient-to-br from-white to-[#FFF7F2] p-4 flex items-start gap-3"
+                  >
+                    <span className="font-mono tabular-nums text-xs font-semibold text-[#8B1118] bg-gradient-to-br from-[#FEF3C7] to-[#FDF1F2] border border-amber-300/80 rounded-[var(--radius-sm)] w-6 h-6 flex items-center justify-center shrink-0 mt-0.5">
+                      {reg.id}
+                    </span>
+                    <p className="text-sm text-ink-secondary">
+                      <strong className="font-semibold text-[#6F1016]">
+                        {reg.title}:
+                      </strong>{' '}
+                      {reg.description}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          }
+        />
+      </div>
+
+      {/* Festive Tet 2027 Closing Blossom Footer Banner */}
+      <section
+        aria-label="New Year 2027 greeting"
+        className="relative z-10 overflow-hidden rounded-[var(--radius-lg)] border border-amber-200/90 bg-[#FCFBF7] shadow-(--shadow-card)"
+      >
+        {!stripImgError && (
+          <img
+            src={TET_BLOSSOM_STRIP_SRC}
+            alt="Hoa đào và hoa mai chúc mừng năm mới 2027"
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-bottom opacity-80 pointer-events-none select-none"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#FCFBF7]/20 via-[#FCFBF7]/90 to-[#FCFBF7]/20 pointer-events-none"
+        />
+        <div className="relative z-10 px-6 py-7 text-center space-y-1.5">
+          <div className="inline-flex items-center justify-center gap-2.5">
+            <TetBlossomSvg kind="dao" size={20} />
+            <h2 className="text-lg sm:text-xl font-bold text-[#8B1118] tracking-tight">
+              Chúc Mừng Năm Mới · Xuân Đinh Mùi 2027
+            </h2>
+            <TetBlossomSvg kind="mai" size={20} />
           </div>
-        }
-      />
+          <p className="text-xs sm:text-sm text-ink-secondary">
+            Kính chúc toàn thể Thầy Cô &amp; Cán bộ Học vụ Swinburne Vietnam (Danang) một năm mới dồi dào sức khỏe, vạn sự như ý và thật nhiều thành công!
+          </p>
+        </div>
+      </section>
     </div>
   );
 };

@@ -50,6 +50,7 @@ import {
   School,
   CalendarCheck2,
   FileSpreadsheet,
+  ListTree,
 } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthGate';
@@ -79,6 +80,7 @@ const TAB_ICONS: Record<ActiveTab, React.ReactNode> = {
   canvas_access: <Globe className="w-[18px] h-[18px] shrink-0" />,
   pathway: <GraduationCap className="w-[18px] h-[18px] shrink-0" />,
   transcript: <FileText className="w-[18px] h-[18px] shrink-0" />,
+  course_sequence: <ListTree className="w-[18px] h-[18px] shrink-0" />,
   catalog: <BookOpen className="w-[18px] h-[18px] shrink-0" />,
   failed: <AlertTriangle className="w-[18px] h-[18px] shrink-0" />,
   planning: <Calendar className="w-[18px] h-[18px] shrink-0" />,
